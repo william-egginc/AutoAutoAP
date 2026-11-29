@@ -771,7 +771,6 @@
                         :aria-describedby="describedby"
                         type="button"
                         :class="SECONDARY_BUTTON"
-                        :disabled="r.chain.length < 2"
                         :aria-label="`Simulate ${r.chain.join(' ')}`"
                         @click="openPlan(r.chain)"
                       >

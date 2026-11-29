@@ -1072,6 +1072,12 @@ describe('Every number of ascensions: rows open on tap, one pair in the open row
       const head = html.match(/<div[^>]*data-testid="counts-head"[\s\S]*?<\/div>/)![0];
       expect(textOf(head)).toBe('Ascensions Reaches 300 Behind Route');
     });
+    it('a one-ascension row’s Simulate this route works, as the box’s does (29 Nov 2026 review: it was greyed out)', async () => {
+      const one = route([300], 1_800_400_000);
+      const html = await draw(at('fastest', false), { shownRows: [one], countOpen: () => true });
+      const button = panelOf(rowsOf(html)[0]).match(/<button[^>]*aria-label="Simulate 300"[^>]*>/)![0];
+      expect(button).not.toContain('disabled');
+    });
   });
 
   it('no table and no per-row button block left in the counts cards', () => {
