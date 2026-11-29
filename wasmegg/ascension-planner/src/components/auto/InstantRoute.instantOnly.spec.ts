@@ -61,7 +61,8 @@ describe('the box never changes while a search runs', () => {
     // dropStale (a stale answer of another key goes when the work fails: cached answers first, 27 Oct 2026).
     expect(sets).toHaveLength(7);
     expect(fn('function dropStale(')).toMatch(/if \(staleAt\.value !== null && staleOther\) \{\s*result\.value = null;/);
-    expect(fn('function applySnapshot(')).toContain('result.value = s.result;');
+    // The saved answer, its fastest row relinked (search/relinkFound.ts, 29 Nov 2026 review).
+    expect(fn('function applySnapshot(')).toContain('result.value = relinkFound(s.result);');
   });
   it('a search result reaches the card only through the pointer and the share box', () => {
     const uses = template.match(/\bpointer\b|searchFound/g) ?? [];

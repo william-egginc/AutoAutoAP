@@ -1129,6 +1129,7 @@ import { countsShown } from '@/search/instantCounts';
 import { priceOnTable, type FirstLegsBase } from '@/search/priceOnTable';
 import { pricingSetupKey, readPricing, recordPricing, snapPricing, type PricingRecord, type SnapPricing } from '@/lib/followEstimate';
 import { MAX_BYTES as SNAP_MAX_BYTES } from '@/search/instantSnapshot';
+import { relinkFound } from '@/search/relinkFound';
 import MaxedWhatIf from './MaxedWhatIf.vue';
 import { accountOf } from '@/search/runSaves';
 import { countTEThresholdsPassed } from '@/lib/truthEggs';
@@ -3585,7 +3586,7 @@ function applySnapshot(s: InstantSnapshot, stale = false): void {
   tableUrl.value = s.tableUrl;
   ownChanged.value = s.ownChanged;
   restoredAt = typeof s.at === 'number' ? s.at : null;
-  result.value = s.result;
+  result.value = relinkFound(s.result);
   altInputs.value = null; // a saved answer has no inputs to work the other route from
   answerDeadline.value = props.deadline ?? null;
   answerBuildUpMissing.value = s.buildUpMissing === true;
