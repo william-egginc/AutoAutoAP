@@ -54,10 +54,10 @@ export type TourStepId =
   | 'setupInside'
   | 'shifts'
   | 'closing';
-/** The quick tour: seven slides (Jordan, 18 Nov 2026: "cut to about 8, ending with More in the Full tour"; 19 Nov: the load slide dropped). Every
+/** The quick tour: eight slides (R10.4, 29 Nov 2026: Chain Finder first, so a newcomer is sent to it, not to Auto Planner; Jordan, 18 Nov 2026: "cut to about 8, ending with More in the Full tour"; 19 Nov: the load slide dropped). Every
  *  other step id below stays a word and a picture the full tour uses (lib/fullTour.ts); opened from this tour's last card the full
  *  tour leaves out the ones seen here (`fullStepsFor`). */
-export const TOUR_STEPS: readonly TourStepId[] = ['tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing'];
+export const TOUR_STEPS: readonly TourStepId[] = ['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing'];
 
 /** The stored string as a state; anything else reads as never seen. */
 export function parseTour(v: string | null | undefined): TourStored {

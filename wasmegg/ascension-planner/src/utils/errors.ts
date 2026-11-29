@@ -11,7 +11,6 @@
  */
 
 const NETWORK = /failed to fetch|networkerror|load failed|network ?request failed|the internet connection appears to be offline|err_internet_disconnected/i;
-import { thisDevice } from '@/search/device';
 import { plainError } from '@/lib/plainError';
 const CODE_DOWNLOAD = /dynamically imported module|importing a module script failed|failed to load module script|importscripts|error loading dynamically/i;
 const MEMORY = /out of memory|allocation failed|array buffer allocation|invalid array length|maximum call stack/i;
@@ -28,14 +27,21 @@ export function errorKind(e: unknown): ErrorKind {
 
 
 /**
- * A fetch that failed, reading `what` ("the collector", "that run's table"). Known network failures
- * become one plain sentence; anything else keeps its own message, which is usually already specific
+ * A fetch that failed (`_what`, "the collector" and the like, is kept for the callers: R10.4 words need no name). Known network
+ * failures become one plain sentence, offline or server-did-not-answer; anything else keeps its own message, which is usually already specific
  * (a status code, a parse error).
  */
-export function describeFetchError(e: unknown, what: string): string {
+/** The browser says it has no network (R10.4, 29 Nov 2026: a player who is online is not told they are offline). */
+export function browserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+export const YOU_LOOK_OFFLINE = 'You look to be offline. Reconnect and try again.';
+export const SERVER_DID_NOT_ANSWER = "The planner's server didn't answer. Try again in a minute.";
+
+export function describeFetchError(e: unknown, _what?: string): string {
   switch (errorKind(e)) {
     case 'network':
-      return `Could not reach ${what}: ${thisDevice()} looks to be offline, or the address is wrong. Check the connection and try again.`;
+      return browserOffline() ? YOU_LOOK_OFFLINE : SERVER_DID_NOT_ANSWER;
     default:
       // Our own messages as they are; raw exception text and URLs never (lib/plainError.ts).
       return plainError(e);

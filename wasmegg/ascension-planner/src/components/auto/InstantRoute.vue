@@ -327,7 +327,7 @@
         <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 sm:px-4 py-3 space-y-1" data-testid="instant-box">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="label text-emerald-700"
-              >Highest TE by {{ showNear(deadline) }}</span
+              >Highest TE by {{ deadlineLabelTime(deadline) }}</span
             >
             <!-- Q6: the box leads with the fewest ascensions inside the player's margin (search/preferFewer.ts). -->
             <span
@@ -589,7 +589,7 @@
       <template v-if="result && !deadline">
         <div v-if="boxLead" class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 sm:px-4 py-3 space-y-1" data-testid="instant-box">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="label text-emerald-700">Fastest to {{ store.finalTE }} TE</span>
+            <span class="label text-emerald-700"><template v-if="preferPicked">Your route to {{ store.finalTE }} TE</template><template v-else>Fastest to {{ store.finalTE }} TE</template></span>
             <!-- Q6: the box leads with the fewest ascensions inside the player's margin (search/preferFewer.ts). -->
             <span
               v-if="preferPicked"
@@ -932,7 +932,7 @@
 
 <script setup lang="ts">
 import { SECONDARY_BUTTON } from './resultCardStyle';
-import { cardTime } from './instantCardTime';
+import { cardTime, deadlineTime } from './instantCardTime';
 import { calendarOf, formatClock, formatMoment } from '@/lib/clock';
 import { headlineGap, plural, roundedGap } from '@/lib/format';
 import { isTightSpare, spareLine } from '@/lib/spareLine';
@@ -1018,6 +1018,7 @@ import {
 import InstantRunWarning from './InstantRunWarning.vue';
 import GearCaveat from './GearCaveat.vue';
 import AnimatedDots from './AnimatedDots.vue';
+import { instantWait } from '@/lib/instantWait';
 import PendingText from './PendingText.vue';
 import AnswerCaveatLine from './AnswerCaveatLine.vue';
 import PanelFold from './PanelFold.vue';
@@ -1189,6 +1190,8 @@ import { ROW_HINT } from '@/lib/layoutWords';
 const props = defineProps<{
   /** Highest TE by a date: the unix second. Without it, the fastest route to the target. */
   deadline?: number;
+  /** The zone the deadline was picked in (DeadlinePanel); when it is not the planner's, the box label names it (R10.4). */
+  deadlineZone?: string;
   /** The Fast run's time on this computer ("~1h 5m"), for "Check this date with Fast"; absent when it is not known. */
   fastTime?: string;
   /** Where "Share this result" goes (a selector in the search panel, SearchPanel.vue `#search-share-…`); under
@@ -2025,6 +2028,17 @@ function getPool(): RoutePool {
   return pool;
 }
 let stopIdleSleep: (() => void) | null = null;
+// The loading line is also shown near the page's top on a phone (components/InstantWaitLine.vue).
+watch(
+  [status, loadingText, deadlineStale],
+  () => {
+    instantWait.text = status.value === 'loading' && !deadlineStale.value ? loadingText.value : '';
+  },
+  { immediate: true }
+);
+onUnmounted(() => {
+  instantWait.text = '';
+});
 onUnmounted(() => {
   stopIdleSleep?.();
   pool?.terminate();
@@ -3735,6 +3749,9 @@ function show(unix: number): string {
  *  "?" keeps the full date. */
 function showNear(unix: number): string {
   return cardTime(unix, zone.value);
+}
+function deadlineLabelTime(unix: number): string {
+  return deadlineTime(unix, zone.value, props.deadlineZone);
 }
 function showFinish(unix: number): string {
   return showDateTime(unix, zone.value, undefined, { dateOnlyWhenFar: true });

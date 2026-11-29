@@ -286,6 +286,7 @@ function ctxOf(s: State): Record<string, unknown> {
     belowReach: false,
     show: (unix: number) => `t${unix}`,
     showNear: (unix: number) => `n${unix}`,
+    deadlineLabelTime: (unix: number) => `n${unix}`,
     showFinish: (unix: number) => `t${unix}`,
     showMoreCounts: false,
     shownRows: result ? [result.best] : [],

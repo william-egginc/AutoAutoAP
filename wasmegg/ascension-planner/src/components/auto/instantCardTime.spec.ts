@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cardTime } from './instantCardTime';
+import { cardTime, deadlineTime, zoneWord } from './instantCardTime';
 import { dateStyle, showDateTime } from '@/lib/displayTime';
 import { renderHtml, textOf } from '@/test/renderComponent';
 import InstantSteps from './InstantSteps.vue';
@@ -43,13 +43,29 @@ describe('cardTime', () => {
   });
 });
 
+describe('the box label names a picked zone (R10.4, 29 Nov 2026)', () => {
+  const JUL14 = Date.UTC(2027, 6, 14, 16, 0) / 1000; // Jul 14, 2027, 9:00 AM PDT
+  it('Pacific picked under another planner zone: the time in Pacific, then "Pacific"', () => {
+    expect(deadlineTime(JUL14, 'Europe/London', 'America/Los_Angeles')).toBe('Jul 14, 2027, 9:00 AM Pacific');
+  });
+  it('the planner zone picked, or no zone: unchanged, no zone word', () => {
+    expect(deadlineTime(JUL14, 'America/Los_Angeles', 'America/Los_Angeles')).toBe(cardTime(JUL14, 'America/Los_Angeles'));
+    expect(deadlineTime(JUL14, 'America/Los_Angeles')).toBe(cardTime(JUL14, 'America/Los_Angeles'));
+  });
+  it('another zone keeps its own name', () => {
+    expect(zoneWord('America/New_York')).toBe('America/New York');
+  });
+});
+
 describe('where the card uses it', () => {
   it('InstantRoute: the saved line and the box label ("Highest TE by …") through showNear, which is cardTime', () => {
     const src = read('InstantRoute.vue');
     const fn = src.slice(src.indexOf('function showNear'), src.indexOf('\n}', src.indexOf('function showNear')));
     expect(fn).toContain('cardTime(unix, zone.value)');
-    expect(src).toContain('>Highest TE by {{ showNear(deadline) }}</span');
+    expect(src).toContain('>Highest TE by {{ deadlineLabelTime(deadline) }}</span');
+    expect(src).toContain('deadlineTime(unix, zone.value, props.deadlineZone)');
     expect(src).not.toContain('Highest TE by {{ show(deadline) }}');
+    expect(read('DeadlinePanel.vue')).toContain(':deadline-zone="zone"');
   });
   it('When each step happens (InstantSteps.vue): no year this year', async () => {
     const legs = [
@@ -66,5 +82,12 @@ describe('where the card uses it', () => {
     } finally {
       Date.now = real;
     }
+  });
+});
+
+describe('the Fastest box label on a picked route (R10.4, 29 Nov 2026)', () => {
+  it("says 'Your route to N TE' only while the fewer-ascensions route is the one shown, else 'Fastest to N TE'", () => {
+    const src = read('InstantRoute.vue');
+    expect(src).toContain('<template v-if="preferPicked">Your route to {{ store.finalTE }} TE</template><template v-else>Fastest to {{ store.finalTE }} TE</template>');
   });
 });

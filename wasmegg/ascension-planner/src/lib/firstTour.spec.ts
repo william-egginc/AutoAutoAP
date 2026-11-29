@@ -91,9 +91,9 @@ describe('aap.tour values', () => {
   });
 
   it('a save file with no player ID ends the tour at Follow this route (six slides, no My Runs slide)', () => {
-    expect(stepsFor({ hasAccount: false, hasSaveFile: false })).toEqual(['tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
-    expect(stepsFor({ hasAccount: true, hasSaveFile: false })).toEqual(['tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
-    expect(stepsFor({ hasAccount: false, hasSaveFile: true })).toEqual(['tabAuto', 'goalTarget', 'result', 'follow', 'setupWhere', 'closing']);
+    expect(stepsFor({ hasAccount: false, hasSaveFile: false })).toEqual(['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
+    expect(stepsFor({ hasAccount: true, hasSaveFile: false })).toEqual(['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
+    expect(stepsFor({ hasAccount: false, hasSaveFile: true })).toEqual(['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'setupWhere', 'closing']);
   });
 });
 

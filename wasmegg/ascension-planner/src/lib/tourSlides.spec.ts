@@ -11,8 +11,8 @@ import { FIRST_TOUR_ALT } from './firstTourWords';
 
 
 describe('tour slides', () => {
-  it('seven slides in the quick tour (Jordan, 18 Nov 2026: cut to about 8, ending with More in the Full tour; 19 Nov: the load slide dropped); every step keeps its own picture pair, for the full tour', () => {
-    expect(TOUR_SLIDES.map(s => s.id)).toEqual(['tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
+  it('eight slides in the quick tour (R10.4: Chain Finder first; Jordan, 18 Nov 2026: cut to about 8, ending with More in the Full tour; 19 Nov: the load slide dropped); every step keeps its own picture pair, for the full tour', () => {
+    expect(TOUR_SLIDES.map(s => s.id)).toEqual(['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'myrunsPage', 'setupWhere', 'closing']);
     const files: Record<string, string> = {
       tabManual: '1-tab-manual',
       tabAuto: '2-tab-auto',
@@ -77,10 +77,10 @@ describe('tour slides', () => {
     expect(new Set((Object.keys(TOUR_FILES) as (keyof typeof TOUR_FILES)[]).map(id => by(id).desk.src)).size).toBeLessThan(Object.keys(TOUR_FILES).length - 5);
   });
 
-  it('a save file with no player ID: six slides (no My Runs slide), ending at the closing card', () => {
-    expect(slidesFor({ hasAccount: false, hasSaveFile: true }).map(s => s.id)).toEqual(['tabAuto', 'goalTarget', 'result', 'follow', 'setupWhere', 'closing']);
-    expect(slidesFor({ hasAccount: true, hasSaveFile: false })).toHaveLength(7);
-    expect(slidesFor({ hasAccount: false, hasSaveFile: false })).toHaveLength(7);
+  it('a save file with no player ID: seven slides (no My Runs slide), ending at the closing card', () => {
+    expect(slidesFor({ hasAccount: false, hasSaveFile: true }).map(s => s.id)).toEqual(['tabChain', 'tabAuto', 'goalTarget', 'result', 'follow', 'setupWhere', 'closing']);
+    expect(slidesFor({ hasAccount: true, hasSaveFile: false })).toHaveLength(8);
+    expect(slidesFor({ hasAccount: false, hasSaveFile: false })).toHaveLength(8);
   });
 
   it('imported, so vite hashes them (not public/): the module globs src/assets/tour/ and resolves each picture to a URL', () => {

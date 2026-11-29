@@ -217,6 +217,7 @@
       <!-- One line since 14 Nov 2026 (Jordan: "Help improve the planner? Yes / No / Later", opening the full form), and at the
            top of every tab again, Chain Finder included: the first thing people see. -->
       <StudyBox v-if="playerId && chainSearchStore.submitUrl" class="mt-3" />
+      <InstantWaitLine />
 
       <!-- What folds on Manual: the plan library and the action cards (nothing folds on the other screens). -->
       <div
@@ -927,6 +928,7 @@ import SiteHomeMenu from '@/components/layout/SiteHomeMenu.vue';
 import GoalHelp from '@/components/layout/GoalHelp.vue';
 import { BYDATE_LINE, fastestLine } from '@/lib/layoutWords';
 import StudyBox from '@/components/StudyBox.vue';
+import InstantWaitLine from '@/components/InstantWaitLine.vue';
 import SaveLine from '@/components/layout/SaveLine.vue';
 import { formatClockTime } from '@/lib/timeStyleWords';
 import MyRunsView from '@/components/MyRunsView.vue';

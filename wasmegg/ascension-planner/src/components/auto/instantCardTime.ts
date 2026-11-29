@@ -18,3 +18,16 @@ export function cardTime(
   if (style === 'iso') return showDateTime(unix, zone, style);
   return formatMoment(unix * 1000, { zone, year: 'auto', at: o.at, now: o.now, locale: o.locale }) || showDateTime(unix, zone, style);
 }
+
+/** The zone's short name for a time shown in a zone the page's other times are not in (R10.4, 29 Nov 2026): "Pacific" for the
+ *  picker's Pacific choice, the zone's own name for any other. */
+export function zoneWord(zone: string): string {
+  return zone === 'America/Los_Angeles' ? 'Pacific' : zone.replace(/_/g, ' ');
+}
+
+/** The box label's time. In the planner's zone as always; when the deadline was picked in another zone, in that zone with its
+ *  short name ("Jul 14, 2027, 9:00 AM Pacific"), so the label says the time the player picked. */
+export function deadlineTime(unix: number, plannerZone: string, pickedZone?: string): string {
+  if (!pickedZone || pickedZone === plannerZone) return cardTime(unix, plannerZone);
+  return `${cardTime(unix, pickedZone, { at: false })} ${zoneWord(pickedZone)}`;
+}

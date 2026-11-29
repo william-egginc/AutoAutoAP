@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ei } from 'lib';
-import { ID_NOT_FOUND, LATEST_SAVE_FAILED, SAVE_TIMEOUT_MS, SAVE_UNREACHABLE, SaveLoadError, errorAfterSaveLoaded, requestSave, saveFrom } from './saveLoad';
+import { ID_NOT_FOUND, LATEST_SAVE_FAILED, SAVE_OFFLINE, SAVE_TIMEOUT_MS, SAVE_UNREACHABLE, SaveLoadError, errorAfterSaveLoaded, requestSave, saveFrom } from './saveLoad';
 
 const ID = 'EI1234567890123456';
 const SAVE = { game: { eggsOfProphecy: 1 }, approxTime: 1_760_000_000 } as unknown as ei.IBackup;
@@ -32,7 +32,7 @@ describe('requestSave', () => {
     const e = await failure(requestSave(ID, { request: async () => ({}) }));
     expect(e.kind).toBe('unreachable');
     expect(e.message).toBe(SAVE_UNREACHABLE);
-    expect(e.message).toBe("Couldn't load your save. Check your connection and try again.");
+    expect(e.message).toBe("The game's server didn't answer. Try again in a minute.");
   });
 
   it('a save with nothing in it (default-constructed) is no save either', () => {
@@ -133,6 +133,14 @@ describe('errorAfterSaveLoaded (QA 24 Oct 2026: the line stayed after a Try agai
   it('clears a save-load failure once a fresh save is in', () => {
     expect(errorAfterSaveLoaded(LATEST_SAVE_FAILED)).toBe('');
     expect(errorAfterSaveLoaded(SAVE_UNREACHABLE)).toBe('');
+    expect(errorAfterSaveLoaded(SAVE_OFFLINE)).toBe('');
+    expect(SAVE_UNREACHABLE).toBe("The game's server didn't answer. Try again in a minute.");
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      expect(new SaveLoadError('unreachable').message).toBe(SAVE_OFFLINE);
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(errorAfterSaveLoaded('')).toBe('');
   });
   it('keeps any other error', () => {

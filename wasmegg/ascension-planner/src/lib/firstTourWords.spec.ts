@@ -11,8 +11,8 @@ describe('first tour words', () => {
   it('each card, word for word (tour v3: Words, 16 Nov 2026, the full text after Jordan\'s review; gear, followedRoute and shifts are UI drafts to what the picture shows)', () => {
     const B = (id: keyof typeof FIRST_TOUR_STEPS) => FIRST_TOUR_STEPS[id].body;
     expect(B('tabManual')).toBe('Manual Planner is where you build a plan by hand, one step at a time.');
-    expect(B('tabAuto')).toBe('The \'Auto Planner\' builds a full plan for you from your save.');
-    expect(B('tabChain')).toBe('Chain Finder looks for the best route by comparing routes with different numbers of ascensions. Click Next to learn more about Chain Finder.');
+    expect(B('tabAuto')).toBe('Auto Planner plays out the ascensions you set: you type the TE for each one and it works out the rest.');
+    expect(B('tabChain')).toBe('Start here. Chain Finder looks for the best route by comparing routes with different numbers of ascensions. Click Next to learn more about Chain Finder.');
     expect(B('tabMyruns')).toBe('\'My Runs\' is your dashboard for your chain. It has your ascension plan, and you can add calendar reminders from this page.');
     expect(B('load')).toBe('Enter your Player ID or load a save file, so the planner works from your real account.');
     expect(B('goalTarget')).toBe('There are two different goals you can pick: \'Target TE\' & \'By Egg Day\'. Target TE finds the fastest ascension plan to obtain an amount of TE you choose; \'By Egg Day\' calculates how much TE you can get by Egg Day, or by another date you pick. Both goals display chains for \'N\' number of ascensions.');
