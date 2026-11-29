@@ -139,6 +139,9 @@ function openDB(): Promise<IDBDatabase> {
 export async function savePlanToLibrary(partitionHash: string, plan: PlanData): Promise<void> {
     const db = await openDB();
     const tx = db.transaction('plans', 'readwrite');
+    // Closed once its transaction is made: the database finishes that transaction first, and a connection left open
+    // stayed open until the page unloaded (29 Nov 2026 review). The next call opens its own.
+    db.close();
     const store = tx.objectStore('plans');
 
     const storageKey = `${partitionHash}_${plan.id}`;
@@ -162,6 +165,7 @@ export async function savePlanToLibrary(partitionHash: string, plan: PlanData): 
 export async function loadLibraryPlans(partitionHash: string): Promise<PlanData[]> {
     const db = await openDB();
     const tx = db.transaction('plans', 'readonly');
+    db.close();
     const store = tx.objectStore('plans');
 
     return bounded(tx, new Promise((resolve, reject) => {
@@ -189,6 +193,7 @@ export async function loadLibraryPlans(partitionHash: string): Promise<PlanData[
 export async function deletePlanFromLibrary(partitionHash: string, planId: string): Promise<void> {
     const db = await openDB();
     const tx = db.transaction('plans', 'readwrite');
+    db.close();
     const store = tx.objectStore('plans');
     const storageKey = `${partitionHash}_${planId}`;
 
@@ -208,6 +213,7 @@ export async function deletePlanFromLibrary(partitionHash: string, planId: strin
 export async function saveMetadata(partitionHash: string, key: string, value: any): Promise<void> {
     const db = await openDB();
     const tx = db.transaction('metadata', 'readwrite');
+    db.close();
     const store = tx.objectStore('metadata');
 
     const storageKey = `${partitionHash}_${key}`;
@@ -242,12 +248,17 @@ export async function putMetadataRecords(
 ): Promise<void> {
     const db = await openDB();
     const tx = db.transaction('metadata', 'readwrite');
-    const store = tx.objectStore('metadata');
-    for (const prefix of deletePrefixes) store.delete(prefixRange(partitionHash, prefix));
-    for (const { key, value, raw } of records) {
-        const storageKey = `${partitionHash}_${key}`;
-        if (value === null) store.delete(storageKey);
-        else store.put({ key: storageKey, partitionHash, value: raw ? value : JSON.parse(JSON.stringify(value)) });
+    try {
+        const store = tx.objectStore('metadata');
+        for (const prefix of deletePrefixes) store.delete(prefixRange(partitionHash, prefix));
+        for (const { key, value, raw } of records) {
+            const storageKey = `${partitionHash}_${key}`;
+            if (value === null) store.delete(storageKey);
+            else store.put({ key: storageKey, partitionHash, value: raw ? value : JSON.parse(JSON.stringify(value)) });
+        }
+    } finally {
+        // After the last put or delete (saveMetadata says why); also when one of them throws.
+        db.close();
     }
     await bounded(tx, new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve();
@@ -266,6 +277,7 @@ function prefixRange(partitionHash: string, prefix: string): IDBKeyRange {
 export async function loadMetadataPrefix(partitionHash: string, prefix: string): Promise<unknown[]> {
     const db = await openDB();
     const tx = db.transaction('metadata', 'readonly');
+    db.close();
     const store = tx.objectStore('metadata');
     return bounded(tx, new Promise((resolve, reject) => {
         const request = store.getAll(prefixRange(partitionHash, prefix));
@@ -280,6 +292,7 @@ export async function loadMetadataPrefix(partitionHash: string, prefix: string):
 export async function loadMetadata(partitionHash: string, key: string): Promise<any> {
     const db = await openDB();
     const tx = db.transaction('metadata', 'readonly');
+    db.close();
     const store = tx.objectStore('metadata');
 
     const storageKey = `${partitionHash}_${key}`;

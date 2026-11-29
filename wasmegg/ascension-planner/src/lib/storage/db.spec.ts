@@ -6,7 +6,7 @@ function fakeIDB() {
   const tx: Record<string, unknown> & { oncomplete?: () => void; onabort?: () => void } = {};
   const request: { onsuccess?: () => void; onerror?: () => void; error: null } = { error: null };
   tx.objectStore = () => ({ put: () => request });
-  const db = { transaction: () => tx, objectStoreNames: { contains: () => true } };
+  const db = { transaction: () => tx, objectStoreNames: { contains: () => true }, close: () => {} };
   vi.stubGlobal('indexedDB', {
     open: () => {
       const r: { result: unknown; onsuccess?: () => void } = { result: db };
@@ -52,7 +52,7 @@ describe('savePlanToLibrary and deletePlanFromLibrary', () => {
     const tx: Record<string, unknown> & { oncomplete?: () => void; onabort?: () => void; onerror?: () => void } = {};
     const request: { onsuccess?: () => void; onerror?: () => void; error: null } = { error: null };
     tx.objectStore = () => ({ put: () => request, delete: () => request });
-    const db = { transaction: () => tx, objectStoreNames: { contains: () => true } };
+    const db = { transaction: () => tx, objectStoreNames: { contains: () => true }, close: () => {} };
     vi.stubGlobal('indexedDB', {
       open: () => {
         const r: { result: unknown; onsuccess?: () => void } = { result: db };
@@ -162,5 +162,76 @@ describe('openDB that does not answer', () => {
     await vi.advanceTimersByTimeAsync(0);
     idb.answer();
     await expect(again).resolves.toEqual({ mine: 1 });
+  });
+});
+
+/**
+ * 29 Nov 2026 review: every call opened its own connection and never closed it (onversionchange kept each one alive), so
+ * an overnight run piled up about a thousand open connections in one tab. Each call now closes its connection once its
+ * transaction is made (the database finishes that transaction first), so opens == closes, and never closes before it.
+ */
+describe('one connection per call, closed after its transaction is made', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function countingIDB() {
+    const log: string[] = [];
+    let opens = 0;
+    let closes = 0;
+    const request = (result: unknown, tx: { oncomplete?: () => void }) => {
+      const r: { result?: unknown; onsuccess?: (e: unknown) => void; onerror?: () => void; error: null } = { error: null };
+      queueMicrotask(() => {
+        r.result = result;
+        r.onsuccess?.({ target: r });
+        queueMicrotask(() => tx.oncomplete?.());
+      });
+      return r;
+    };
+    const db = {
+      objectStoreNames: { contains: () => true },
+      close: () => {
+        closes++;
+        log.push('close');
+      },
+      transaction: () => {
+        log.push('transaction');
+        const tx: Record<string, unknown> & { oncomplete?: () => void } = {};
+        tx.objectStore = () => ({
+          put: () => request(undefined, tx),
+          delete: () => request(undefined, tx),
+          get: () => request({ value: 1 }, tx),
+          getAll: () => request([{ value: 1 }], tx),
+          openCursor: () => request(null, tx),
+        });
+        return tx;
+      },
+    };
+    vi.stubGlobal('IDBKeyRange', { bound: (lo: string, hi: string) => ({ lo, hi }) });
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        opens++;
+        log.push('open');
+        const r: { result: unknown; onsuccess?: () => void } = { result: db };
+        queueMicrotask(() => r.onsuccess?.());
+        return r;
+      },
+    });
+    return { log, opens: () => opens, closes: () => closes };
+  }
+
+  it('every exported call closes the connection it opened', async () => {
+    const idb = countingIDB();
+    const db = await import('./db');
+    await db.saveMetadata('h', 'k', { a: 1 });
+    await db.loadMetadata('h', 'k');
+    await db.loadMetadataPrefix('h', 'p');
+    await db.putMetadataRecords('h', [{ key: 'a', value: 1 }], ['old']);
+    await db.savePlanToLibrary('h', { id: 'p1', timestamp: 1 } as never);
+    await db.loadLibraryPlans('h');
+    await db.deletePlanFromLibrary('h', 'p1');
+    expect(idb.opens()).toBe(7);
+    expect(idb.closes()).toBe(7);
+    // Never closed before its transaction was made (that would throw InvalidStateError).
+    const order = idb.log.filter(s => s !== 'open');
+    for (let i = 0; i < order.length; i += 2) expect(order.slice(i, i + 2)).toEqual(['transaction', 'close']);
   });
 });
