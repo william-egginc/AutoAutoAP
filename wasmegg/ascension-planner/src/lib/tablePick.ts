@@ -149,15 +149,34 @@ function firstToday(st: StorageLike | null, day: string, key: string): boolean {
   return true;
 }
 
-const TIMEOUT_MS = 4000;
-function postText(url: string, body: string): void {
+/** Forget one combination of the day (a send that failed), so the next answer shown sends it again. */
+function unmark(st: StorageLike | null, day: string, key: string): void {
+  if (memory.d === day) memory = { d: day, k: memory.k.filter(x => x !== key) };
   try {
-    if (typeof fetch !== 'function') return;
+    if (!st) return;
+    const o = JSON.parse(st.getItem(TABLE_PICK_SEEN_KEY) || 'null') as { d?: unknown; k?: unknown } | null;
+    if (!o || o.d !== day || !Array.isArray(o.k)) return;
+    st.setItem(TABLE_PICK_SEEN_KEY, JSON.stringify({ d: day, k: o.k.filter(x => typeof x === 'string' && x !== key) }));
+  } catch {
+    // blocked: memory only
+  }
+}
+
+const TIMEOUT_MS = 4000;
+/** True when the collector took it (2xx: a cap's drop is a 204 too, which the page can't tell apart); false on a
+ *  timeout, a network failure or an error status. Never rejects. */
+function postText(url: string, body: string): Promise<boolean> {
+  try {
+    if (typeof fetch !== 'function') return Promise.resolve(false);
     const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(TIMEOUT_MS) : undefined;
     const p = fetch(url, { method: 'POST', body, keepalive: true, credentials: 'omit', ...(signal ? { signal } : {}) });
-    if (p && typeof (p as Promise<unknown>).catch === 'function') (p as Promise<unknown>).catch(() => undefined);
+    return Promise.resolve(p).then(
+      res => !!res && res.ok === true,
+      () => false
+    );
   } catch {
     // a failed send changes nothing
+    return Promise.resolve(false);
   }
 }
 
@@ -176,7 +195,9 @@ export interface SendOptions {
   enabled?: () => boolean;
   now?: () => number;
   storage?: StorageLike | null;
-  post?: (url: string, body: string) => void;
+  /** Sends it. A false (or a promise of false, or a rejection, or a throw) is a failed send: the combination is
+   *  unmarked for the day. Nothing returned is taken as sent. */
+  post?: (url: string, body: string) => void | boolean | Promise<boolean | void>;
   online?: () => boolean;
 }
 
@@ -191,9 +212,27 @@ export function sendTablePick(i: PickInput, o: SendOptions): boolean {
     const body = JSON.stringify(pick);
     if (body.length > 256) return false;
     const key = [pick.kind, pick.answered ?? '', pick.delivery ?? '', pick.noTable === undefined ? '' : pick.noTable ? '1' : '0', pick.te, pick.build].join('|');
-    if (!firstToday(o.storage === undefined ? defaultStorage() : o.storage, dayOf((o.now ?? Date.now)()), key)) return false;
-    (o.post ?? postText)(o.url, body);
-    return true;
+    const st = o.storage === undefined ? defaultStorage() : o.storage;
+    const day = dayOf((o.now ?? Date.now)());
+    // Marked before the send, so a second answer while it is in flight is not sent twice; unmarked when it fails
+    // (29 Nov 2026 review: a failed send was lost for the rest of the day).
+    if (!firstToday(st, day, key)) return false;
+    let sent: ReturnType<NonNullable<SendOptions['post']>>;
+    try {
+      sent = (o.post ?? postText)(o.url, body);
+    } catch {
+      unmark(st, day, key);
+      return false;
+    }
+    if (sent === false) unmark(st, day, key);
+    else if (sent && typeof (sent as Promise<unknown>).then === 'function')
+      (sent as Promise<boolean | void>).then(
+        ok => {
+          if (ok === false) unmark(st, day, key);
+        },
+        () => unmark(st, day, key)
+      );
+    return sent !== false;
   } catch {
     return false;
   }

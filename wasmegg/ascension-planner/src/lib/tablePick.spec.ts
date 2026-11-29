@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TE_EDGES, dayOf, sendTablePick, tablePickOf, tablePickUrlOf, teEdge, type PickInput } from './tablePick';
+import { TABLE_PICK_SEEN_KEY, TE_EDGES, dayOf, sendTablePick, tablePickOf, tablePickUrlOf, teEdge, type PickInput } from './tablePick';
 
 const base: PickInput = { kind: 'gear', delivery: 'T4L-T4E-T4L', te: 212, build: 'abc1234' };
 
@@ -132,6 +132,63 @@ describe('sending', () => {
   it('a failing post changes nothing and never throws', () => {
     const r = run(base, { post: () => { throw new Error('net'); } });
     expect(() => r.go()).not.toThrow();
+    // Nothing: not even the once-a-day mark (29 Nov 2026 review).
+    expect(r.st.m.get(TABLE_PICK_SEEN_KEY) ?? '').not.toContain('gear|');
+  });
+});
+
+describe('a send that fails is not lost for the day (29 Nov 2026 review)', () => {
+  const flush = () => new Promise(res => setTimeout(res, 0));
+  /** A post whose answer each call picks: true, false, a rejection or a throw. */
+  function poster(answers: ('ok' | 'bad' | 'reject' | 'throw')[]) {
+    const sent: string[] = [];
+    let i = 0;
+    const post = (_url: string, body: string): Promise<boolean> => {
+      const a = answers[Math.min(i++, answers.length - 1)];
+      if (a === 'throw') throw new Error('net');
+      sent.push(body);
+      return a === 'reject' ? Promise.reject(new Error('net')) : Promise.resolve(a === 'ok');
+    };
+    return { sent, post };
+  }
+  for (const first of ['bad', 'reject', 'throw'] as const) {
+    it(`a ${first} send is unmarked, so the same combination goes again`, async () => {
+      const p = poster([first, 'ok']);
+      const r = run(base, { post: p.post });
+      r.go();
+      await flush();
+      expect(r.go()).toBe(true);
+      await flush();
+      expect(r.go()).toBe(false);
+    });
+  }
+  it('a good send stays marked; a second call while the first is in flight is not sent twice', async () => {
+    const p = poster(['ok']);
+    const r = run(base, { post: p.post });
+    expect(r.go()).toBe(true);
+    expect(r.go()).toBe(false);
+    await flush();
+    expect(r.go()).toBe(false);
+    expect(p.sent).toHaveLength(1);
+  });
+  it('the default post says false for a collector error or a network failure, true for a 204', async () => {
+    const realFetch = globalThis.fetch;
+    try {
+      for (const [res, want] of [
+        [() => Promise.resolve({ ok: true, status: 204 }), true],
+        [() => Promise.resolve({ ok: false, status: 500 }), false],
+        [() => Promise.reject(new Error('net')), false],
+      ] as const) {
+        globalThis.fetch = res as unknown as typeof fetch;
+        const r = run(base, { post: undefined });
+        r.go();
+        await flush();
+        const marked = (r.st.m.get(TABLE_PICK_SEEN_KEY) ?? '').includes('gear|');
+        expect(marked, String(want)).toBe(want);
+      }
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
 
