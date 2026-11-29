@@ -7,6 +7,7 @@ import { useChainSearchStore } from '@/stores/chainSearch';
 import { useInstantSummaryStore } from '@/stores/instantSummary';
 import { useStartTimesStore } from '@/stores/startTimes';
 import { useInitialStateStore } from '@/stores/initialState';
+import { NAMES } from '@/lib/siteNav';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -96,3 +97,27 @@ describe('StartTimeCard: only before the player is on virtue (16 Oct 2026)', () 
     }
   });
 });
+
+describe('StartTimeCard: a next step for a player already ascending (29 Nov 2026 review, DRAFT wording)', () => {
+  it('the on-virtue note is followed by a link to How it works, using NAMES; the sentence is unchanged', async () => {
+    useInitialStateStore().rawBackup = { farms: [{ eggType: 51 }] } as never;
+    const html = await renderHtml(StartTimeCard, {}, {}, [pinia]);
+    expect(html).toContain('data-testid="start-times-next"');
+    expect(textOf(html)).toContain("You're already ascending, so there's no start to pick.");
+    expect(textOf(html)).toContain(`See ${NAMES.how} in ${NAMES.science}`);
+  });
+
+  it('no link when the page is shown as usual', async () => {
+    expect(await renderHtml(StartTimeCard, {}, {}, [pinia])).not.toContain('start-times-next');
+  });
+
+  it('App.vue lights How it works while scienceView is start and no start tab is shown; the hide decision is unchanged', () => {
+    const app = fs.readFileSync(path.resolve(__dirname, '../../App.vue'), 'utf8');
+    expect(app).toContain('scienceTabLit(v.id)');
+    expect(app).toContain("scienceView.value === 'start' && !scienceTabs.value.some(t => t.id === 'start')");
+    expect(app).toContain(
+      "...(offerStartTimes(initialStateStore.rawBackup) ? [{ id: 'start' as const, label: NAMES.start }] : [])"
+    );
+  });
+});
+

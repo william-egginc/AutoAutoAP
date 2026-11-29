@@ -436,7 +436,7 @@
               type="button"
               class="min-w-0 px-2 sm:px-4 py-2 -mb-px border-b-2 label text-center"
               :class="
-                scienceView === v.id
+                scienceTabLit(v.id)
                   ? 'border-amber-600 text-amber-700'
                   : 'border-transparent text-slate-600 hover:text-slate-900'
               "
@@ -1615,6 +1615,12 @@ const scienceTabs = computed<{ id: ScienceView; label: string }[]>(() => [
   { id: 'submit', label: NAMES.submit },
   ...(offerStartTimes(initialStateStore.rawBackup) ? [{ id: 'start' as const, label: NAMES.start }] : []),
 ]);
+
+/** The sub-tab shown lit: the open one, or How it works while When should I start? is open with its tab hidden (on virtue). */
+function scienceTabLit(id: ScienceView): boolean {
+  if (scienceView.value === id) return true;
+  return id === 'how' && scienceView.value === 'start' && !scienceTabs.value.some(t => t.id === 'start');
+}
 
 let autoInitFor = '';
 /** The account whose save submitPlayerId fetched a moment ago, for initAutoOnce only (29 Nov 2026 review). */

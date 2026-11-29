@@ -29,6 +29,14 @@
     >
       You're already ascending, so there's no start to pick.
     </p>
+    <!-- A next step (29 Nov 2026 review, DRAFT wording): the tab is hidden here, so the page is a dead end without it. -->
+    <p v-if="onVirtue" class="text-body text-slate-600" data-testid="start-times-next">
+      See
+      <button type="button" class="font-bold text-indigo-700 underline hover:text-indigo-900" @click="ui.scienceView = 'how'">
+        {{ NAMES.how }}
+      </button>
+      in {{ NAMES.science }} for what the searches do.
+    </p>
     <div v-else class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
       <p v-if="!(store.currentTE > 0)" class="text-body font-bold text-amber-700 max-w-prose" data-testid="start-times-no-save">
         Load your save first: open {{ fastestName(store.finalTE) }} in {{ NAMES.chainFinder }}, then come back here.
@@ -65,11 +73,13 @@ import { startTimeChoices } from '@/lib/startTimeChoices';
 import { NAMES, fastestName } from '@/lib/siteNav';
 import { useInitialStateStore } from '@/stores/initialState';
 import { saveOnVirtue } from '@/lib/onVirtue';
+import { useUIStore } from '@/stores/ui';
 
 const store = useChainSearchStore();
 const instant = useInstantSummaryStore();
 const st = useStartTimesStore();
 const initial = useInitialStateStore();
+const ui = useUIStore();
 /** The save has a virtue farm going: nothing to pick a start for. No save: unknown, so the page shows. */
 const onVirtue = computed(() => saveOnVirtue(initial.rawBackup) === true);
 
