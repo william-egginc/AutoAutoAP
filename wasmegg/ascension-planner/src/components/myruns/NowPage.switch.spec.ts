@@ -214,7 +214,7 @@ describe('the switch, in the source', () => {
     expect(app).toContain('chainSearchStore.currentTE === plannerStartTEOf(initialStateStore.rawBackup)');
     expect(app).toContain('void (inHand ? setUpFromSaveInHand() : prepareAutoPlanner());');
     // A fresh save (the switch fetched it a moment ago), for the start's provenance (search/startProvenance.ts).
-    expect(app).toContain("await initPlanFuture(playerId.value, raw, 'fresh');");
+    expect(app).toContain("await initPlanFuture(playerId.value, raw, 'fresh', { stillCurrent });");
     expect(app).toContain("watch(playerId, () => (myRunsLoadFor = ''));");
   });
 

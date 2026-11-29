@@ -34,11 +34,20 @@ import type { StartSource } from '@/search/startProvenance';
  * @param source Where the save came from, for the start's provenance (search/startProvenance.ts): 'fresh'
  *   when fetched here, else 'stored' unless the caller says otherwise (a file the player loaded; a save an
  *   account switch fetched a moment ago).
+ * @param opts.stillCurrent Asked once the save is in: false when a newer load took over meanwhile (an account
+ *   switch during a slow fetch), and then the stores are left alone (29 Nov 2026 review).
  */
-export async function initPlanFuture(playerId: string, stored?: ei.IBackup, source?: StartSource): Promise<void> {
+export async function initPlanFuture(
+  playerId: string,
+  stored?: ei.IBackup,
+  source?: StartSource,
+  opts?: { stillCurrent?: () => boolean }
+): Promise<void> {
   // 2 first when it can fail: a fetch that throws after the reset left the planner with no save at
   // all and the previous plan's leftovers on screen.
   const backup = stored ?? (await fetchPlayerBackup(playerId)).backup;
+  // Another account's save came in while this one was fetched: never load this one over it.
+  if (opts?.stillCurrent && !opts.stillCurrent()) return;
 
   // 1. Clean slate
   await resetAllStores();

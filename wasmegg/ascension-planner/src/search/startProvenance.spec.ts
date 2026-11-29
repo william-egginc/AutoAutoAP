@@ -270,7 +270,7 @@ describe('the page sets the save up for the instant answer (App.vue)', () => {
 
   it('mirrors the account on screen, and marks a save fetched by an account switch as fresh once set up', () => {
     expect(app).toContain('watch(playerId, id => (uiStore.screenPlayerId = id), { immediate: true });');
-    expect(app).toContain("await initPlanFuture(playerId.value, raw, 'fresh');");
+    expect(app).toContain("await initPlanFuture(playerId.value, raw, 'fresh', { stillCurrent });");
   });
 
   it('sets the stores up when the Auto Planner was entered without the tab click, once per account and save', () => {

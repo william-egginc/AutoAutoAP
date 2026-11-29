@@ -46,7 +46,7 @@ describe('an ID load sets the Auto Planner up from the save it just fetched', ()
   it('prepareAutoPlanner uses the marked save, else fetches, with the same after-load steps', () => {
     const body = fn('async function prepareAutoPlanner(): Promise<string> {');
     expect(body).toContain('saveInHandFor(setUpFromFetchedFor, playerId.value, initialStateStore.rawBackup)');
-    expect(body).toMatch(/if \(inHand\) await initPlanFuture\(playerId\.value, inHand, 'fresh'\);\s*else await initPlanFuture\(playerId\.value\);/);
+    expect(body).toMatch(/if \(inHand\) await initPlanFuture\(playerId\.value, inHand, 'fresh', \{ stillCurrent \}\);\s*else await initPlanFuture\(playerId\.value, undefined, undefined, \{ stillCurrent \}\);/);
     // Under a running search, or while loading, nothing is set up from it either.
     expect(body.indexOf('searchActive.value')).toBeLessThan(body.indexOf('saveInHandFor('));
   });

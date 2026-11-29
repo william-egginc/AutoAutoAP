@@ -1798,6 +1798,12 @@ function onIdPaste(e: ClipboardEvent): void {
 }
 /** The account whose save is being fetched now (an older load that answers late is dropped). */
 let loadingSaveFor = '';
+/** Bumped by each ID load: a save set-up started before it never loads its save over the new account (29 Nov 2026 review). */
+let saveGen = 0;
+/** For initPlanFuture: this set-up is still the latest load, for the account it started on. */
+function saveLoadCurrent(gen: number, id: string): () => boolean {
+  return () => gen === saveGen && playerId.value === id;
+}
 /** The stand-in ID from a downloaded save typed in (DRAFT words). */
 const PLACEHOLDER_ID_ENTERED = "That's the stand-in ID a downloaded save carries, not an account. Enter your own player ID.";
 /** The save came in but setting the planner up from it failed. */
@@ -1985,10 +1991,14 @@ async function prepareAutoPlanner(): Promise<string> {
   // An ID load's own save, fetched a moment ago (initAutoOnce): set up from it, no second download (29 Nov 2026 review).
   const inHand = saveInHandFor(setUpFromFetchedFor, playerId.value, initialStateStore.rawBackup);
   setUpFromFetchedFor = '';
+  const gen = saveGen;
+  const stillCurrent = saveLoadCurrent(gen, playerId.value);
   loading.value = true;
   try {
-    if (inHand) await initPlanFuture(playerId.value, inHand, 'fresh');
-    else await initPlanFuture(playerId.value);
+    if (inHand) await initPlanFuture(playerId.value, inHand, 'fresh', { stillCurrent });
+    else await initPlanFuture(playerId.value, undefined, undefined, { stillCurrent });
+    // Another account was entered meanwhile: its load owns the page now.
+    if (!stillCurrent()) return 'Your save is still loading. Try again in a moment.';
     uiStore.staleBackup = null;
     // A Try again that worked: the "Couldn't load your latest save." line goes with the button (QA 24 Oct 2026).
     error.value = errorAfterSaveLoaded(error.value);
@@ -1998,12 +2008,13 @@ async function prepareAutoPlanner(): Promise<string> {
     return '';
   } catch (e) {
     console.error('Failed to auto-init Auto Planner:', e);
+    if (!stillCurrent()) return 'Your save is still loading. Try again in a moment.';
     error.value = LATEST_SAVE_FAILED;
     uiStore.staleBackup = backupFailureReason(e);
     await planFromLastGoodSave();
     return initialStateStore.rawBackup ? '' : `Your save could not be loaded: ${uiStore.staleBackup}.`;
   } finally {
-    loading.value = false;
+    if (gen === saveGen) loading.value = false;
   }
 }
 
@@ -2057,14 +2068,16 @@ function loadSaveForMyRuns(): void {
 async function setUpFromSaveInHand(): Promise<void> {
   const raw = initialStateStore.rawBackup;
   if (!playerId.value || !raw || loading.value) return;
+  const gen = saveGen;
+  const stillCurrent = saveLoadCurrent(gen, playerId.value);
   loading.value = true;
   try {
     // The save the account switch fetched a moment ago: a fresh one.
-    await initPlanFuture(playerId.value, raw, 'fresh');
+    await initPlanFuture(playerId.value, raw, 'fresh', { stillCurrent });
   } catch (e) {
     console.error('Could not set the planner up from the loaded save:', e);
   } finally {
-    loading.value = false;
+    if (gen === saveGen) loading.value = false;
   }
 }
 /**
@@ -2153,6 +2166,7 @@ async function submitPlayerId(id: string) {
     resetIdBox();
     return;
   }
+  saveGen++;
   loadingSaveFor = id;
   error.value = '';
   loadRetry.value = null;
