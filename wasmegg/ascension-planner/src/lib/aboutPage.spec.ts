@@ -422,7 +422,7 @@ describe('About and privacy page', () => {
   });
   it('the storage table lists synced records, the calendar link and long-search records, and its IP row agrees with the long-search section (review W3, 15 Nov 2026)', () => {
     expect(text).toContain('Your starting TE, tracker ticks and plan No time limit. They stay until you delete them (see Delete it above).');
-    expect(text).toContain('Your calendar link Removed after 90 days in which no calendar app has checked it, or when you reset or delete.');
+    expect(text).toContain('Your calendar link Removed after 90 days in which no calendar app has checked it, or when you reset or delete. A link that no calendar app has ever fetched is removed after 7 days.');
     expect(text).toContain('Long-search records Deleted about 3 days after the search ends.');
     expect(text).toContain(
       'Your IP address Your address is never saved as it is. It is used only to slow down floods of requests. It is held for 2 minutes in a temporary key. Some limits keep a scrambled code of it instead (a keyed scramble that cannot be turned back into the address): 2 days for the daily limit on instant answers, and about 3 days for the limits on saving your followed route, your choices, your calendar, your runs, long-search announcements and the which-table count. The code is deleted after that.'
