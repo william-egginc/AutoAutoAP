@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TABLE_PICK_SEEN_KEY, TE_EDGES, dayOf, sendTablePick, tablePickOf, tablePickUrlOf, teEdge, type PickInput } from './tablePick';
 
 const base: PickInput = { kind: 'gear', delivery: 'T4L-T4E-T4L', te: 212, build: 'abc1234' };
@@ -134,6 +134,60 @@ describe('sending', () => {
     expect(() => r.go()).not.toThrow();
     // Nothing: not even the once-a-day mark (29 Nov 2026 review).
     expect(r.st.m.get(TABLE_PICK_SEEN_KEY) ?? '').not.toContain('gear|');
+  });
+});
+
+describe('Global Privacy Control / Do Not Track: nothing is sent (Jordan, 29 Nov 2026; the same as the version ping)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const cases: [string, Record<string, unknown>, Record<string, unknown>?][] = [
+    ['Global Privacy Control', { globalPrivacyControl: true }],
+    ['Do Not Track', { doNotTrack: '1' }],
+    ['Do Not Track (older Firefox)', { doNotTrack: 'yes' }],
+    ['Do Not Track (old Edge)', { msDoNotTrack: '1' }],
+    ['Do Not Track on window (old Safari)', {}, { doNotTrack: '1' }],
+  ];
+  for (const [name, nav, win] of cases)
+    it(`${name}: nothing is sent or stored, consent on and all`, () => {
+      vi.stubGlobal('navigator', { onLine: true, ...nav });
+      if (win) vi.stubGlobal('window', win);
+      const r = run(base);
+      expect(r.go()).toBe(false);
+      expect(r.sent).toHaveLength(0);
+      expect(r.st.m.size).toBe(0);
+    });
+
+  it('DNT off ("0", unset) and GPC false do not stop it', () => {
+    vi.stubGlobal('navigator', { onLine: true, doNotTrack: '0', globalPrivacyControl: false });
+    vi.stubGlobal('window', { doNotTrack: null });
+    const r = run(base);
+    expect(r.go()).toBe(true);
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it('the injected check wins over the browser: on stops it, off lets it go', () => {
+    const on = run(base, { noTrack: () => true });
+    expect(on.go()).toBe(false);
+    expect(on.sent).toHaveLength(0);
+    expect(on.st.m.size).toBe(0);
+    vi.stubGlobal('navigator', { onLine: true, globalPrivacyControl: true });
+    const off = run(base, { noTrack: () => false });
+    expect(off.go()).toBe(true);
+  });
+
+  it('GPC switched on later in the visit: the next answer sends nothing', () => {
+    let gpc = false;
+    const r = run(base, { noTrack: () => gpc });
+    expect(r.go()).toBe(true);
+    gpc = true;
+    expect(r.go({ ...base, te: 260 })).toBe(false);
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it('uses the version ping’s own check (asksNotToTrack), not a copy', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'tablePick.ts'), 'utf8');
+    expect(src).toMatch(/import \{[^}]*\basksNotToTrack\b[^}]*\} from '\.\/buildCount'/);
   });
 });
 

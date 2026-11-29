@@ -12,10 +12,14 @@
  *  - NO player ID, account code, hash, gear stamp, table file name or timestamp. Every value is checked against the
  *    collector's own patterns here and a bad one is left out (a bad kind, TE or delivery-kind key sends nothing).
  *
+ * Never sent when the browser sends Global Privacy Control or Do Not Track (Jordan, 29 Nov 2026): the same check as
+ * the version ping (buildCount.ts `asksNotToTrack`), whatever the tick says.
+ *
  * Never touches the answer: nothing is awaited, errors are swallowed, the collector's answer is ignored (it is 204 for
  * success and caps, 400 for a probe).
  */
 import { consentAgreed } from '@/composables/useConsent';
+import { asksNotToTrack, type CountNavigator } from './buildCount';
 
 /** The collector's fixed lower edges (worker code holds the same list; its table edges are 75, 150 and 340). */
 export const TE_EDGES = [0, 50, 75, 100, 125, 150, 200, 250, 300, 340, 400] as const;
@@ -180,6 +184,18 @@ function postText(url: string, body: string): Promise<boolean> {
   }
 }
 
+/** GPC or DNT from this browser (read at each send, so one switched on mid-visit counts). */
+const browserAsksNotToTrack = (): boolean => {
+  try {
+    return asksNotToTrack(
+      typeof navigator === 'undefined' ? undefined : (navigator as CountNavigator),
+      typeof window === 'undefined' ? undefined : (window as unknown as { doNotTrack?: string | null })
+    );
+  } catch {
+    return true; // unreadable: do not send
+  }
+};
+
 const isOnline = (): boolean => {
   try {
     return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -199,6 +215,8 @@ export interface SendOptions {
    *  unmarked for the day. Nothing returned is taken as sent. */
   post?: (url: string, body: string) => void | boolean | Promise<boolean | void>;
   online?: () => boolean;
+  /** True when the browser asks not to be tracked (GPC or DNT): nothing is sent. Defaults to buildCount's check. */
+  noTrack?: () => boolean;
 }
 
 /** Tell the collector which table answered. True when a ping went out; never throws, never waits. */
@@ -206,6 +224,7 @@ export function sendTablePick(i: PickInput, o: SendOptions): boolean {
   try {
     if (!o.url) return false;
     if (!(o.enabled ?? (() => consentAgreed('shareTableUse')))()) return false;
+    if ((o.noTrack ?? browserAsksNotToTrack)()) return false;
     if (!(o.online ?? isOnline)()) return false;
     const pick = tablePickOf(i);
     if (!pick) return false;
