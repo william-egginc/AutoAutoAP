@@ -25,7 +25,7 @@
     </div>
 
     <div
-      class="overflow-x-auto"
+      class="isolate overflow-x-auto"
       role="group"
       :aria-label="WEEKLY_HOURS_WORDS.gridLabel"
       :aria-describedby="model.length >= WEEK_HOURS ? 'weekly-none-free' : undefined"

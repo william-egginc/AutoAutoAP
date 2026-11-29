@@ -180,3 +180,9 @@ describe('QA follow-ups, 21 Nov 2026: a swipe hint on phones, a cut-off hour nam
     expect(src).not.toContain('weekly-corner::after');
   });
 });
+
+describe('review 29 Nov 2026: the grid’s sticky day names and corner stay under the Setup header when the panel scrolls', () => {
+  it('the scroll wrapper is its own stacking context (isolate), so its z-10/z-20 sticky layers cannot paint over the dock header', () => {
+    expect(src).toMatch(/class="[^"]*\bisolate\b[^"]*\boverflow-x-auto\b[^"]*"\s*role="group"/);
+  });
+});
