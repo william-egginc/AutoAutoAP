@@ -23,8 +23,8 @@ describe('saveInHandFor', () => {
   it('gives the save only when it was marked for this account and is this account’s', () => {
     expect(saveInHandFor(ID, ID, save(ID))).toEqual(save(ID));
     expect(saveInHandFor('', ID, save(ID))).toBeUndefined();
-    expect(saveInHandFor('EI1111111111111111', ID, save(ID))).toBeUndefined();
-    expect(saveInHandFor(ID, ID, save('EI1111111111111111'))).toBeUndefined();
+    expect(saveInHandFor('EI0000000000000000', ID, save(ID))).toBeUndefined();
+    expect(saveInHandFor(ID, ID, save('EI0000000000000000'))).toBeUndefined();
     expect(saveInHandFor(ID, ID, null)).toBeUndefined();
     expect(saveInHandFor(ID, '', save(ID))).toBeUndefined();
   });
