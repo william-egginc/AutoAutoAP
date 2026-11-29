@@ -698,4 +698,63 @@ describe('the which-table choice (shareTableUse) saved online', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(puts()).toEqual([]);
   });
+
+  /**
+   * Review of b74082d6e: this browser's newer value wins the merge and goes up whole. It has no which-table choice of
+   * its own (the default yes), so the No saved from another device is carried over: off here, and in what goes up.
+   */
+  it('a newer unrelated choice made here while the saved value is read keeps another device’s No: off here, and in the PUT', async () => {
+    let release!: () => void;
+    const held = new Promise<void>(r => (release = r));
+    const cloud = { at: AT - 60_000, ticks: { shareTableUse: false } };
+    vi.stubGlobal('fetch', async (url: string, init?: { method?: string; body?: string }) => {
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body });
+      if (method === 'GET') {
+        await held;
+        return { ok: true, status: 200, json: async () => ({ prefs: { consent: entry(cloud) }, now: AT }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true, version: 2 }) };
+    });
+    fakeSearch();
+    await setConsentAccount(ID);
+    useInitialStateStore().rawBackup = { eiUserId: ID } as never;
+    const prefs = usePrefsStore();
+    made.push(prefs);
+    await waitFor(() => expect(gets()).toHaveLength(1));
+    vi.setSystemTime(AT + 1000);
+    setConsent('leaderboard', true, true);
+    release();
+    await waitFor(() => expect(prefs.ready.consent).toBe(true));
+    expect(consentAgreed('shareTableUse')).toBe(false);
+    expect(consentAgreed('leaderboard')).toBe(true);
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(1);
+    expect(body().value.ticks).toEqual({ leaderboard: true, shareTableUse: false });
+    expect(body().value.at).toBeGreaterThan(cloud.at);
+    expectNoId();
+  });
+
+  it('an unrelated choice kept here, newer than the saved value, keeps another device’s No too', async () => {
+    const h = await hashID(ID);
+    mem.set(consentKey(h), JSON.stringify({ v: 1, c: { leaderboard: { agreed: true, remember: true, at: AT - 1000 } } }));
+    answer = cloudPrefs({ consent: entry({ at: AT - 60_000, ticks: { shareTableUse: false } }) });
+    await loadAccount();
+    expect(consentAgreed('leaderboard')).toBe(true);
+    expect(consentAgreed('shareTableUse')).toBe(false);
+    calls = [];
+    vi.setSystemTime(AT + 1000);
+    setConsent('sendCsv', true, true);
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(1);
+    expect(body().value.ticks.shareTableUse).toBe(false);
+  });
+
+  it('this browser’s own which-table choice, newer, is not overwritten by the older saved one', async () => {
+    const h = await hashID(ID);
+    mem.set(consentKey(h), JSON.stringify({ v: 1, c: { shareTableUse: { agreed: true, remember: true, at: AT - 1000 } } }));
+    answer = cloudPrefs({ consent: entry({ at: AT - 60_000, ticks: { shareTableUse: false } }) });
+    await loadAccount();
+    expect(consentAgreed('shareTableUse')).toBe(true);
+  });
 });

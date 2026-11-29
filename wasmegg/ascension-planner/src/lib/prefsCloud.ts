@@ -52,7 +52,7 @@ export type SyncedConsent = (typeof SYNCED_CONSENTS)[number];
 
 /** The synced consents that are ON before anyone chooses and so go online only once the player chose (`at` > 0): a
  *  default must never overwrite another device's No. */
-const CHOSEN_ONLY: readonly SyncedConsent[] = ['shareTableUse'];
+export const CHOSEN_ONLY: readonly SyncedConsent[] = ['shareTableUse'];
 
 /** Whether this browser's record of a synced consent is a choice to keep online: a remembered one, or a no (a
  *  this-visit-only yes never is); for CHOSEN_ONLY, only one the player made. */

@@ -37,6 +37,7 @@ import { stepAwayOptions } from '@/composables/useStepAway';
 import { readAutoEveryMin } from '@/search/stepAway';
 import { applySavedStudy, knownName, studyState } from '@/composables/useStudy';
 import {
+  CHOSEN_ONLY,
   SYNCED_CONSENTS,
   syncedChoice,
   SYNC_PROGRESS_SENDS,
@@ -322,6 +323,25 @@ export const usePrefsStore = defineStore('prefs', () => {
     }
   }
 
+  /**
+   * This browser's consent is the newer and goes up whole, but a CHOSEN_ONLY consent it never chose (the default yes)
+   * is left out of it: the saved choice of that one (another device's No) is carried over, applied here so it holds
+   * here and goes back up with the rest (review of b74082d6e; a default never overwrites a chosen No). The merge rule
+   * for the other choices is unchanged.
+   */
+  function carryChosenOnly(cloud: CloudConsent): void {
+    const saved = consentFromCloud(cloud).ticks;
+    applying++;
+    try {
+      for (const c of CHOSEN_ONLY) {
+        const v = saved[c];
+        if (typeof v === 'boolean' && !syncedChoice(c, consentState.records[c])) applySavedConsent(c, v, cloud.at);
+      }
+    } finally {
+      applying--;
+    }
+  }
+
   /** A saved consent newer than this browser's, put in place: applied, the value last synced, kept with its `at`. */
   function takeConsent(id: string, hash: string, cloud: CloudConsent): void {
     applyConsent(id, hash, cloud);
@@ -408,6 +428,7 @@ export const usePrefsStore = defineStore('prefs', () => {
       ready.value = { ...ready.value, consent: true };
       return;
     }
+    if (cloud) carryChosenOnly(cloud);
     // Changed here while the saved value was read, and newer: what is online is that saved value (or nothing), so the
     // change goes up as soon as the kind is ready, as any change would (the writing side, below).
     synced.consent = early ? (cloud ? prefsSig(buildConsentValue(consentFromCloud(cloud), cloud.at)) : '') : sigNow('consent');
