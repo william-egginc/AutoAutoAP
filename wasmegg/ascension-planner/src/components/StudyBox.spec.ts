@@ -2,6 +2,7 @@
  * "Help improve the planner" (StudyBox.vue, StudyForm.vue, auto/StudySetup.vue): what each shows, rendered on
  * the server, and where App.vue and YourSetup.vue mount them.
  */
+import { TABLE_COUNT_ON_LINE } from '@/lib/studyWords';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
@@ -99,7 +100,7 @@ describe('the box', () => {
       'Share my runs on the leaderboard when I press a share button',
       'Send my CSV with them (public)',
       'Send private diagnostics with them',
-      'Share my search results (private, anonymous)',
+      'Share my search results',
     ])
       expect(t).toContain(words);
     for (const k of ['share', 'csv', 'diag', 'checks']) {
@@ -115,6 +116,8 @@ describe('the box', () => {
       'Tick what you are happy to share; anything you leave unticked stays off.'
     );
     expect(t).not.toContain('Anything you untick');
+    // R10.4 (29 Nov 2026, Jordan OK): the box says the which-table count is already on, before an answer.
+    expect(t).toContain('One anonymous count is already on: which table answered. No thanks turns it off, or untick it in Setup › Sharing.');
     // Nothing ticked: Yes waits for a tick, and says so.
     expect(html).not.toMatch(/<button[^>]*data-testid="study-yes"[^>]*(disabled|aria-disabled)/);
     // ...but says so only after a press on Yes (Jordan, 14 Nov 2026; StudyForm `triedYes`).
@@ -151,7 +154,8 @@ describe('the box', () => {
   it('player words only: no table, chain or checkpoint, and every tap target 44 px on a phone', async () => {
     await setConsentAccount(A);
     const html = await box();
-    expect(textOf(html)).not.toMatch(/\b(table|chain|checkpoint)s?\b/i);
+    // Jordan's own line about the which-table count (R10.4) names a table; nothing else may.
+    expect(textOf(html).replace(TABLE_COUNT_ON_LINE, '')).not.toMatch(/\b(table|chain|checkpoint)s?\b/i);
     for (const b of html.match(/<(button|label)\b[^>]*>/g) ?? []) expect(b).toContain('min-h-[44px]');
   });
 
@@ -378,8 +382,11 @@ describe('wiring', () => {
     expect(about).not.toContain('withdrawing stops what is sent');
     expect(about).toContain('Every choice in it starts unticked. Its Yes turns on the choices you tick');
     expect(about).toContain(
-      'for the account on screen only; anything you leave unticked stays off, and you can turn it on later in Setup.'
+      'for the account on screen only; anything you leave unticked stays off, except the which-table count (see <a href="#tablepick">Which table answered</a>), which is already on until you press No thanks or untick it in Setup &gt; Sharing. You can turn the others on later in Setup.'
     );
+    // R10.4 (29 Nov 2026, Jordan OK): No thanks turns off the count; it is on the box too, before an answer.
+    expect(about).toContain('No thanks turns off the which-table count and is not asked again. It changes nothing else.');
+    expect(about).not.toContain('No thanks changes nothing');
   });
 
   it('Yes is always enabled and records nothing until at least one tick is on; a press then says why, and nothing more once a tick is on', () => {

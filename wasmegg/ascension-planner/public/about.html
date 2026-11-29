@@ -135,7 +135,7 @@
     <main>
       <p><a href="./">← Back to the planner</a></p>
       <h1>About and privacy</h1>
-      <p class="muted">Last updated Nov 15, 2026. Short version: your save stays on your computer, nothing goes to the leaderboard unless you press a button, and your player ID is never sent to it.</p>
+      <p class="muted">Last updated Nov 29, 2026. Short version: your save stays on your computer, nothing goes to the leaderboard unless you press a button, and your player ID is never sent to it.</p>
 
       <!-- Contents (UX fluff review 2, A4): the page is long on a phone. Links only; the sections' text is unchanged. -->
       <nav class="contents" aria-label="Contents">
@@ -250,7 +250,9 @@
           <a href="#follow">The route you follow, saved online</a>). Each instant answer worked out on the page is saved
           online (see <a href="#answers">Your instant answers, saved online</a>). And each open copy of the page sends its version, at
           most once a day, unless your browser sends Global Privacy Control or Do Not Track (see
-          <a href="#version">Which version of the page you have open</a>).
+          <a href="#version">Which version of the page you have open</a>). It also sends which table answered the instant
+          answer, at most once a day for each answer, on unless you turn it off or your browser sends the same signals (see
+          <a href="#tablepick">Which table answered</a>).
           Your choices and Setup are saved online only when you change them, and read whenever you load an account (see
           <a href="#prefs">Your choices and Setup, saved online</a>).
           <!-- calendar-feed:begin -->
@@ -298,13 +300,14 @@
             the same note as a row on where it started from. The table and artifact details go only after you agree to them: ticking the box now agrees, and if you ticked it before they were added, the page asks you once more and sends none of them until you say yes. They are anonymous, sent only with that consent,
             and never shown publicly.
           </li>
-          <li>
+          <li id="tablepick">
             <b>Which table answered</b> (on unless you untick it in Setup &gt; Sharing): which kind of table answered the
             instant answer (yours, one for your gear, your delivery set's, or the main one), which delivery set it was,
             your delivery set, whether no table exists for your set, your TE range (such as 150-199), and the app version.
             At most once a day per browser for each answer. It carries no code for your account, never your player ID or
             your save. Only daily counts are kept, in case we need them later, and never shown publicly. We use it to see
-            which tables players need.
+            which tables players need. If your browser sends Global Privacy Control or Do Not Track, it is not sent. Your
+            tick is saved online with your other choices, so another device you enter your ID on starts with the same answer.
           </li>
           <li>
             <b>Progress sends</b> (off unless you turn on "Send my progress every N min", or press "Send best so far"):
@@ -323,10 +326,11 @@
           <b>Help improve the planner</b>, the box under the tabs, asks once in each browser. Every choice in it
           starts unticked. Its Yes turns on the choices you tick (sharing runs, the CSV, private diagnostics and "Share
           my search results") and your credit, for the account on screen only; anything you leave unticked stays off,
-          and you can turn it on later in Setup.
+          except the which-table count (see <a href="#tablepick">Which table answered</a>), which is already on until you
+          press No thanks or untick it in Setup &gt; Sharing. You can turn the others on later in Setup.
           Another account is asked with a one-line strip. It adds nothing new to what is sent, and nothing goes until
-          you press a button, except the checks you agreed to keep sharing. No thanks changes nothing and is not asked
-          again. Change or withdraw it in Setup › Help improve the planner. Withdrawing turns off sharing for every account in
+          you press a button, except the checks you agreed to keep sharing. No thanks turns off the which-table count and is not asked
+          again. It changes nothing else. Change or withdraw it in Setup › Help improve the planner. Withdrawing turns off sharing for every account in
           this browser that said yes there; another account that agreed only under a share button keeps that choice.
           What was already sent stays.
         </p>
@@ -495,7 +499,7 @@
           <!-- calendar-feed:begin -->
           <li>If you turn on Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID (see <a href="#calendar">Your calendar link</a>).</li>
           <!-- calendar-feed:end -->
-          <li>The code is a hash of your ID. It is scrambled, not anonymous: anyone who knows an ID can work out its code, and, unless you set a PIN, read or change what is saved under it (see <a href="#pin">The optional PIN</a>). The planner’s server stores the code under a secret salt, so a copy of the server’s database can’t be matched to an ID by its codes. The code itself still travels to the server each time you sync.</li>
+          <li>The code is a hash of your ID. It is scrambled, not anonymous: anyone who knows an ID can work out its code, and read or change what is saved under it. A PIN, when it is available, will lock that (see <a href="#pin">The optional PIN</a>). The planner’s server stores the code under a secret salt, so a copy of the server’s database can’t be matched to an ID by its codes. The code itself still travels to the server each time you sync.</li>
           <li>On the leaderboard: only what you tick. Never your player ID or your save.</li>
           <li>Never leaves your browser: your full save, with your ID. To load it, your ID goes to the game's server through the planner's relay; the planner's server never gets the save.</li>
         </ul>
@@ -505,8 +509,9 @@
       <section id="pin">
         <h2>The optional PIN</h2>
         <p>
-          By default, anyone who knows a player ID can read and change what is saved online for it (see
-          <a href="#online">What goes online</a>). A PIN is an optional lock on that. It is off until you set one.
+          The PIN is not available yet. It is coming later; until it is on, anyone who knows a player ID can read and
+          change what is saved online for it (see <a href="#online">What goes online</a>). A PIN will be an optional lock
+          on that, off until you set one.
         </p>
         <ul>
           <li><b>What it is:</b> 6 digits, for one player ID. Common PINs are allowed.</li>
@@ -601,7 +606,7 @@
             <!-- calendar-feed:begin -->
             <tr>
               <td>Your calendar link</td>
-              <td>Removed after 90 days in which no calendar app has checked it, or when you reset or delete.</td>
+              <td>Removed after 90 days in which no calendar app has checked it, or when you reset or delete. A link that no calendar app has ever fetched is removed after 7 days.</td>
             </tr>
             <!-- calendar-feed:end -->
             <tr>
@@ -613,14 +618,21 @@
               <td>30 days, then deleted.</td>
             </tr>
             <tr>
+              <td>Which-table counts</td>
+              <td>No time limit. Daily counts only, with no account code, player ID or address.</td>
+            </tr>
+            <tr>
               <td>Phone-watch messages</td>
               <td>7 days after the last update, then deleted.</td>
             </tr>
             <tr>
               <td>Your IP address</td>
               <td>
-                No address is stored. It is used only to slow down floods of requests: held for 2 minutes inside a
-                temporary key and, to limit long-search announcements, inside a keyed code that is deleted after about 3 days.
+                Your address is never saved as it is. It is used only to slow down floods of requests. It is held for 2 minutes
+                in a temporary key. Some limits keep a scrambled code of it instead (a keyed scramble that cannot be turned back
+                into the address): 2 days for the daily limit on instant answers, and about 3 days for the limits on saving your
+                followed route, your choices, <!-- calendar-feed:begin -->your calendar, <!-- calendar-feed:end -->your runs, long-search announcements and the which-table count. The
+                code is deleted after that.
               </td>
             </tr>
           </tbody>

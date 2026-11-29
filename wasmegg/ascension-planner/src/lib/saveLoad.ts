@@ -16,7 +16,9 @@ import { requestFirstContact, type ei } from 'lib';
 export const SAVE_TIMEOUT_MS = 20_000;
 
 /** The server could not be reached, timed out, or sent back nothing usable. */
-export const SAVE_UNREACHABLE = "Couldn't load your save. Check your connection and try again.";
+export const SAVE_UNREACHABLE = "The game's server didn't answer. Try again in a minute.";
+/** The same, when the browser says it has no network (R10.4, 29 Nov 2026: an online player is not told to check a connection). */
+export const SAVE_OFFLINE = 'You look to be offline. Reconnect and try again.';
 /** The server answered, and has no account under that player ID. */
 export const ID_NOT_FOUND = "That player ID wasn't found. Check it and try again.";
 
@@ -29,7 +31,7 @@ export const LATEST_SAVE_FAILED = "Couldn't load your latest save.";
  * is cleared; any other error (from something else) stays.
  */
 export function errorAfterSaveLoaded(current: string): string {
-  return current === LATEST_SAVE_FAILED || current === SAVE_UNREACHABLE ? '' : current;
+  return current === LATEST_SAVE_FAILED || current === SAVE_UNREACHABLE || current === SAVE_OFFLINE ? '' : current;
 }
 
 export type SaveLoadKind = 'unreachable' | 'not-found';
@@ -40,7 +42,7 @@ export class SaveLoadError extends Error {
     readonly kind: SaveLoadKind,
     options?: { cause?: unknown }
   ) {
-    super(kind === 'not-found' ? ID_NOT_FOUND : SAVE_UNREACHABLE, options);
+    super(kind === 'not-found' ? ID_NOT_FOUND : typeof navigator !== 'undefined' && navigator.onLine === false ? SAVE_OFFLINE : SAVE_UNREACHABLE, options);
     this.name = 'SaveLoadError';
   }
 }

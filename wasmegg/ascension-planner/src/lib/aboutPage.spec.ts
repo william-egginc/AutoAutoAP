@@ -99,7 +99,7 @@ describe('About and privacy page', () => {
     expect(text).toContain(
       'If you set them, the row also has your awake hours (the times of day you said you are awake, shown in the Schedule column) and the days you marked as time off. It always has the weekday your plan starts on. Rows are public.'
     );
-    expect(text).toContain('Last updated Nov 15, 2026.');
+    expect(text).toContain('Last updated Nov 29, 2026.');
     // The fields behind those words: sent by the planner, and kept on the public row by the collector.
     const sub = read('src/search/submission.ts');
     expect(sub).toContain('window: isConstrained(i.availability) ? describeAvailability(i.availability) : null,');
@@ -133,7 +133,7 @@ describe('About and privacy page', () => {
       "the best result of a Fast, Exact or Custom search on your account for the same goal (it is in the record's exact field, which before Oct 23, 2026 held the price of the instant answer's own route)"
     );
     expect(text).toContain('They are anonymous, sent only with that consent, and never shown publicly.');
-    expect(text).toContain('Last updated Nov 15, 2026.');
+    expect(text).toContain('Last updated Nov 29, 2026.');
     expect(text).not.toContain('Keep sharing my checks');
   });
 
@@ -197,7 +197,7 @@ describe('About and privacy page', () => {
     );
     expect(text).toContain('The last 5 versions for each goal are kept. To put an earlier one back, open Earlier versions');
     expect(text).toContain('The routes you follow No time limit. The last 5 versions of each goal, for up to 8 goals.');
-    expect(text).toContain('Last updated Nov 15, 2026.');
+    expect(text).toContain('Last updated Nov 29, 2026.');
     // What it says must stay true: the key made in the browser from the ID, the value's fields, Follow the only write.
     const cloud = read('src/lib/followCloud.ts');
     expect(cloud).toContain("export const FOLLOW_KEY_PREFIX = 'aaap-follow-v1:';");
@@ -405,7 +405,7 @@ describe('About and privacy page', () => {
       'Saved online while Save online in Setup is on (it is on to start), under a code made from your player ID: the route you follow, your Setup and sharing choices (with the name you are credited as), your starting TE and Build-up tracker ticks and plan, and your newest instant answers. The same code on another device shows them.'
     );
     expect(text).toContain(
-      'The code is a hash of your ID. It is scrambled, not anonymous: anyone who knows an ID can work out its code, and, unless you set a PIN, read or change what is saved under it (see The optional PIN ). The planner’s server stores the code under a secret salt, so a copy of the server’s database can’t be matched to an ID by its codes. The code itself still travels to the server each time you sync.'
+      'The code is a hash of your ID. It is scrambled, not anonymous: anyone who knows an ID can work out its code, and read or change what is saved under it. A PIN, when it is available, will lock that (see The optional PIN ). The planner’s server stores the code under a secret salt, so a copy of the server’s database can’t be matched to an ID by its codes. The code itself still travels to the server each time you sync.'
     );
     expect(text).toContain("Never leaves your browser: your full save, with your ID.");
   });
@@ -422,11 +422,19 @@ describe('About and privacy page', () => {
   });
   it('the storage table lists synced records, the calendar link and long-search records, and its IP row agrees with the long-search section (review W3, 15 Nov 2026)', () => {
     expect(text).toContain('Your starting TE, tracker ticks and plan No time limit. They stay until you delete them (see Delete it above).');
-    expect(text).toContain('Your calendar link Removed after 90 days in which no calendar app has checked it, or when you reset or delete.');
+    expect(text).toContain('Your calendar link Removed after 90 days in which no calendar app has checked it, or when you reset or delete. A link that no calendar app has ever fetched is removed after 7 days.');
     expect(text).toContain('Long-search records Deleted about 3 days after the search ends.');
     expect(text).toContain(
-      'Your IP address No address is stored. It is used only to slow down floods of requests: held for 2 minutes inside a temporary key and, to limit long-search announcements, inside a keyed code that is deleted after about 3 days.'
+      'Your IP address Your address is never saved as it is. It is used only to slow down floods of requests. It is held for 2 minutes in a temporary key. Some limits keep a scrambled code of it instead (a keyed scramble that cannot be turned back into the address): 2 days for the daily limit on instant answers, and about 3 days for the limits on saving your followed route, your choices, your calendar, your runs, long-search announcements and the which-table count. The code is deleted after that.'
     );
+    expect(text).not.toContain('No address is stored');
+    // R10.4 (29 Nov 2026, Jordan OK): the which-table count in About: the paragraph, the item, the retention row, GPC/DNT, the account-wide tick; the PIN is not on yet.
+    expect(text).toContain('It also sends which table answered the instant answer, at most once a day for each answer, on unless you turn it off or your browser sends the same signals (see Which table answered ).');
+    expect(about).toContain('<li id="tablepick">');
+    expect(text).toContain('If your browser sends Global Privacy Control or Do Not Track, it is not sent. Your tick is saved online with your other choices, so another device you enter your ID on starts with the same answer.');
+    expect(text).toContain('Which-table counts No time limit. Daily counts only, with no account code, player ID or address.');
+    expect(text).toContain('The PIN is not available yet. It is coming later; until it is on, anyone who knows a player ID can read and change what is saved online for it');
+
     expect(text).not.toContain('Not stored in any record.');
   });
   it('says what the calendar link shows, who can see it, how old it is, how to reset it and when it expires (14 Nov 2026, Jordan OK via the orchestrator)', () => {

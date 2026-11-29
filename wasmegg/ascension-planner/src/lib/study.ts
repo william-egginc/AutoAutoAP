@@ -67,7 +67,7 @@ export const TICK_WORDS: [keyof StudyTicks, string][] = [
   ['share', 'Share my runs on the leaderboard when I press a share button'],
   ['csv', 'Send my CSV with them (public)'],
   ['diag', 'Send private diagnostics with them'],
-  ['checks', 'Share my search results (private, anonymous)'],
+  ['checks', 'Share my search results'],
 ];
 
 /** What the box opens with: every tick OFF (Jordan, 21 Oct 2026: opt in, nothing pre-ticked). Yes needs at

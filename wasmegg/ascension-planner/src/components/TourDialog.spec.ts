@@ -54,8 +54,8 @@ describe('TourDialog: the welcome box', () => {
 
 describe('TourDialog: the slideshow', () => {
   it('each slide: one <picture>, the phone set below 640 px, lazy, sized, with its alt text; the caption says it all', async () => {
-    expect(TOUR_SLIDES).toHaveLength(7);
-    for (let i = 0; i < 7; i++) {
+    expect(TOUR_SLIDES).toHaveLength(8);
+    for (let i = 0; i < 8; i++) {
       const html = await renderHtml(TourDialog, slide(i));
       const s = TOUR_SLIDES[i];
       expect(html.match(/<picture/g)?.length).toBe(1);

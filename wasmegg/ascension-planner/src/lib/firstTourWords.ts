@@ -12,8 +12,8 @@ export const FIRST_TOUR_STEPS: Record<TourStepId, { title: string; body: string 
   // thing is FOR. The tabs show only after a save loads, so their slides never say "press". Titles are DRAFT; gear, followedRoute
   // and shifts are DRAFT too (written to what the picture shows: see the note to Words).
   tabManual: { title: 'Manual Planner', body: 'Manual Planner is where you build a plan by hand, one step at a time.' },
-  tabAuto: { title: 'Auto Planner', body: 'The \'Auto Planner\' builds a full plan for you from your save.' },
-  tabChain: { title: 'Chain Finder', body: 'Chain Finder looks for the best route by comparing routes with different numbers of ascensions. Click Next to learn more about Chain Finder.' },
+  tabAuto: { title: 'Auto Planner', body: 'Auto Planner plays out the ascensions you set: you type the TE for each one and it works out the rest.' },
+  tabChain: { title: 'Chain Finder', body: 'Start here. Chain Finder looks for the best route by comparing routes with different numbers of ascensions. Click Next to learn more about Chain Finder.' },
   tabMyruns: { title: 'My Runs', body: '\'My Runs\' is your dashboard for your chain. It has your ascension plan, and you can add calendar reminders from this page.' },
   load: { title: 'Load Your Save', body: 'Enter your Player ID or load a save file, so the planner works from your real account.' },
   goalTarget: { title: 'Goals', body: 'There are two different goals you can pick: \'Target TE\' & \'By Egg Day\'. Target TE finds the fastest ascension plan to obtain an amount of TE you choose; \'By Egg Day\' calculates how much TE you can get by Egg Day, or by another date you pick. Both goals display chains for \'N\' number of ascensions.' },

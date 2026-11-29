@@ -62,6 +62,7 @@
         @update:credit="(v: StudyCredit) => (credit = v)"
         @update:nickname="(v: string) => (nickname = v)"
       />
+      <p class="text-body text-slate-600" data-testid="study-table-count-on">{{ TABLE_COUNT_ON_LINE }}</p>
     </div>
 
     <!-- Compact, under sm: Yes to all and No thanks side by side, the same size and weight (Yes to all ticks
@@ -123,6 +124,7 @@ import { NAMES } from '@/lib/siteNav';
 import { BUTTON_TEXT } from './auto/resultCardStyle';
 import { DEFAULT_TICKS, TICK_WORDS, anyTick, capName, type StudyCredit, type StudyTicks } from '@/lib/study';
 import SharingChoices from './SharingChoices.vue';
+import { TABLE_COUNT_ON_LINE } from '@/lib/studyWords';
 import PrivacyTip from './PrivacyTip.vue';
 import { NEVER_WITH_A_RUN } from '@/lib/privacyWords';
 import { foldOpen, readFoldToggle, rememberFoldToggle } from '@/lib/panelFold';

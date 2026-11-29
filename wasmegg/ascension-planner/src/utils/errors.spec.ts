@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { describeFetchError, describeRunError, errorKind } from './errors';
 
 describe('errorKind', () => {
@@ -24,10 +24,16 @@ describe('errorKind', () => {
 });
 
 describe('messages', () => {
-  it('says "offline" instead of "Failed to fetch"', () => {
+  it('R10.4 (29 Nov 2026): online, the server did not answer (no "offline", no "address is wrong"); offline, says so', () => {
     const m = describeFetchError(new TypeError('Failed to fetch'), 'the collector');
-    expect(m).toMatch(/Could not reach the collector/);
-    expect(m).not.toMatch(/Failed to fetch/);
+    expect(m).toBe("The planner's server didn't answer. Try again in a minute.");
+    expect(m).not.toMatch(/Failed to fetch|offline|address/);
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      expect(describeFetchError(new TypeError('Failed to fetch'), 'the collector')).toBe('You look to be offline. Reconnect and try again.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('keeps a specific message when it is not a network failure', () => {

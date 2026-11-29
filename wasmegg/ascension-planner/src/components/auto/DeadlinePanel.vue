@@ -118,6 +118,7 @@
       <InstantGuard>
       <InstantRoute
         :deadline="deadline"
+        :deadline-zone="zone"
         :fast-time="levelEstimates.quick?.short"
         share-to="#search-share-by-date"
         more-to="more-bydate-answer"

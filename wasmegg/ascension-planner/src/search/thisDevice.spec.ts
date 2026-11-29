@@ -80,7 +80,8 @@ describe('the places that say it', () => {
     stubPhone();
     expect(textOf(await renderHtml(WorkerSlider, {}, {}, [createPinia()]))).toContain('How much of this phone to use');
     expect(yourComputer(2, 4).label).toBe('This phone');
-    expect(describeFetchError(new TypeError('Failed to fetch'), 'the collector')).toContain('this phone looks to be offline');
+    // R10.4 (29 Nov 2026): the offline line names no device, and an online player is not told they are offline.
+    expect(describeFetchError(new TypeError('Failed to fetch'), 'the collector')).not.toMatch(/this phone|this computer|this device/);
   });
 
   it('no player-facing line says "this computer" or "this device" itself (thisDevice() does)', () => {

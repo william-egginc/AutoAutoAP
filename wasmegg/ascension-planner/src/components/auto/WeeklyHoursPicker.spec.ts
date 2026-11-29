@@ -27,6 +27,9 @@ describe('wording (Words, 21 Nov 2026): never "blocked", Press not Click', () =>
   it('has none of Joo’s words', () => {
     const all = JSON.stringify([WEEKLY_HOURS_WORDS.presets, WEEKLY_HOURS_WORDS.help('Denver'), WEEKLY_HOURS_WORDS.legend]);
     expect(all).not.toMatch(/blocked|Click/i);
+    // R10.4 (29 Nov 2026): the zone picker is not above this grid; Override (SchedulingInputs.vue) under When the route starts is.
+    expect(WEEKLY_HOURS_WORDS.help('Denver')).toBe("Press or drag across hours to mark them as hours you can't play, or to mark them free again. Times are in your plan's time zone (Denver). To change it, press Override under When the route starts.");
+    expect(WEEKLY_HOURS_WORDS.help('Denver')).not.toMatch(/zone above/);
     expect(WEEKLY_HOURS_WORDS.presets.sleep).toBe('Sleep, 11:00 PM to 7:00 AM');
     expect(WEEKLY_HOURS_WORDS.presets.work).toBe('Work, 9:00 AM to 5:00 PM on weekdays');
   });

@@ -28,6 +28,7 @@
           >
         </span>
         <span v-else-if="empty" class="text-small font-bold text-slate-600" data-testid="know-empty">No runs on this site's simulator yet</span>
+        <span v-else-if="failed" class="text-small font-bold text-slate-600" data-testid="know-failed">Couldn't count the Leaderboard</span>
         <span v-else class="text-small font-bold text-slate-600">Counting the Leaderboard<AnimatedDots /></span>
       </div>
       <!-- The first sentence only, and one line on how old the findings are (fluff review 2, 5 Nov 2026, L22-L23):
@@ -241,6 +242,8 @@ const props = defineProps<{
   scienceHref?: string;
   /** The board answered and no run is left to count (every run hidden by the older-simulators toggle, review IN-5): not "Counting". */
   empty?: boolean;
+  /** The read of the Leaderboard failed (ChainExplorer's error line is showing): stop saying "Counting" (R10.4, 29 Nov 2026). */
+  failed?: boolean;
 }>();
 
 /** Review IN-3: the runs counted by simulator, under the header. */
@@ -248,7 +251,9 @@ const measuredLine = computed(() => (props.stats ? measuredOnLine(props.stats.me
 
 /** A finding's headline: the Egg Day one is counted from its list (knowStats `eggDayHeadline`), the rest are written. */
 const headlineOf = (f: { id: string; headline: string }): string =>
-  f.id === 'eggday' ? (props.stats ? eggDayHeadline(props.stats.eggDay, props.stats.eggDayYear) ?? '' : '') : f.headline;
+  f.id === 'eggday' ? ((props.stats ? eggDayHeadline(props.stats.eggDay, props.stats.eggDayYear) : null) ?? EGG_DAY_FALLBACK) : f.headline;
+/** The Egg Day finding's headline when nothing is listed to count it from (R10.4, 29 Nov 2026: the row was blank). */
+const EGG_DAY_FALLBACK = 'More ascensions reach a slightly higher TE by Egg Day.';
 
 const findings = [
   {

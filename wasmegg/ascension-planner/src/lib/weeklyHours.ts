@@ -26,7 +26,7 @@ export const WEEKLY_HOURS_WORDS = {
   clear: 'Clear all',
   clearTitle: 'Make every hour one you can play.',
   help: (zone: string) =>
-    `Press or drag across hours to mark them as hours you can't play, or to mark them free again. Times are in the time zone above (${zone}).`,
+    `Press or drag across hours to mark them as hours you can't play, or to mark them free again. Times are in your plan's time zone (${zone}). To change it, press Override under When the route starts.`,
   /** n = hours a week you CAN play (168 minus the shaded ones). */
   count: (n: number) => (n === 1 ? '1 hour a week you can play.' : `${n} hours a week you can play.`),
   legend: { can: 'You can play', cant: "You can't play" },
