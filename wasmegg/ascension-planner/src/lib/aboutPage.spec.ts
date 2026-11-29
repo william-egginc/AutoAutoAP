@@ -237,7 +237,7 @@ describe('About and privacy page', () => {
     expect(cloud).toContain("if (c.credit === 'name' && name) value.nickname = name;");
     // Only the sharing consents go online (not the Stepping away? ones), and Setup has no field for the detail setting.
     expect(cloud).toContain(
-      "export const SYNCED_CONSENTS = ['leaderboard', 'sendCsv', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline'] as const;"
+      "export const SYNCED_CONSENTS = ['leaderboard', 'sendCsv', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline', 'shareTableUse'] as const;"
     );
     const setupShape = cloud.slice(cloud.indexOf('export interface CloudSetup {'), cloud.indexOf('export type CloudPrefValue'));
     expect(setupShape).not.toMatch(/leg|detail|budget|workers/i);

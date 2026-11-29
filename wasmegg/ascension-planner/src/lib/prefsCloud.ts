@@ -45,9 +45,21 @@ export const PREFS_TIMEOUT_MS = 10_000;
 
 /** The consents kept online (useConsent.ts ids). The sharing choices only: the Stepping away? ones (carry on after a
  *  crash, watch from a tab or a phone, send progress) and a sweep's one-off "I understand" describe this computer or a
- *  single run, and stay in this browser. */
-export const SYNCED_CONSENTS = ['leaderboard', 'sendCsv', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline'] as const;
+ *  single run, and stay in this browser. The which-table tick (`shareTableUse`) follows the account too (Jordan, 29 Nov
+ *  2026), but only once chosen: see `syncedChoice`. */
+export const SYNCED_CONSENTS = ['leaderboard', 'sendCsv', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline', 'shareTableUse'] as const;
 export type SyncedConsent = (typeof SYNCED_CONSENTS)[number];
+
+/** The synced consents that are ON before anyone chooses and so go online only once the player chose (`at` > 0): a
+ *  default must never overwrite another device's No. */
+const CHOSEN_ONLY: readonly SyncedConsent[] = ['shareTableUse'];
+
+/** Whether this browser's record of a synced consent is a choice to keep online: a remembered one, or a no (a
+ *  this-visit-only yes never is); for CHOSEN_ONLY, only one the player made. */
+export function syncedChoice(id: SyncedConsent, r: { agreed: boolean; remember: boolean; at: number } | undefined): boolean {
+  if (!r || !(r.remember || !r.agreed)) return false;
+  return !CHOSEN_ONLY.includes(id) || r.at > 0;
+}
 
 /**
  * "SEND MY PROGRESS EVERY N HOURS" WITH THE SETUP: OFF (Jordan, 28 Oct 2026, ux35-d). Stepping away?'s fourth tick and

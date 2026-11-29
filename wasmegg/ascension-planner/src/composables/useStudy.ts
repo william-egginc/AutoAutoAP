@@ -14,7 +14,7 @@
  *  - Storage in try/catch: blocked, the answer holds for this visit.
  */
 import { computed, reactive, readonly, ref, watch } from 'vue';
-import { consentAgreed, consentRecord, consentState, setConsent, type ConsentId, type StorageLike } from './useConsent';
+import { applySavedConsent, consentAgreed, consentRecord, consentState, setConsent, type ConsentId, type StorageLike } from './useConsent';
 import { useShareExtras } from './useShareExtras';
 import { useAccountName } from './useShareResult';
 import { onCreditChange, useShareNameStore } from '@/stores/shareName';
@@ -311,12 +311,14 @@ watch(
 );
 
 // A browser-wide No (R10.1, Jordan 25 Nov 2026): the first-visit banner's No thanks is this browser's answer, so an account
-// that loads after it starts with the table-answered ping off, unless it has already chosen that for itself.
+// that loads after it starts with the table-answered ping off, unless it has already chosen that for itself. Dated when
+// the No was given (no later than this visit's start), never now: the tick is saved online (29 Nov 2026), and a No
+// stamped at load would make this browser newer than a choice saved later from another device, undoing it.
 watch(
   () => [consentState.account, consentState.loaded, consentState.hash, state.rec.answer] as const,
   ([account, loaded, hash, answer]) => {
     if (!account || !loaded || !hash || answer !== 'no') return;
-    if (consentRecord('shareTableUse').at === 0) setConsent('shareTableUse', false, true);
+    if (consentRecord('shareTableUse').at === 0) applySavedConsent('shareTableUse', false, state.rec.at);
   },
   { flush: 'sync', immediate: true }
 );

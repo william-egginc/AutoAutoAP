@@ -20,15 +20,15 @@ import { resetStudy, studyState, studyStep, yesToAll } from './useStudy';
 import { useShareExtras } from './useShareExtras';
 import { useShareConsent } from './useShareConsent';
 import { RUN_SENDS_KEY, reloadRunSends, rememberRunSends, runSendsChoice, runSendsStorageEvent, runSendsTicked } from '@/lib/runSends';
-import { SYNCED_CONSENTS } from '@/lib/prefsCloud';
 import { renderHtml } from '@/test/renderComponent';
 import FindBar from '@/components/auto/FindBar.vue';
 
 const A = 'EI1234567890123456';
 const B = 'EI0000000000000000';
-/** Every sharing choice Yes to all turns on (the synced ones: leaderboard, CSV, diagnostics, search results, instant
- *  answer with my runs). */
-const SHARING: readonly ConsentId[] = SYNCED_CONSENTS;
+/** Every sharing choice Yes to all turns on: leaderboard, CSV, diagnostics, search results, instant answer with my
+ *  runs. Its own list (29 Nov 2026): the synced choices now also hold the which-table tick (on by default), which Yes
+ *  to all leaves as it is. */
+const SHARING: readonly ConsentId[] = ['leaderboard', 'sendCsv', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline'];
 
 let mem: Map<string, string>;
 const st = {

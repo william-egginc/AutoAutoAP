@@ -38,6 +38,7 @@ import { readAutoEveryMin } from '@/search/stepAway';
 import { applySavedStudy, knownName, studyState } from '@/composables/useStudy';
 import {
   SYNCED_CONSENTS,
+  syncedChoice,
   SYNC_PROGRESS_SENDS,
   buildConsentValue,
   buildSetupValue,
@@ -181,8 +182,9 @@ export const usePrefsStore = defineStore('prefs', () => {
     const ticks: ConsentNow['ticks'] = {};
     for (const c of SYNCED_CONSENTS) {
       const r = consentState.records[c];
-      // A remembered choice, or a no (a this-visit-only yes is never kept, here or online).
-      if (r && (r.remember || !r.agreed)) ticks[c] = r.agreed;
+      // A remembered choice, or a no (a this-visit-only yes is never kept, here or online); the which-table tick only
+      // once chosen (prefsCloud.ts `syncedChoice`).
+      if (syncedChoice(c, r)) ticks[c] = r!.agreed;
     }
     const n = names();
     const anon = n?.anonymousFor(id);
@@ -246,7 +248,7 @@ export const usePrefsStore = defineStore('prefs', () => {
     let at = readLocalAt(hash, 'consent')?.at ?? 0;
     for (const c of SYNCED_CONSENTS) {
       const r = consentState.records[c];
-      if (r && (r.remember || !r.agreed)) at = Math.max(at, r.at);
+      if (syncedChoice(c, r)) at = Math.max(at, r!.at);
     }
     const rec = studyState.rec;
     if (rec.answer !== null && (rec.answer !== 'yes' || rec.accounts[hash] !== undefined)) at = Math.max(at, rec.at);
@@ -397,7 +399,7 @@ export const usePrefsStore = defineStore('prefs', () => {
       missed.consent ||
       SYNCED_CONSENTS.some(c => {
         const r = consentState.records[c];
-        return !!r && (r.remember || !r.agreed) && r.at >= genStart;
+        return syncedChoice(c, r) && r!.at >= genStart;
       }) ||
       (rec.accounts[hash] !== undefined && rec.at >= genStart);
     missed.consent = false;

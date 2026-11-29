@@ -16,9 +16,9 @@ import { useAutoPlannerStore } from '@/stores/autoPlanner';
 import { useShareNameStore } from '@/stores/shareName';
 import { usePrefsStore, PREFS_DEBOUNCE_MS } from '@/stores/prefs';
 import { hashID } from '@/lib/storage/db';
-import { localAtKey, prefsSig, buildSetupValue, type CloudSetup } from '@/lib/prefsCloud';
-import { consentAgreed, consentGivenThisVisit, consentRecord, resetConsents, setConsentAccount } from '@/composables/useConsent';
-import { answerYes, defaultCredit, resetStudy, setStudyTick, studyState, studyStep, yesToAll } from '@/composables/useStudy';
+import { localAtKey, prefsSig, buildSetupValue, SYNCED_CONSENTS, type CloudSetup } from '@/lib/prefsCloud';
+import { consentAgreed, consentGivenThisVisit, consentKey, consentRecord, resetConsents, setConsent, setConsentAccount } from '@/composables/useConsent';
+import { answerNo, answerYes, defaultCredit, resetStudy, setStudyTick, studyState, studyStep, yesToAll } from '@/composables/useStudy';
 import { useShareIdentity } from '@/composables/useShareResult';
 import { useEidsStore } from 'lib';
 import { settle } from '@/watch/specSettle';
@@ -615,5 +615,87 @@ describe('Yes to all and a saved value read late (Jordan, 26 Oct 2026: newer win
     for (const id of ['leaderboard', 'diagnosticsDefault', 'keepSharingChecks', 'shareBaseline'] as const) expect(consentAgreed(id), id).toBe(false);
     await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 2);
     expect(puts().every(c => JSON.parse(c.body!).k === KEY)).toBe(true);
+  });
+});
+
+/**
+ * The which-table untick follows the account (Jordan, 29 Nov 2026), like the other sharing choices. It is ON by default,
+ * so only a choice the player made (a record with a time) goes up: a default never overwrites another device's No, and
+ * a No from another device turns it off here.
+ */
+describe('the which-table choice (shareTableUse) saved online', () => {
+  it('is one of the synced choices; the gear detail is not', () => {
+    expect(SYNCED_CONSENTS).toContain('shareTableUse');
+    expect(SYNCED_CONSENTS).not.toContain('shareGearDetail');
+  });
+
+  it('an untick goes up as a No; ticking it again goes up as a yes', async () => {
+    await loadAccount();
+    calls = [];
+    setConsent('shareTableUse', false);
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(1);
+    expect(body().value.ticks).toEqual({ shareTableUse: false });
+    setConsent('shareTableUse', true);
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(2);
+    expect(body(1).value.ticks).toEqual({ shareTableUse: true });
+    expectNoId();
+  });
+
+  it('the default (nobody chose: no record, or a stored one with no time) never goes up', async () => {
+    const h = await hashID(ID);
+    mem.set(consentKey(h), JSON.stringify({ v: 1, c: { shareTableUse: { agreed: true, remember: true, at: 0 } } }));
+    await loadAccount();
+    calls = [];
+    answerYes({ share: true, csv: false, diag: false, checks: false }, 'anon', '');
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(1);
+    expect(body().value.ticks).not.toHaveProperty('shareTableUse');
+  });
+
+  it('a No from another device turns it off here, sends nothing by itself, and stays in what this browser sends next', async () => {
+    answer = cloudPrefs({ consent: entry({ at: AT - 60_000, ticks: { shareTableUse: false } }) });
+    await loadAccount();
+    expect(consentAgreed('shareTableUse')).toBe(false);
+    expect(consentRecord('shareTableUse').at).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(puts()).toEqual([]);
+    // A later change of another choice here: the No goes with it, never the default yes.
+    answerYes({ share: true, csv: false, diag: false, checks: false }, 'anon', '');
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+    expect(puts()).toHaveLength(1);
+    expect(body().value.ticks.shareTableUse).toBe(false);
+  });
+
+  it('a yes from another device over an older untick here turns it back on', async () => {
+    const h = await hashID(ID);
+    mem.set(consentKey(h), JSON.stringify({ v: 1, c: { shareTableUse: { agreed: false, remember: true, at: AT - 3_600_000 } } }));
+    answer = cloudPrefs({ consent: entry({ at: AT - 60_000, ticks: { shareTableUse: true } }) });
+    await loadAccount();
+    expect(consentAgreed('shareTableUse')).toBe(true);
+  });
+
+  it('this browser’s earlier No thanks does not make it newer than a later choice saved from another device', async () => {
+    // No thanks on the first-visit banner an hour ago, no account on screen (the browser-wide No).
+    vi.setSystemTime(AT - 3_600_000);
+    answerNo();
+    vi.setSystemTime(AT);
+    answer = cloudPrefs({ consent: entry({ at: AT - 60_000, answeredAt: AT - 60_000, study: 'yes', ticks: { leaderboard: true, shareTableUse: true } }) });
+    await loadAccount();
+    expect(consentAgreed('leaderboard')).toBe(true);
+    expect(consentAgreed('shareTableUse')).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(puts()).toEqual([]);
+  });
+
+  it('with nothing saved online, this browser’s earlier No thanks keeps it off and sends nothing by itself', async () => {
+    vi.setSystemTime(AT - 3_600_000);
+    answerNo();
+    vi.setSystemTime(AT);
+    await loadAccount();
+    expect(consentAgreed('shareTableUse')).toBe(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(puts()).toEqual([]);
   });
 });
