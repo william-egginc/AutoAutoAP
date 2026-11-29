@@ -577,8 +577,8 @@ How to merge upstream safely: [Contributing and upstream sync](https://github.co
   and a name only if you chose to be credited by name. The code is a hash of the ID (the same code as the followed
   route); the server stores it under a secret salt, so a copy of its database cannot be matched to an ID by its codes
   (`public/about.html`, What goes online). The Save online switch in Setup turns it off. Anyone who knows the player ID can
-  work out the code and, unless you set the optional PIN (About, The optional PIN), read and change what is saved under it
-  while it is on. This computer's settings, the first ascension, the Stepping away? choices and Prefer fewer stay in the browser.
+  work out the code and read and change what is saved under it while it is on. A PIN to lock that is not available
+  yet; it is coming later (About, The optional PIN). This computer's settings, the first ascension, the Stepping away? choices and Prefer fewer stay in the browser.
 - Put my plan in my calendar keeps the planned times and short titles under a scrambled key that is not your player ID
   (About, Your calendar link).
 - The anonymous table ping (Release 10.1): on by default, off with its Setup tick, No thanks, Withdraw, or a browser that sends Global Privacy Control or Do Not Track; the tick follows the account to other devices. It tells the
