@@ -64,7 +64,7 @@ and an account that ticked it before is asked once more and sends none of those 
 Release 10.1, **Tell the maintainer which table answered** is a separate anonymous ping to the collector's
 `/tablepick` (`lib/tablePick.ts`): on by default (the consent `shareTableUse`), once a day per browser for each answer,
 off with its Setup tick, with **No thanks** on the first-visit box, or with **Withdraw**; an account that loads
-later in a browser that said No starts with it off. It covers only that ping. What it sends and what the
+later in a browser that said No starts with it off. A browser that sends Global Privacy Control or Do Not Track does not send it. The tick is saved online with the account's other sharing choices, so another device starts with the same answer. It covers only that ping. What it sends and what the
 collector keeps: [collector/README.md](collector/README.md) (Which table answered) and `public/about.html`.
 
 - **Manual Planner**: plan an ascension by hand, action by action (upstream's planner). **Wait for TE** stops
@@ -581,7 +581,7 @@ How to merge upstream safely: [Contributing and upstream sync](https://github.co
   while it is on. This computer's settings, the first ascension, the Stepping away? choices and Prefer fewer stay in the browser.
 - Put my plan in my calendar keeps the planned times and short titles under a scrambled key that is not your player ID
   (About, Your calendar link).
-- The anonymous table ping (Release 10.1): on by default, off with its Setup tick, No thanks or Withdraw. It tells the
+- The anonymous table ping (Release 10.1): on by default, off with its Setup tick, No thanks, Withdraw, or a browser that sends Global Privacy Control or Do Not Track; the tick follows the account to other devices. It tells the
   collector which kind of table answered, your delivery set and your TE range, with the app version, at most once a day
   for each answer; no code for your account, never your player ID or your save. Only daily counts are kept, never shown
   publicly. The collector's side is in `collector/README.md`.
