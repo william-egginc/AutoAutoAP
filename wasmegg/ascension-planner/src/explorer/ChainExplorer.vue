@@ -159,6 +159,7 @@
         v-if="part === 'insights'"
         :stats="knowSummary"
         :empty="knowEmpty"
+        :failed="!!fetchError && !loading"
         :science-href="scienceHref('check')"
       />
 

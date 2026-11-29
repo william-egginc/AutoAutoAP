@@ -103,5 +103,15 @@ describe('What we know: the Egg Day headline (Words, 15 Nov 2026)', () => {
     expect(t).not.toContain('well-geared');
     const none = textOf(await renderHtml(WhatWeKnow, { stats: { ...base, eggDayYear: 2027, eggDay: [] } }));
     expect(none).not.toContain('By Egg Day 2027, the');
+    // R10.4 (29 Nov 2026): the row keeps a written headline when nothing is listed, and before the runs arrive.
+    expect(none).toContain('More ascensions reach a slightly higher TE by Egg Day.');
+    expect(textOf(await renderHtml(WhatWeKnow, {}))).toContain('More ascensions reach a slightly higher TE by Egg Day.');
+    expect(t).not.toContain('More ascensions reach a slightly higher TE by Egg Day.');
+  });
+  it("R10.4: a failed read says so, with no dots, instead of 'Counting the Leaderboard' for ever", async () => {
+    const html = await renderHtml(WhatWeKnow, { failed: true });
+    expect(textOf(html)).toContain("Couldn't count the Leaderboard");
+    expect(textOf(html)).not.toContain('Counting the Leaderboard');
+    expect(textOf(await renderHtml(WhatWeKnow, {}))).toContain('Counting the Leaderboard');
   });
 });

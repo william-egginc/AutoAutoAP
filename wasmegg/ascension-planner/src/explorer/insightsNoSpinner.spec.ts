@@ -35,6 +35,7 @@ describe('Insights wiring (source pin)', () => {
   it('the card is told when the board has answered and nothing is left to count', () => {
     expect(explorer).toContain('const knowEmpty = computed(() => answered.value && !loading.value && !rows.value.length);');
     expect(explorer).toContain(':empty="knowEmpty"');
+    expect(explorer).toContain(':failed="!!fetchError && !loading"');
   });
   it('By a date rows go through the older-simulators toggle too', () => {
     expect(explorer).toContain('const byDateShown = computed(() => (simFiltered.value ? bySimToggle(byDateRows.value, false) : byDateRows.value));');
