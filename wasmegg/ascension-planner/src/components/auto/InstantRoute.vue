@@ -2288,11 +2288,12 @@ async function run(force = false, goAhead = false): Promise<void> {
       te,
     });
     const { url, header: h, mismatch, gearShifted } = choice;
+    // A superseded run writes nothing: its table and gear would go into the newer answer's record (29 Nov 2026 review).
+    if (id !== runs) return;
     stampHash.value = choice.stampHash;
     deliveryUsed.value = choice.deliveryKey ?? '';
     playerDelivery.value = choice.playerDeliveryKey ?? '';
     keptGear.value = choice.playerGear ?? null;
-    if (id !== runs) return;
     header.value = h;
     tableUrl.value = url;
     ownChanged.value = mismatch;
