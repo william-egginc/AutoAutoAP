@@ -8,7 +8,7 @@
     <button
       v-tippy="isCollapsed ? 'Expand Stats' : 'Collapse Stats'"
       class="w-full flex flex-col items-center group/toggle transition-colors"
-      @click="isCollapsed = !isCollapsed"
+      @click="toggleCollapsed"
     >
       <!-- Chevron Indicator -->
       <div class="text-slate-600 group-hover/toggle:text-slate-800 transition-colors mb-1">
@@ -177,13 +177,30 @@ import { formatNumber } from '@planner/lib/format';
 import { PROFILE } from '@planner/lib/profile';
 import { plannerGroupName } from '@planner/lib/actions/plannerRules';
 import ModifyBankModal from 'ui/components/planners/ModifyBankModal.vue';
+import {
+  floatingStatsStartsCollapsed,
+  readFloatingStatsChoice,
+  saveFloatingStatsChoice,
+} from 'ui/composables/planners/floatingStatsOpen';
 
 const showModifyBankModal = ref(false);
 
 const actionsStore = useActionsStore();
 const planStore = usePlanStore();
 
-const isCollapsed = ref(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+// Folded on phones and laptop widths (it covered Apply and the delivery-set switch at 1280 px, review 29 Nov 2026),
+// open on wide screens; from md up the player's own choice is kept across reloads.
+const isCollapsed = ref(
+  floatingStatsStartsCollapsed(
+    typeof window !== 'undefined' ? window.innerWidth : undefined,
+    readFloatingStatsChoice(PROFILE.storagePrefix)
+  )
+);
+
+function toggleCollapsed() {
+  isCollapsed.value = !isCollapsed.value;
+  saveFloatingStatsChoice(PROFILE.storagePrefix, isCollapsed.value);
+}
 
 // Get the effective snapshot (state at the end of the edited/current shift)
 const snapshot = computed(() => actionsStore.effectiveSnapshot);
