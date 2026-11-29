@@ -64,7 +64,8 @@ import {
   type OffPlanItem,
   type SaveFarm,
 } from '@/lib/buildUpBought';
-import { notePlanKept, noteTicksChange, trackerSyncVersion } from './useTrackerSync';
+import { notePlanKept, noteTicksChange, syncedSlots, trackerSyncVersion } from './useTrackerSync';
+import { pruneTrackerKeys } from '@/lib/trackerPrune';
 
 /**
  * The switch useNowPage hands to useCurrentSim as `wantBuildUp`: on while a tracker on screen wants a plan. One for
@@ -164,6 +165,9 @@ export function setTrackerCapMs(ms: number | null): void {
   CAP.ms = ms ?? 8 * 60_000;
 }
 
+/** Accounts whose old ascensions' tracker keys were pruned this visit (29 Nov 2026 review). */
+const prunedTrackerFor = new Set<string>();
+
 export function useBuildUpTracker(i: BuildUpTrackerInputs) {
   /**
    * This page's kept plan (read again when the account changes). NOT deeply reactive (build-up perf, 30 Oct 2026): a
@@ -214,6 +218,17 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       anchored.value?.ascensionStart ??
       i.fresh.value?.startedAt ??
       null
+  );
+  // Once a visit per account: the tracker's keys of all but its newest 10 ascensions go (lib/trackerPrune.ts), never
+  // this ascension's, the kept plan's or a synced one's (29 Nov 2026 review).
+  watch(
+    [i.account, ascKey],
+    ([acct, k]) => {
+      if (!acct || k === null || prunedTrackerFor.has(acct)) return;
+      prunedTrackerFor.add(acct);
+      pruneTrackerKeys(acct, [k, anchored.value?.ascensionStart, ...syncedSlots(acct)]);
+    },
+    { immediate: true }
   );
   /** The kept plan when it is this ascension's. */
   const plan = computed<AnchoredPlan | null>(() => {

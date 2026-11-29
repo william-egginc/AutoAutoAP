@@ -394,6 +394,7 @@ import { normalizeBoardRows } from '@/lib/boardRowGuard';
 import { readStoredJson, isPlainRecord } from '@/lib/safeStorage';
 import { keptForTop, type PricedRoute } from '@/lib/topRoutes';
 import { boardSubmitUrlOf, buildBoardSetting } from '@/lib/boardSubmitUrl';
+import { sentKeysToDrop } from '@/lib/trackerPrune';
 
 /** Don't write to IndexedDB more often than this. A checkpoint costs a JSON round-trip over the
  *  whole cache; a batch takes tens of seconds, so this loses at most one batch on a crash. */
@@ -4811,6 +4812,11 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       try {
         for (const k of Object.keys(localStorage)) {
           if (k.startsWith(SENT_PREFIX)) out.set(k.slice(SENT_PREFIX.length), readSentRecord(localStorage.getItem(k)));
+        }
+        // Only the newest 200 sends are remembered (lib/trackerPrune.ts; 29 Nov 2026 review: one key per send, forever).
+        for (const k of sentKeysToDrop(out)) {
+          out.delete(k);
+          localStorage.removeItem(SENT_PREFIX + k);
         }
       } catch {
         /* storage unavailable: nothing remembered */
