@@ -595,6 +595,9 @@ export function prestigePlan(o: {
   if (!route?.legs.length) return null;
   const first = route.legs[0];
   const own = first.label === 'continue' || first.label === 'buildup';
+  // The player's own ascension is the whole route: its first stop is the goal, no prestige to time (29 Nov 2026 review:
+  // "Next: prestige at 130 TE … doesn't reach 130 TE" under "No prestige needed"). A fresh one (prestige now) keeps it.
+  if (own && route.legs.length === 1) return null;
   const f = own ? o.firstLegs?.find(x => x.to === first.to) : null;
   if (own && !f) return null;
   const eggs = o.eggs ?? 'silo';

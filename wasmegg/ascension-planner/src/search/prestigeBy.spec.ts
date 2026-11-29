@@ -627,6 +627,24 @@ describe('prestigePlan (the prestige the line is about)', () => {
     expect(prestigePlan({ ...base, mode: 'date', found: df })!.keep).toEqual({ te: 248, end: DEADLINE - 9e5 });
   });
 
+  it('one ascension of the player’s own (no prestige needed): no plan, so no line (29 Nov 2026 review)', () => {
+    // It said 'Next: prestige at 130 TE … Waiting longer doesn't reach 130 TE.' under 'No prestige needed'.
+    const base = { firstLegs: [] as FirstLeg[], planStart: T0, startTE: 110, saveDelivered: save, farm, siloSeconds: 3600 };
+    for (const label of ['continue', 'buildup']) {
+      const one = routeOf([leg(130, label, T0, T0 + 9e5)]);
+      const firstLegs: FirstLeg[] = [{ to: 130, endTE: 130, end: T0 + 9e5, delivered: [7, 7, 7, 7, 7], label, egg: 1, peakELR: 8e11 } as FirstLeg];
+      const fastest: FoundRoutes = { best: one, byAscensions: [null, one], byDate: null, byDateByAscensions: [] };
+      expect(prestigePlan({ ...base, firstLegs, mode: 'fastest', found: fastest }), label).toBeNull();
+      expect(prestigePlan({ ...base, firstLegs, mode: 'fastest', found: fastest, boxRoute: one }), label).toBeNull();
+      const dated: FoundRoutes = { best: null, byAscensions: [], byDate: one, byDateByAscensions: [null, one] };
+      expect(prestigePlan({ ...base, firstLegs, mode: 'date', found: dated }), label).toBeNull();
+    }
+    // A fresh one-ascension route (prestige now) keeps its line.
+    const fresh = routeOf([leg(130, '2-sale', T0, T0 + 9e5)]);
+    const plan = prestigePlan({ ...base, mode: 'fastest', found: { best: fresh, byAscensions: [null, fresh], byDate: null, byDateByAscensions: [] } });
+    expect(plan?.fresh).toBe(true);
+  });
+
   it('candidatesOf with a cap: only routes with at most that many ascensions', () => {
     const r3 = routeOf([leg(170, 'a', T0, T0 + 1), leg(300, 'a', T0 + 1, T0 + 2), leg(490, 'a', T0 + 2, T0 + 3)]);
     const r2 = routeOf([leg(200, 'a', T0, T0 + 1), leg(490, 'a', T0 + 1, T0 + 4)]);
