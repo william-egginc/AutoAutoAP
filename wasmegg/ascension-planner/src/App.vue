@@ -1749,7 +1749,7 @@ function triggerAutoSave() {
   if (!playerId.value) return;
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(() => {
-    saveActiveDraft();
+    void saveActiveDraft().catch(e => console.warn('Draft not saved:', e));
   }, 1000);
 }
 
