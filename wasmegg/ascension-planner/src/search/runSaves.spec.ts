@@ -11,6 +11,12 @@ vi.mock('@/lib/storage/db', () => ({
     db.set(`${hash}/${key}`, JSON.parse(JSON.stringify(value)));
   }),
   loadMetadata: vi.fn(async (hash: string, key: string) => db.get(`${hash}/${key}`) ?? null),
+  // One transaction; null deletes the record, as the real one does.
+  putMetadataRecords: vi.fn(async (hash: string, records: { key: string; value: unknown }[]) => {
+    for (const { key, value } of records)
+      if (value === null) db.delete(`${hash}/${key}`);
+      else db.set(`${hash}/${key}`, JSON.parse(JSON.stringify(value)));
+  }),
   hashID: vi.fn(async (id: string) => id),
 }));
 
@@ -71,6 +77,19 @@ describe('run saves', () => {
     expect((await listRunSaves('P')).map(s => s.key)).toEqual([b.key]);
     expect(await loadRunInputs('P', a.key)).toBeNull();
     expect(await loadRunInputs('P', b.key)).not.toBeNull();
+  });
+
+  it('deletes the dropped bodies in the same write as the index (29 Nov 2026 review)', async () => {
+    const { putMetadataRecords, saveMetadata } = await import('@/lib/storage/db');
+    const a = await saveRunInputs('P', inputs({ te: 147 }));
+    const b = await saveRunInputs('P', inputs({ te: 170 }));
+    vi.mocked(saveMetadata).mockClear();
+    vi.mocked(putMetadataRecords).mockClear();
+    await pruneRunSaves('P', new Set([b.key]), Date.now() + 3600e3);
+    // Gone, not left as a null record; and no separate write a closed tab could cut off after the index.
+    expect([...db.keys()].some(k => k.endsWith(a.key))).toBe(false);
+    expect(vi.mocked(saveMetadata)).not.toHaveBeenCalled();
+    expect(vi.mocked(putMetadataRecords)).toHaveBeenCalledTimes(1);
   });
 });
 

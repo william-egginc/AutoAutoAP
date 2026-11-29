@@ -7,12 +7,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  */
 const store = new Map<string, unknown>();
 vi.mock('@/lib/storage/db', () => ({
+  // As the real one: a null is stored as a null record, never a delete (29 Nov 2026 review).
   saveMetadata: async (partition: string, key: string, value: unknown) => {
-    if (value === null) store.delete(`${partition}_${key}`);
-    else store.set(`${partition}_${key}`, JSON.parse(JSON.stringify(value)));
+    store.set(`${partition}_${key}`, JSON.parse(JSON.stringify(value)));
   },
   loadMetadata: async (partition: string, key: string) => store.get(`${partition}_${key}`) ?? null,
+  // One transaction; null deletes the record.
+  putMetadataRecords: async (partition: string, records: { key: string; value: unknown }[]) => {
+    for (const { key, value } of records)
+      if (value === null) store.delete(`${partition}_${key}`);
+      else store.set(`${partition}_${key}`, JSON.parse(JSON.stringify(value)));
+  },
 }));
+const BODY = (id: string) => `${'partition'}_chainSearchLibraryRun:${id}`;
 
 const { listRuns, saveRun, loadRun, deleteRun, defaultRunLabel, MAX_RUNS, LIBRARY_VERSION } =
   await import('./runLibrary');
@@ -97,6 +104,7 @@ describe('runLibrary', () => {
     // An index that forgets a run while its megabytes stay behind is how a quota fills up with
     // nothing to show for it.
     expect(await loadRun(P, 'r0')).toBeNull();
+    expect(store.has(BODY('r0'))).toBe(false);
   });
 
   it('deletes a run and its body', async () => {
@@ -104,6 +112,20 @@ describe('runLibrary', () => {
     await deleteRun(P, 'r1');
     expect(await listRuns(P)).toEqual([]);
     expect(await loadRun(P, 'r1')).toBeNull();
+    expect(store.has(BODY('r1'))).toBe(false);
+  });
+
+  it('the same run saved under another id, and duplicates from before 1 Nov, leave no body behind (29 Nov 2026 review)', async () => {
+    await saveRun(P, input({ id: 'r1', now: 1000 }));
+    await saveRun(P, input({ id: 'r2', now: 2000 }));
+    expect((await listRuns(P)).map(r => r.id)).toEqual(['r2']);
+    expect(store.has(BODY('r1'))).toBe(false);
+    // An old index holding the same run twice: listRuns keeps one, and the other's body goes with it.
+    const index = store.get('partition_chainSearchLibraryIndex') as { id: string }[];
+    store.set('partition_chainSearchLibraryIndex', [...index, { ...index[0], id: 'r3', savedAt: 500, complete: false }]);
+    store.set(BODY('r3'), { version: LIBRARY_VERSION, entries: [] });
+    expect((await listRuns(P)).map(r => r.id)).toEqual(['r2']);
+    expect(store.has(BODY('r3'))).toBe(false);
   });
 
   it('tolerates deleting something already gone', async () => {
@@ -187,6 +209,8 @@ describe('runLibrary', () => {
     );
     let list = await listRuns(P);
     expect(list.map(r => [r.label, r.complete, r.savedAt])).toEqual([['mine', true, 2000]]);
+    // The first save's body went with its row: one body left, not a null record beside it.
+    expect([...store.keys()].filter(k => k.startsWith('partition_chainSearchLibraryRun:'))).toEqual([BODY(list[0].id)]);
     await saveRun(P, input({ space: { ...space, bands: [[240, 246]] }, fingerprint: 'fp', now: 3000 }));
     list = await listRuns(P);
     expect(list).toHaveLength(2);

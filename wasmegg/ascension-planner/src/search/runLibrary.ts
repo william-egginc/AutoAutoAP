@@ -22,7 +22,7 @@
  * the entries as they are in memory at that moment, so it keeps leg detail for whatever the 'Keep per-ascension
  * detail for N routes' limit (search/legBudget.ts) still held; routes past the limit are saved without it.
  */
-import { loadMetadata, saveMetadata } from '@/lib/storage/db';
+import { loadMetadata, putMetadataRecords, saveMetadata } from '@/lib/storage/db';
 import type { CacheEntry } from './driver';
 import type { SearchSpace } from './submission';
 import type { EffortTier, LegSummary } from './types';
@@ -234,10 +234,10 @@ export async function listRuns(partitionHash: string): Promise<RunSummary[]> {
   const readable = raw.filter(r => r && READABLE_VERSIONS.has(r.version)).sort((a, b) => b.savedAt - a.savedAt);
   const { kept, dropped } = collapseRuns(readable);
   if (dropped.length) {
-    for (const r of dropped) await saveMetadata(partitionHash, bodyKey(r.id), null);
-    await saveMetadata(partitionHash, INDEX_KEY, [
-      ...kept,
-      ...raw.filter(r => !(r && READABLE_VERSIONS.has(r.version))),
+    // One transaction, the bodies deleted (null), not left as null records (29 Nov 2026 review).
+    await putMetadataRecords(partitionHash, [
+      { key: INDEX_KEY, value: [...kept, ...raw.filter(r => !(r && READABLE_VERSIONS.has(r.version)))] },
+      ...dropped.map(r => ({ key: bodyKey(r.id), value: null })),
     ]);
   }
   return kept;
@@ -293,15 +293,16 @@ export async function saveRun(partitionHash: string, input: SaveRunInput): Promi
 
   // A re-save under the same id replaces rather than duplicates; so does the same run under another id.
   const next = [summary, ...existing.filter(r => r.id !== id && r !== same)];
-  if (same && same.id !== id) await saveMetadata(partitionHash, bodyKey(same.id), null);
 
   // Evict oldest past the cap, and delete their bodies too. An index that forgets a run while its
-  // megabytes stay in IndexedDB is how a quota fills up with nothing to show for it.
+  // megabytes stay in IndexedDB is how a quota fills up with nothing to show for it. The index and
+  // every body it no longer lists go in one transaction (null deletes; 29 Nov 2026 review).
   const kept = next.slice(0, MAX_RUNS);
-  for (const dropped of next.slice(MAX_RUNS)) {
-    await saveMetadata(partitionHash, bodyKey(dropped.id), null);
-  }
-  await saveMetadata(partitionHash, INDEX_KEY, kept);
+  const gone = [...(same && same.id !== id ? [same] : []), ...next.slice(MAX_RUNS)];
+  await putMetadataRecords(partitionHash, [
+    { key: INDEX_KEY, value: kept },
+    ...gone.map(r => ({ key: bodyKey(r.id), value: null })),
+  ]);
   return summary;
 }
 
@@ -317,13 +318,12 @@ export async function loadRun(partitionHash: string, id: string): Promise<RunBod
 
 /** Remove a run and its body. Safe to call for an id that is already gone. */
 export async function deleteRun(partitionHash: string, id: string): Promise<void> {
-  await saveMetadata(partitionHash, bodyKey(id), null);
   const existing = await listRuns(partitionHash);
-  await saveMetadata(
-    partitionHash,
-    INDEX_KEY,
-    existing.filter(r => r.id !== id)
-  );
+  // The row and its body in one transaction, the body deleted (29 Nov 2026 review).
+  await putMetadataRecords(partitionHash, [
+    { key: bodyKey(id), value: null },
+    { key: INDEX_KEY, value: existing.filter(r => r.id !== id) },
+  ]);
 }
 
 /** A default name, so saving does not require thinking of one: `490 TE · 6 asc · 741.9 d`. */

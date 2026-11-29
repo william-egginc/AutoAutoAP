@@ -16,7 +16,7 @@
  *
  * Keyed by a hash of the payload, so the many runs of one session on one save share one copy.
  */
-import { loadMetadata, saveMetadata } from '@/lib/storage/db';
+import { loadMetadata, putMetadataRecords, saveMetadata } from '@/lib/storage/db';
 // workerCopy: sanitizeLongs's copy read under the store proxies (spec-mainfreeze): the same result, without the traps.
 import { workerCopy } from './workerCopy';
 import type { SearchInputs } from './types';
@@ -222,7 +222,11 @@ export async function pruneRunSaves(partitionHash: string, keep: Set<string>, no
     const index = await listRunSaves(partitionHash);
     const kept = index.filter(s => keep.has(s.key) || live.has(s.key) || fresh(s));
     if (kept.length === index.length) return;
-    await saveMetadata(partitionHash, INDEX_KEY, kept);
-    for (const s of index) if (!kept.includes(s)) await saveMetadata(partitionHash, BODY_PREFIX + s.key, null);
+    // Index and dropped bodies in one transaction, the bodies deleted (null): a tab closed between separate
+    // writes left full bodies nothing listed any more (29 Nov 2026 review).
+    await putMetadataRecords(partitionHash, [
+      { key: INDEX_KEY, value: kept },
+      ...index.filter(s => !kept.includes(s)).map(s => ({ key: BODY_PREFIX + s.key, value: null })),
+    ]);
   });
 }
