@@ -58,7 +58,7 @@
       <p v-else class="text-body text-slate-600" data-testid="now-tile-empty">Not worked out for this save yet.</p>
       <button
         type="button"
-        class="self-start mt-1 rounded-lg border border-indigo-300 px-2.5 py-1 text-body font-bold text-indigo-700 hover:bg-indigo-50"
+        class="inline-flex items-center min-h-[44px] sm:min-h-0 self-start mt-1 rounded-lg border border-indigo-300 px-2.5 py-1 text-body font-bold text-indigo-700 hover:bg-indigo-50"
         @click="emit('open', screenOpen)"
       >
         {{ goal === 'date' ? (open ? `Open ${NAMES.byDate}` : 'Open Egg Day') : `Open ${fastestName(target)}` }}

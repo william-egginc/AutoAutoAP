@@ -800,7 +800,7 @@
       <footer class="pt-8 text-center text-small text-slate-600" data-testid="site-footer">
         <a
           href="./about.html"
-          class="inline-block px-3 py-2 underline decoration-dotted underline-offset-2 hover:text-slate-800"
+          class="inline-flex items-center min-h-[44px] px-3 underline decoration-dotted underline-offset-2 hover:text-slate-800"
           data-testid="about-link"
           >About and privacy</a
         >{{ ' ' }}<span aria-hidden="true">·</span>{{ ' ' }}<!-- The first-visit tour again (spec-firsttour): from step 1, or

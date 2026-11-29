@@ -15,7 +15,7 @@
   <div class="space-y-3">
     <button
       type="button"
-      class="w-full flex items-center justify-between gap-3 text-left"
+      class="w-full flex items-center min-h-[44px] sm:min-h-0 justify-between gap-3 text-left"
       :aria-expanded="open"
       @click="toggle"
     >

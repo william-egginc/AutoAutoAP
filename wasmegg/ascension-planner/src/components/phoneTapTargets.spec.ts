@@ -140,7 +140,11 @@ describe('the UX review of 25 Oct 2026: the rest of the small targets', () => {
     expect(tagWith(read('myruns/SaveAgeStrip.vue'), 'data-testid="now-save-fresh"')).toContain(TAP);
     expect(tagWith(read('myruns/SaveAgeStrip.vue'), 'data-testid="now-save-why-summary"')).toContain(SUMMARY);
     const tile = read('myruns/SavedTile.vue');
-    expect(tagWith(tile, "@click=\"emit('open', screenOpen)\"")).toContain(TAP);
+    // Every Open button, not just the first (review 29 Nov 2026: tagWith only saw "Work it out again", the Open
+    // Fastest/Egg Day button was 31 px).
+    const opens = tagsWith(tile, "@click=\"emit('open', screenOpen)\"");
+    expect(opens).toHaveLength(2);
+    for (const t of opens) expect(t).toContain(TAP);
     expect(tagWith(tile, "@click=\"emit('routes')\"")).toContain(TAP);
     const now = read('myruns/RightNowCard.vue');
     expect(tagWith(now, 'data-testid="now-behind-run-fast"')).toContain(TAP);
@@ -151,6 +155,8 @@ describe('the UX review of 25 Oct 2026: the rest of the small targets', () => {
     expect(read('auto/PanelFold.vue')).toContain('min-h-[44px] sm:min-h-0');
     // "A run of yours isn't here?" (ux review 26 Oct, row 12: was 264×15).
     expect(tagWith(read('auto/MyRunsMissing.vue'), 'data-testid="my-runs-missing-summary"')).toContain(SUMMARY);
+    // Its run-id box (review 29 Nov 2026: was 160x35).
+    expect(tagWith(read('auto/MyRunsMissing.vue'), 'data-testid="my-runs-missing-id"')).toContain('min-h-[44px] sm:min-h-0');
   });
   it('My Runs: Try next chips, the Showing buttons, the section summaries and the Your runs chips', () => {
     expect(tagWith(read('myruns/TryNext.vue'), ':data-testid="`now-try-${p.id}`"')).toContain('min-h-[44px] sm:min-h-0');
@@ -210,5 +216,15 @@ describe('My Runs › Your runs on a phone (fluff review 2, 5 Nov 2026: view but
   });
   it('The shape of this search: Show / Hide', () => {
     expect(tagWith(src, '@click="store.setChartShown(!store.chartShown)"')).toContain(TAP);
+  });
+});
+
+describe('review 29 Nov 2026: the last short ones', () => {
+  it('Setup’s "What artifacts it will use · show" toggle is 44 px tall on a phone (was 17 px)', () => {
+    expect(tagWith(read('auto/SimulationSetup.vue'), ':aria-expanded="open"')).toMatch(/\bflex items-center\b[^"]*min-h-\[44px\] sm:min-h-0/);
+  });
+  it('the footer About and privacy link is 44 px tall like the Quick tour button beside it (was 33 px)', () => {
+    const app = read('../App.vue');
+    expect(tagWith(app, 'data-testid="about-link"')).toContain('inline-flex items-center min-h-[44px] px-3');
   });
 });

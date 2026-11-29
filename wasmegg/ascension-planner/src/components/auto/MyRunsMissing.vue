@@ -23,7 +23,7 @@
         autocomplete="off"
         placeholder="e.g. 1a2b3c4d"
         aria-label="The run’s id"
-        class="w-40 rounded-lg border-slate-300 text-body tabular-nums py-1.5"
+        class="w-40 min-h-[44px] sm:min-h-0 rounded-lg border-slate-300 text-body tabular-nums py-1.5"
         data-testid="my-runs-missing-id"
       />
       <div v-if="answers.length" class="space-y-2" aria-live="polite">
