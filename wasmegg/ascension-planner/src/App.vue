@@ -930,16 +930,12 @@ import { BYDATE_LINE, fastestLine } from '@/lib/layoutWords';
 import StudyBox from '@/components/StudyBox.vue';
 import SaveLine from '@/components/layout/SaveLine.vue';
 import { formatClockTime } from '@/lib/timeStyleWords';
-import MyRunsView from '@/components/MyRunsView.vue';
 import { useOverrideSync } from '@/composables/useOverrideSync';
 import { installTrackerSync } from '@/composables/useTrackerSync';
 import TeOverrideBanner from '@/components/auto/TeOverrideBanner.vue';
 import SetupDock from '@/components/auto/SetupDock.vue';
 import RunAnnouncer from '@/components/auto/RunAnnouncer.vue';
 import { setupSummary } from '@/lib/nowWords';
-import SweepRunner from '@/components/science/SweepRunner.vue';
-import HowItWorks from '@/components/science/HowItWorks.vue';
-import StartTimeCard from '@/components/auto/StartTimeCard.vue';
 import { useStartTimesStore } from '@/stores/startTimes';
 import { revealRunTab, selectSearchTab } from '@/lib/searchTab';
 import { choiceForEffort, openOn } from '@/lib/searchOption';
@@ -991,15 +987,20 @@ const storageIsBlocked = storageBlocked();
  *  that has its own line. */
 const storageWontSave = computed(() => storageWriteFailed.value && !storageIsBlocked);
 
-// The four big tab panels load on first use: each sits behind a v-if (a tab, a loaded backup, or
+// The big tab panels load on first use: each sits behind a v-if (a tab, a loaded backup, or
 // `?insane=1`), and together they were a large share of the planner's first download that nobody
 // sees until they pick a tab. safeAsyncComponent retries and offers a reload if a deploy replaced
-// the files this tab was built against.
+// the files this tab was built against. My Runs and the Science screens too (29 Nov 2026 review):
+// MyRunsView also brings LeaderboardPanel, which kept that one in the first download.
 const AutomaticPlanner = safeAsyncComponent(() => import('@/components/auto/AutomaticPlanner.vue'));
 const FastestRoute = safeAsyncComponent(() => import('@/components/auto/FastestRoute.vue'));
 const ByDateScreen = safeAsyncComponent(() => import('@/components/auto/ByDateScreen.vue'));
 const LeaderboardPanel = safeAsyncComponent(() => import('@/components/auto/LeaderboardPanel.vue'));
 const ChainExplorer = safeAsyncComponent(() => import('@/explorer/ChainExplorer.vue'));
+const MyRunsView = safeAsyncComponent(() => import('@/components/MyRunsView.vue'));
+const SweepRunner = safeAsyncComponent(() => import('@/components/science/SweepRunner.vue'));
+const HowItWorks = safeAsyncComponent(() => import('@/components/science/HowItWorks.vue'));
+const StartTimeCard = safeAsyncComponent(() => import('@/components/auto/StartTimeCard.vue'));
 
 // Dev server only (localhost or a LAN IP hitting the Vite dev server) - never in a production build.
 const isDev = import.meta.env.DEV;
