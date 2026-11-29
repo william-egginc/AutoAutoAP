@@ -1121,7 +1121,7 @@ import { autoFollowsGoal, instantAutoFollowOf } from '@/lib/followPolicy';
 import { noteMyRuns } from '@/lib/myRunsShown';
 import { ownerToken } from '@/search/owner';
 import { appBuildId } from '@/search/submission';
-import { sendTablePick, tablePickUrlOf } from '@/lib/tablePick';
+import { savedTablePick, sendTablePick, tablePickUrlOf, type SavedTablePick } from '@/lib/tablePick';
 import { SIM_VERSION, tableSimMismatch } from '@/search/simVersion';
 import { simMismatchWords } from '@/lib/simMismatchWords';
 import { resultCode, sameResultCode } from '@/lib/resultCode';
@@ -2276,6 +2276,7 @@ async function run(force = false, goAhead = false): Promise<void> {
     deliveryUsed.value = '';
     playerDelivery.value = '';
     keptGear.value = null;
+    answerPick = null;
     const choice = await chooseInstantTable({
       pool: p,
       maxedUrl: TABLE_URL,
@@ -2297,7 +2298,25 @@ async function run(force = false, goAhead = false): Promise<void> {
     header.value = h;
     tableUrl.value = url;
     ownChanged.value = mismatch;
+    // Every TE from the player's up is needed, and the table starts where virtue players are.
+    if (te < h.from) {
+      result.value = null;
+      staleAt.value = null;
+      staleOlder.value = false;
+      status.value = 'error';
+      below.value = { from: h.from, te };
+      errorText.value = `The instant answer starts at TE ${h.from} and your route starts at ${te}, so there is no instant answer yet. The searches below work as always.`;
+      return;
+    }
     // Which table answered, anonymously and once a day (lib/tablePick.ts; the Setup tick `shareTableUse`). Not awaited.
+    // Only once there is an answer to show: under the table's first row there is none (29 Nov 2026 review). What it
+    // said is kept with the answer (`answerPick`), so a saved answer put back is counted too (restoreSnapshot).
+    answerPick = {
+      kind: deliveryUsed.value ? 'delivery' : answerTable.value,
+      answered: deliveryUsed.value,
+      delivery: playerDelivery.value,
+      ...(typeof keptGear.value?.noTable === 'boolean' ? { noTable: keptGear.value.noTable } : {}),
+    };
     sendTablePick(
       {
         kind: deliveryUsed.value ? 'delivery' : answerTable.value,
@@ -2309,16 +2328,6 @@ async function run(force = false, goAhead = false): Promise<void> {
       },
       { url: tablePickUrlOf(store.submitUrl) }
     );
-    // Every TE from the player's up is needed, and the table starts where virtue players are.
-    if (te < h.from) {
-      result.value = null;
-      staleAt.value = null;
-      staleOlder.value = false;
-      status.value = 'error';
-      below.value = { from: h.from, te };
-      errorText.value = `The instant answer starts at TE ${h.from} and your route starts at ${te}, so there is no instant answer yet. The searches below work as always.`;
-      return;
-    }
     const inputs = store.collectInputs();
     // The form G is at the player's delivery already.
     const scale = gearShifted ? 1 : (deliveryScale.value ?? 1);
@@ -3338,8 +3347,13 @@ interface InstantSnapshot {
   /** The build-up could not be worked out (`answerBuildUpMissing`): never saved (`saveSnapshot`), only remembered for a
    *  panel opened again, and never put back (search/instantTables.ts `savedAnswerFits`). Absent otherwise. */
   buildUpMissing?: boolean;
+  /** What the answer's which-table ping said (lib/tablePick.ts SavedTablePick): a saved answer put back is counted with
+   *  it (restoreSnapshot). Absent before 29 Nov 2026: such an answer sends nothing when put back. */
+  tablePick?: SavedTablePick | null;
 }
 let snapKey: string | null = null;
+/** What the answer on screen's which-table ping said (`InstantSnapshot.tablePick`), kept with its snapshot. */
+let answerPick: SavedTablePick | null = null;
 /** The answer on screen's pricing inputs (`InstantSnapshot.pricing`), kept with its snapshot. */
 let answerPricing: SnapPricing | null = null;
 /** The same inputs kept at once for My Runs, by account, save and setup (lib/followEstimate.ts `recordPricing`): the
@@ -3483,6 +3497,7 @@ function currentSnapshot(): InstantSnapshot | null {
       tables: runTables,
       pricing: answerPricing,
       rc: resultCode(),
+      tablePick: answerPick,
       ...(answerBuildUpMissing.value ? { buildUpMissing: true } : {}),
     })
   ) as InstantSnapshot;
@@ -3525,6 +3540,10 @@ onUnmounted(() => {
 function restoreSnapshot(tablesNow: string | null): boolean {
   const s = readSnapshot<InstantSnapshot>(snapKey);
   if (!s || s.v !== 1 || !s.result || !s.header || !savedAnswerFits(s, GEAR_RULE, tablesNow)) return false;
+  // A saved answer put back is an answer shown (29 Nov 2026 review): counted with the fields it was saved with, once a
+  // day per combination as any. One saved before they were kept sends nothing. Never on the stale or cloud path.
+  const pick = savedTablePick(s.tablePick);
+  if (pick) sendTablePick({ ...pick, te: Math.floor(store.currentTE), build: appBuildId() }, { url: tablePickUrlOf(store.submitUrl) });
   applySnapshot(s);
   keptAnswer.value = result.value;
   offerCloud(s);
@@ -3621,6 +3640,7 @@ function applySnapshot(s: InstantSnapshot, stale = false): void {
     deliveryUsed.value = '';
     playerDelivery.value = '';
     keptGear.value = null;
+    answerPick = savedTablePick(s.tablePick);
   }
   if (!stale) {
     prestigeStatus.value = prestige.value ? 'done' : 'idle';

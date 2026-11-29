@@ -50,6 +50,30 @@ export interface TablePick {
   build: string;
 }
 
+/** What an answer's ping said, kept with its saved answer (InstantRoute.vue `answerPick`): no TE or build, which are
+ *  the visit's own when a saved answer is put back and counted again. */
+export interface SavedTablePick {
+  kind: PickKind;
+  answered: string;
+  delivery: string;
+  noTable?: boolean;
+}
+
+/** A saved answer's kept ping fields, or null (an older snapshot without them, or a bad value): then nothing is sent. */
+export function savedTablePick(v: unknown): SavedTablePick | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (!KINDS.includes(o.kind as PickKind)) return null;
+  if (typeof o.answered !== 'string' || typeof o.delivery !== 'string') return null;
+  if (o.noTable !== undefined && typeof o.noTable !== 'boolean') return null;
+  return {
+    kind: o.kind as PickKind,
+    answered: o.answered,
+    delivery: o.delivery,
+    ...(typeof o.noTable === 'boolean' ? { noTable: o.noTable } : {}),
+  };
+}
+
 /** The largest edge at or below `te`; null for a TE that is not a finite number of 0 or more. */
 export function teEdge(te: number): number | null {
   if (typeof te !== 'number' || !Number.isFinite(te) || te < 0) return null;
