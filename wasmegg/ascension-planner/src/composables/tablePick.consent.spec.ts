@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { WITHDRAW_CONSENTS, WITHDRAW_TURNS_OFF } from '@/lib/study';
 import { consentAgreed, consentRecord, resetConsents, setConsent, setConsentAccount, CONSENT_DEFAULTS, type StorageLike } from './useConsent';
-import { answerNo, answerYes, resetStudy, withdrawStudy } from './useStudy';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { answerNo, answerYes, resetStudy, tablePickAllowed, withdrawStudy } from './useStudy';
 
 const A = 'EI1234567890123456';
 const B = 'EI0000000000000000';
@@ -113,5 +115,49 @@ describe('shareTableUse', () => {
     resetStudy(st);
     await setConsentAccount(B);
     expect(consentAgreed('shareTableUse')).toBe(false);
+  });
+});
+
+/**
+ * Whether the page sends the ping (29 Nov 2026 review): with no account on screen (a downloaded save) the account's
+ * consent is only the default, so a No thanks or an untick of this browser must still stop it; and nothing while an
+ * account's records load.
+ */
+describe('tablePickAllowed (the page’s enabled)', () => {
+  it('no account, nothing answered: on (the default)', () => {
+    expect(tablePickAllowed()).toBe(true);
+  });
+  it('no account, after No thanks: off, though no consent was written', () => {
+    answerNo();
+    expect(consentAgreed('shareTableUse')).toBe(true);
+    expect(tablePickAllowed()).toBe(false);
+  });
+  it('no account, after No thanks the tick turned back on this visit: on', () => {
+    answerNo();
+    setConsent('shareTableUse', true);
+    expect(tablePickAllowed()).toBe(true);
+  });
+  it('no account, unticked this visit: off', () => {
+    setConsent('shareTableUse', false);
+    expect(tablePickAllowed()).toBe(false);
+  });
+  it('off while an account’s records load, then the account’s own choice', async () => {
+    const loading = setConsentAccount(A);
+    expect(tablePickAllowed()).toBe(false);
+    await loading;
+    expect(tablePickAllowed()).toBe(true);
+    setConsent('shareTableUse', false);
+    expect(tablePickAllowed()).toBe(false);
+  });
+  it('an account after a browser-wide No: off', async () => {
+    answerNo();
+    await setConsentAccount(A);
+    expect(tablePickAllowed()).toBe(false);
+  });
+  it('the page passes it to both sends', () => {
+    const src = readFileSync(join(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');
+    const calls = src.split('sendTablePick(').slice(1).map(c => c.slice(0, c.indexOf(');')));
+    expect(calls.length).toBe(2);
+    for (const c of calls) expect(c).toContain('enabled: tablePickAllowed');
   });
 });

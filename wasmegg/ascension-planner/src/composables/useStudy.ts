@@ -207,6 +207,19 @@ export function answerNo(): boolean {
   return true;
 }
 
+/**
+ * Whether the page may send the table-answered ping now (InstantRoute.vue passes it as sendTablePick's `enabled`;
+ * 29 Nov 2026 review). With an account: its own consent, once its records are in. With none on screen (a downloaded
+ * save) nothing is stored for the ping, so this browser's No thanks keeps it off unless the tick was turned on again
+ * this visit, and an untick this visit keeps it off. Nothing while an account's records load.
+ */
+export function tablePickAllowed(): boolean {
+  if (!consentState.loaded) return false;
+  if (consentState.account) return !!consentState.hash && consentAgreed('shareTableUse');
+  if (consentRecord('shareTableUse').at > 0) return consentAgreed('shareTableUse');
+  return state.rec.answer !== 'no' && consentAgreed('shareTableUse');
+}
+
 /** The strip's "Yes, for this account": the browser's ticks, credited by this account's own name if any. */
 export function useForThisAccount(): void {
   const id = consentState.account;

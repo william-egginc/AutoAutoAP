@@ -1122,6 +1122,7 @@ import { noteMyRuns } from '@/lib/myRunsShown';
 import { ownerToken } from '@/search/owner';
 import { appBuildId } from '@/search/submission';
 import { savedTablePick, sendTablePick, tablePickUrlOf, type SavedTablePick } from '@/lib/tablePick';
+import { tablePickAllowed } from '@/composables/useStudy';
 import { SIM_VERSION, tableSimMismatch } from '@/search/simVersion';
 import { simMismatchWords } from '@/lib/simMismatchWords';
 import { resultCode, sameResultCode } from '@/lib/resultCode';
@@ -2326,7 +2327,8 @@ async function run(force = false, goAhead = false): Promise<void> {
         te,
         build: appBuildId(),
       },
-      { url: tablePickUrlOf(store.submitUrl) }
+      // A No thanks or an untick with no account on screen stays off too (useStudy.ts tablePickAllowed).
+      { url: tablePickUrlOf(store.submitUrl), enabled: tablePickAllowed }
     );
     const inputs = store.collectInputs();
     // The form G is at the player's delivery already.
@@ -3543,7 +3545,7 @@ function restoreSnapshot(tablesNow: string | null): boolean {
   // A saved answer put back is an answer shown (29 Nov 2026 review): counted with the fields it was saved with, once a
   // day per combination as any. One saved before they were kept sends nothing. Never on the stale or cloud path.
   const pick = savedTablePick(s.tablePick);
-  if (pick) sendTablePick({ ...pick, te: Math.floor(store.currentTE), build: appBuildId() }, { url: tablePickUrlOf(store.submitUrl) });
+  if (pick) sendTablePick({ ...pick, te: Math.floor(store.currentTE), build: appBuildId() }, { url: tablePickUrlOf(store.submitUrl), enabled: tablePickAllowed });
   applySnapshot(s);
   keptAnswer.value = result.value;
   offerCloud(s);
