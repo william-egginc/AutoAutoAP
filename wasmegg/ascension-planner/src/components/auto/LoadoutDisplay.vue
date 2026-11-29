@@ -35,7 +35,7 @@
         </span>
         <span
           v-if="artifact(slot.artifactId)"
-          class="ml-auto shrink-0 label text-slate-600 bg-white/70 border border-white rounded-full px-2 py-0.5"
+          class="ml-auto shrink-0 text-small font-bold text-slate-600 bg-white/70 border border-white rounded-full px-2 py-0.5"
         >
           {{ artifact(slot.artifactId)!.effect }}
         </span>

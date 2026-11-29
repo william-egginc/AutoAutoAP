@@ -394,3 +394,26 @@ describe('Run with the send ticked still needs the ticks (Find and submit until 
   });
 });
 
+
+describe('review 29 Nov 2026: content text in the search Settings fold is 12 px, not the 11 px caps label', () => {
+  const read = (f: string) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  it('a hintClass sizes the hint; with none the hint is as before (inherits the summary), so the other folds keep body size', async () => {
+    const plain = await render(PanelFold, { section: 'searchSettings', title: 'Settings', hint: 'Checks 5 ascension counts' });
+    const hintTag = (html: string) => html.match(/<span[^>]*data-testid="fold-searchSettings-hint"[^>]*>/)?.[0] ?? '';
+    expect(hintTag(plain)).not.toMatch(/\btext-(?:small|body)\b/);
+    const sized = await render(PanelFold, { section: 'searchSettings', title: 'Settings', hint: 'Checks 5 ascension counts', hintClass: 'text-small' });
+    expect(hintTag(sized)).toMatch(/\btext-small\b/);
+  });
+  it('DeadlinePanel passes text-small for the hint and gives the settings-issue status its own size', () => {
+    const src = read('DeadlinePanel.vue');
+    expect(src).toMatch(/section="searchSettings"[\s\S]{0,400}hint-class="text-small"/);
+    expect(src).toMatch(/class="[^"]*\btext-small\b[^"]*"\s*data-test="settings-issue"/);
+  });
+  it('LoadoutDisplay’s gear effect pill is text-small bold sentence case, not the caps label', () => {
+    const src = read('LoadoutDisplay.vue');
+    const pill = src.match(/class="ml-auto shrink-0[^"]*"/)?.[0] ?? '';
+    expect(pill).toContain('text-small font-bold');
+    expect(pill).not.toMatch(/\blabel\b/);
+    expect(pill).toContain('rounded-full px-2 py-0.5');
+  });
+});

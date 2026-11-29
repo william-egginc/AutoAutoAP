@@ -229,9 +229,10 @@
           :running="!!runKind"
           class="rounded-xl border border-indigo-200 bg-indigo-50/50 px-3"
           summary-class="label text-slate-700"
+          hint-class="text-small"
         >
           <template v-if="!simpleSummary" #extra
-            ><span class="normal-case tracking-normal font-bold text-rose-700" data-test="settings-issue">{{
+            ><span class="normal-case tracking-normal text-small font-bold text-rose-700" data-test="settings-issue">{{
               nearbyRangeEmpty || suggestedRangeEmpty ? 'no route in this range' : 'nothing to check yet'
             }}</span></template
           >

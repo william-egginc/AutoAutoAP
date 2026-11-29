@@ -28,7 +28,7 @@
       <!-- The hint takes the rest of its row (basis 12rem, so it never shrinks to a sliver), keeping the chevron beside it:
            a long hint used to wrap whole and leave the › alone on a line of its own (the Build-up tracker at 390 px,
            spec-tidy). -->
-      <span v-if="hint" class="min-w-0 flex-[1_1_12rem] font-bold text-slate-600 normal-case tracking-normal" :data-testid="`${id}-hint`">{{
+      <span v-if="hint" class="min-w-0 flex-[1_1_12rem] font-bold text-slate-600 normal-case tracking-normal" :class="hintClass" :data-testid="`${id}-hint`">{{
         hint
       }}<AnimatedDots v-if="hintBusy" /></span>
       <span aria-hidden="true" class="fold-chevron ml-auto pl-1 text-small leading-none text-slate-600">›</span>
@@ -60,11 +60,14 @@ const props = withDefaults(
     /** The test id of the <details> (its summary gets `-summary`); `fold-<section>` by default. */
     testid?: string;
     summaryClass?: string;
+    /** The hint's own size, for a summary styled as the 11 px caps label (the search Settings fold passes text-small,
+     *  review 29 Nov 2026); '' lets the hint inherit the summary, as every other fold does. */
+    hintClass?: string;
     /** The screen's own open or closed, winning over the table and this browser's toggle (the Build-up tracker keeps
      *  its own per account and ascension and listens to `playerToggle`); null: the rules above. */
     force?: boolean | null;
   }>(),
-  { hint: '', hintBusy: false, running: false, unfinished: false, longRun: false, testid: '', summaryClass: 'text-body text-slate-700', force: null }
+  { hint: '', hintBusy: false, running: false, unfinished: false, longRun: false, testid: '', summaryClass: 'text-body text-slate-700', hintClass: '', force: null }
 );
 /** The player's own toggle (open or closed), for a screen that undoes an open it made (Stepping away?). */
 const emit = defineEmits<{ playerToggle: [open: boolean] }>();
