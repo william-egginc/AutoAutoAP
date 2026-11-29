@@ -86,6 +86,9 @@ describe('tour slides', () => {
   it('imported, so vite hashes them (not public/): the module globs src/assets/tour/ and resolves each picture to a URL', () => {
     const src = readFileSync(new URL('./tourSlides.ts', import.meta.url), 'utf8');
     expect(src).toContain("import.meta.glob('../assets/tour/*.webp'");
+    // Never inlined as base64 into the entry chunk (vite's 4 KB assetsInlineLimit took the 26 small ones, about
+    // 75 KB over the wire for every visitor: 29 Nov 2026 review): each is a hashed file the <picture> fetches.
+    expect(src).toContain("query: '?url&no-inline'");
     for (const s of TOUR_SLIDES) for (const u of [s.desk.src, s.phone.src]) expect(u).toMatch(/\.webp/);
   });
 });

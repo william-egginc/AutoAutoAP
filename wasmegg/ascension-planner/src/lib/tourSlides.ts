@@ -11,8 +11,8 @@ import { stepsFor, TOUR_STEPS, type TourStepId } from './firstTour';
 import overlayData from '@/assets/tour/overlays.json';
 
 /** Every picture in src/assets/tour/, by file stem (vite fingerprints them; eager, so each is a URL, loaded by the page only
- *  when the slideshow asks for it). */
-const FILES = import.meta.glob('../assets/tour/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+ *  when the slideshow asks for it). no-inline: never base64 in the entry chunk, however small (29 Nov 2026 review). */
+const FILES = import.meta.glob('../assets/tour/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string, string>;
 export const tourUrl = (stem: string): string => {
   const u = FILES[`../assets/tour/${stem}.webp`];
   if (!u) throw new Error(`tour picture missing: ${stem}`);
