@@ -25,7 +25,7 @@
     </button>
 
     <div v-if="store.open" class="border-t border-indigo-100 p-3">
-      <component :is="panel" v-if="panel" />
+      <component :is="panel" v-if="panel" setup-elsewhere />
       <p v-else-if="loadError" class="text-small text-red-600">{{ loadError }}</p>
       <p v-else role="status" class="flex items-center gap-2 text-small text-gray-600">
         <InlineSpinner />

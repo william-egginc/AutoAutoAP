@@ -48,4 +48,12 @@ describe('optimizer hours wiring', () => {
     // The hours are turned into the solver's own sleep fields (lib/optimizerHours.ts); the solver is not edited here.
     expect(read('../../../lib/optimizerHours.ts')).not.toContain('mission-optimizer/solver');
   });
+
+  it('the Manual Planner mount says where Setup is; My runs keeps the plain line', () => {
+    expect(panel).toContain('Set your awake hours in Setup on Chain Finder and the plan is made around them.');
+    expect(panel).toContain('Turn on your hours in Setup and the plan is made around them.');
+    expect(panel).toMatch(/setupElsewhere\?: boolean/);
+    expect(read('./HumilityOptimizer.vue')).toContain('setup-elsewhere');
+    expect(read('../../myruns/RunsRockets.vue')).not.toContain('setup-elsewhere');
+  });
 });

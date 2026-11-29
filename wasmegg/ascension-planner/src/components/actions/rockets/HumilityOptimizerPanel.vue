@@ -500,7 +500,8 @@ const FUEL_OPTIONS: { value: FuelBudget; label: string }[] = [
 
 // The stop My runs hands in (lib/optimizerStop.ts): the visit comes from it, not from the Manual Planner's plan, and
 // nothing is staged. Absent in the Manual Planner.
-const props = defineProps<{ stop?: CurrentVisit | null; zone?: string }>();
+// setupElsewhere: Setup is not on this screen (the Manual Planner), so the line says where it is.
+const props = defineProps<{ stop?: CurrentVisit | null; zone?: string; setupElsewhere?: boolean }>();
 const readOnly = computed(() => !!props.stop);
 
 const store = useHumilityOptimizerStore();
@@ -623,7 +624,9 @@ const effort = computed(() => (settings.value ? effortFor(settings.value, !!hour
 const hoursText = computed(() => (hours.value ? showSchedule(hours.value) : ''));
 const noHoursReason = computed(() => {
   if (!settings.value?.useMyHours) return '';
-  if (!chainStore.availability) return 'Turn on your hours in Setup and the plan is made around them.';
+  if (!chainStore.availability) return props.setupElsewhere
+      ? 'Set your awake hours in Setup on Chain Finder and the plan is made around them.'
+      : 'Turn on your hours in Setup and the plan is made around them.';
   if (startUnix.value === null) return 'This plan has no start date, so the awake hours cannot be placed on it.';
   return '';
 });
