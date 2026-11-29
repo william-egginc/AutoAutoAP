@@ -141,6 +141,10 @@
     #playerId {
         @apply input-premium text-center tabular-nums text-title tracking-label font-bold text-brand-primary;
     }
+    /* The placeholder at 4.76:1 on the white box (gray-400 from the shared form was 2.54:1; review 29 Nov 2026). */
+    #playerId::placeholder {
+        color: var(--color-slate-500);
+    }
 
     /* --- Custom Scrollbar --- */
     .custom-scrollbar::-webkit-scrollbar {

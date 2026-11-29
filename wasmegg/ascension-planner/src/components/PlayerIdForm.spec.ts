@@ -84,3 +84,12 @@ describe('pastedPlayerId', () => {
     expect(pastedPlayerId(ID.toLowerCase())).toBeNull();
   });
 });
+
+describe('review 29 Nov 2026: the "Player ID" placeholder is readable (was gray-400 on white, 2.54:1)', () => {
+  it('the planner stylesheet colours #playerId::placeholder slate-500 (#64748b, about 4.76:1 on the white box)', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../../../ui/styles/planners/components.css'), 'utf8');
+    expect(css).toMatch(/#playerId::placeholder\s*\{\s*color:\s*var\(--color-slate-500\);\s*\}/);
+    const tokens = fs.readFileSync(path.resolve(__dirname, '../../../../ui/styles/planners/design-tokens.css'), 'utf8');
+    expect(tokens).toContain('--color-slate-500: #64748b;');
+  });
+});
