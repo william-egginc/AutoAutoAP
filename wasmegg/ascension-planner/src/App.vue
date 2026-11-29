@@ -876,6 +876,7 @@ import { storeToRefs } from 'pinia';
 import { getSavedPlayerID, savePlayerID, resolveColleggtibleContracts } from 'lib';
 import { noteServerSave } from '@/lib/serverSave';
 import { errorAfterSaveLoaded, LATEST_SAVE_FAILED, requestSave, SaveLoadError, SAVE_UNREACHABLE } from '@/lib/saveLoad';
+import { saveInHandFor } from '@/lib/saveInHand';
 import { isRawError, plainError } from '@/lib/plainError';
 import ThePlayerIdForm from 'ui/components/PlayerIdForm.vue';
 import { useInitialStateStore } from '@/stores/initialState';
@@ -1613,10 +1614,21 @@ const scienceTabs = computed<{ id: ScienceView; label: string }[]>(() => [
 ]);
 
 let autoInitFor = '';
+/** The account whose save submitPlayerId fetched a moment ago, for initAutoOnce only (29 Nov 2026 review). */
+let saveFetchedFor = '';
+/** While initAutoOnce runs: prepareAutoPlanner sets up from that save in hand rather than fetching it again. */
+let setUpFromFetchedFor = '';
 async function initAutoOnce(): Promise<void> {
+  const fetchedFor = saveFetchedFor;
+  saveFetchedFor = '';
   if (plannerTab.value !== 'automatic' || !playerId.value || loading.value || autoInitFor === playerId.value) return;
   autoInitFor = playerId.value;
-  await handleAutoPlannerTabClick();
+  setUpFromFetchedFor = fetchedFor;
+  try {
+    await handleAutoPlannerTabClick();
+  } finally {
+    setUpFromFetchedFor = '';
+  }
 }
 const planStore = usePlanStore();
 const fuelTankStore = useFuelTankStore();
@@ -1969,9 +1981,13 @@ async function prepareAutoPlanner(): Promise<string> {
   // Never under a search that is running: it is pricing against the planner as it is.
   if (searchActive.value) return 'A search is running. Let it finish or stop it first.';
   if (loading.value) return 'Your save is still loading. Try again in a moment.';
+  // An ID load's own save, fetched a moment ago (initAutoOnce): set up from it, no second download (29 Nov 2026 review).
+  const inHand = saveInHandFor(setUpFromFetchedFor, playerId.value, initialStateStore.rawBackup);
+  setUpFromFetchedFor = '';
   loading.value = true;
   try {
-    await initPlanFuture(playerId.value);
+    if (inHand) await initPlanFuture(playerId.value, inHand, 'fresh');
+    else await initPlanFuture(playerId.value);
     uiStore.staleBackup = null;
     // A Try again that worked: the "Couldn't load your latest save." line goes with the button (QA 24 Oct 2026).
     error.value = errorAfterSaveLoaded(error.value);
@@ -2221,7 +2237,8 @@ async function submitPlayerId(id: string) {
       applyRoute(firstLoadRoute(chainGoal));
     }
   }
-  // A player id typed on a link into the Auto Planner: same set-up as the tab click.
+  // A player id typed on a link into the Auto Planner: same set-up as the tab click, from the save just fetched.
+  saveFetchedFor = id;
   await initAutoOnce();
 }
 
