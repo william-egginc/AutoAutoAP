@@ -48,7 +48,7 @@ export function followStaleness(o: {
   plan: NowPlan | null;
   /** The save: its backup time (unix seconds), the virtue egg its farm is on (null: not on virtue or not known), its
    *  whole TE. */
-  save: { seconds: number; egg: string | null; te: number } | null;
+  save: { seconds: number; egg: string | null; te: number; claimed?: number } | null;
   /** The route was followed with other awake hours than the player's now. */
   hoursDiffer: boolean;
   /** This save's answer's first ascension (`emptyBuildUp`); absent or null: only the follow's own record says. */
@@ -63,7 +63,7 @@ export function followStaleness(o: {
     if (egg) return egg;
     // Read up to the grace AHEAD too: a step done a little early shows every step before it done (an early K3 is
     // past C3), and only steps more than the grace behind can count.
-    const late = planEvents(plan, save.seconds + grace, { egg: save.egg, te: save.te }).find(
+    const late = planEvents(plan, save.seconds + grace, { egg: save.egg, te: save.te, ...(save.claimed !== undefined ? { claimed: save.claimed } : {}) }).find(
       e => e.notDone && !e.timeOff && e.at <= save.seconds - grace && (e.kind === 'shift' || e.kind === 'prestige')
     );
     if (late?.kind === 'shift' && late.egg) return { kind: 'overdue', step: 'shift', egg: late.egg, at: late.at };

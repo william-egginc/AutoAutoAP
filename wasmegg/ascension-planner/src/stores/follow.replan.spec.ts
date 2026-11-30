@@ -114,7 +114,7 @@ describe('Right now asks with the reason', () => {
     const page = fs.readFileSync(path.join(__dirname, '../composables/useNowPage.ts'), 'utf8');
     expect(page).toContain('stale: followStaleness({');
     expect(page).toContain('plan: fs.plan?.plan ?? null,');
-    expect(page).toContain('save: hasSave.value ? { seconds: saveSeconds.value, egg: currentEgg.value, te: saveTEOf(raw.value) } : null,');
+    expect(page).toContain('save: hasSave.value ? { seconds: saveSeconds.value, egg: currentEgg.value, te: saveTEOf(raw.value), ...claimedOf() } : null,');
     expect(page).toContain('hoursDiffer: f.hours !== undefined && !sameHours(f.hours, hoursOf(store.availability)),');
     const card = fs.readFileSync(path.join(__dirname, '../components/myruns/RightNowCard.vue'), 'utf8');
     expect(card).toContain(':stale="betterRoute.stale ?? null"');

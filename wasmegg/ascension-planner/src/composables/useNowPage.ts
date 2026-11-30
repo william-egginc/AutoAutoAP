@@ -185,6 +185,7 @@ import { followedFromNow, type FollowFrom } from '@/lib/follow';
 import { FOLLOW_BELOW_ON, FOLLOW_CANNOT_ON, followBelowOf, followCannotOf, plansOfThisSave, workedOutHereAt } from '@/lib/followMiss';
 import { hoursOf, sameHours, setWithOtherWords, sourceOfFrom } from '@/lib/followCloud';
 import { answerFirstLeg, followStaleness, type StaleReason } from '@/lib/followStale';
+import { playerTeOf } from '@/lib/playerTe';
 import { SIM_VERSION } from '@/search/simVersion';
 import { autoFollowOf, autoFollowsGoal, followedLabel } from '@/lib/followPolicy';
 import type { FollowPrompt, RouteFinish } from '@/lib/searchPlan';
@@ -385,6 +386,11 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   const currentEgg = computed(() => (hasSave.value && onVirtue.value ? virtueEggOf(farm.value?.eggType) : null));
   const teByEgg = computed(() => saveTEByEggOf(raw.value));
   const teSoFar = computed(() => (hasSave.value ? saveTEOf(raw.value) : 0));
+  /** The save's claimed TE for `planEvents`' prestige check (pending TE joins it only when the account ascends); nothing without virtue data. */
+  const claimedOf = (): { claimed?: number } => {
+    const t = playerTeOf(raw.value);
+    return t ? { claimed: t.claimed } : {};
+  };
   /** The save-age banner (lib/saveFreshness.ts `saveState`, spec-saveage): both clocks, read off the save (the
    *  store's `saveClock`: the kept save while the stores hold a Manual plan). */
   const strip = computed(() => {
@@ -1808,7 +1814,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       followedPriced: fs.card.price === 'exact' || fs.card.price === 'finish',
       stale: followStaleness({
         plan: fs.plan?.plan ?? null,
-        save: hasSave.value ? { seconds: saveSeconds.value, egg: currentEgg.value, te: saveTEOf(raw.value) } : null,
+        save: hasSave.value ? { seconds: saveSeconds.value, egg: currentEgg.value, te: saveTEOf(raw.value), ...claimedOf() } : null,
         hoursDiffer: f.hours !== undefined && !sameHours(f.hours, hoursOf(store.availability)),
         // This save's answer's first ascension: a followed empty build-up it no longer takes (spec-noemptybuild).
         answer: answerFirstLeg(p),
@@ -2007,7 +2013,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   const events = computed(() => {
     if (!cardPlan.value) return [];
     // Done by the save's state, not the clock alone: the egg it is on and its TE (nowPlan `planEvents`).
-    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value } : null);
+    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null);
     const p = cardPlan.value.plan;
     // The prestige after the simulated A1 from its end (lib/instantSteps.ts `prestigeAfterSimulated`), as on the Full timeline.
     const legs = stepLegsOf(p).map((l, i) => (p.tableLegs?.[i]?.simulated ? { ...l, simulated: true } : l));
@@ -2019,7 +2025,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   // prestige it doesn't show is not made, as Next step says (lib/nowPlan.ts ascensionFromSave).
   const ascNow = computed(() =>
     cardPlan.value
-      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value } : null)
+      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null)
       : 0
   );
   const track = computed(() => {

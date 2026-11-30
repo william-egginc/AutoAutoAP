@@ -361,4 +361,18 @@ describe('the ascension a save puts the account in (29 Nov 2026: Willsalt at 159
     expect(done.find(e => e.kind === 'shift' && e.egg === 'resilience')?.past).toBe(true);
     expect(ascensionFromSave(run, now, start + 3 * H, saveAt(190, 'resilience'))).toBe(2);
   });
+
+  it('reaching the TE is not making the prestige: the save\'s CLAIMED TE decides, pending TE does not (29 Nov 2026, Willsalt: 141 claimed + 19 pending = 160)', () => {
+    // Pending TE rolls into the claimed TE only when the account ascends. A save with the plan's TE only as pending has not
+    // prestiged; the TE counting pending is the fallback for a save with no claimed figure.
+    const NOWC = T0 + 12 * H;
+    const pending = (claimed?: number) => ({ egg: 'curiosity', te: 190, ...(claimed === undefined ? {} : { claimed }) });
+    expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, pending(172))).toBe(1);
+    expect(planEvents(plan, NOWC, pending(172)).find(e => e.kind === 'prestige')).toMatchObject({ past: false, notDone: true });
+    expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, pending(190))).toBe(2);
+    expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, pending(195))).toBe(2);
+    // No claimed figure: the TE as before.
+    expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, pending())).toBe(2);
+    expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, { egg: 'curiosity', te: 189 })).toBe(1);
+  });
 });

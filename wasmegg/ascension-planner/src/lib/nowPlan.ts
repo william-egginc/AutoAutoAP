@@ -389,7 +389,11 @@ export interface PlanEvent {
 /** What the save shows done: the egg its farm is on (null: not known) and its whole TE. */
 export interface SaveDone {
   egg: string | null;
+  /** The save's TE counting the pending Truth Eggs (what the planner counts once it sets the save up). */
   te: number;
+  /** The CLAIMED TE: pending TE joins it only when the account ascends, so it is what a prestige shows (lib/playerTe.ts);
+   *  absent for a save with no virtue data, then `te` stands in. */
+  claimed?: number;
 }
 
 /**
@@ -441,15 +445,17 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
   for (const e of out) if (e.kind === 'prestige' && !e.timeOff && typeof e.te === 'number') prestigeTE.set(e.asc, e.te);
   const shows = (e: (typeof out)[number]): boolean | null => {
     if (!save) return null;
+    // Reaching a prestige's TE is not making it (29 Nov 2026, Willsalt: 141 claimed + 19 pending = 160, not ascended).
+    const made = save.claimed ?? save.te;
     if (e.kind === 'shift') {
       // A shift of ascension N shows nothing before the save has made the prestige into it: its egg can be the one the save was
       // on in the ascension before (29 Nov 2026, Willsalt: the plan prestiged at its start, 160 TE, and A2 went to Resilience at
       // 6:56 PM; the save, at 159 TE, was on Resilience already, so that shift marked the prestige done "because a later event is").
       const into = prestigeTE.get(e.asc - 1);
-      if (into !== undefined && save.te < into) return false;
+      if (into !== undefined && made < into) return false;
       return save.egg ? save.egg === e.egg : null;
     }
-    if (e.kind === 'prestige') return typeof e.te === 'number' ? save.te >= e.te : null;
+    if (e.kind === 'prestige') return typeof e.te === 'number' ? made >= e.te : null;
     return null;
   };
   let lastShown = -1;

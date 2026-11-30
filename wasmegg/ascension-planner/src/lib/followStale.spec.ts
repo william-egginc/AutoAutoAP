@@ -47,6 +47,13 @@ describe('the save contradicts the followed route', () => {
     expect(at(T0 + 14 * H, 'kindness')).toEqual({ kind: 'egg', saveEgg: 'kindness', planEgg: 'curiosity' });
   });
 
+  it('overdue prestige: the TE counting pending is not the prestige, the claimed TE is (29 Nov 2026, Willsalt)', () => {
+    const save = (claimed?: number) => ({ seconds: T0 + 3 * D + 3 * H, egg: null, te: 215, ...(claimed === undefined ? {} : { claimed }) });
+    expect(followStaleness({ plan, save: save(180), hoursDiffer: false })).toEqual({ kind: 'overdue', step: 'prestige', te: 209, at: T0 + 3 * D });
+    expect(followStaleness({ plan, save: save(209), hoursDiffer: false })).toBeNull();
+    expect(followStaleness({ plan, save: save(), hoursDiffer: false })).toBeNull(); // no claimed figure: the TE, as before
+  });
+
   it('a shift just due (within the grace) is no contradiction; nor a shift made a little early', () => {
     expect(at(T0 + STALE_GRACE_SECONDS - 60, 'kindness')).toBeNull();
     expect(at(T0 + 1.5 * D - H, 'kindness')).toBeNull(); // K3 is an hour away
