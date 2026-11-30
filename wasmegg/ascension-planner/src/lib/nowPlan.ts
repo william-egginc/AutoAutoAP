@@ -400,7 +400,8 @@ export interface SaveDone {
  * Done is the save's state, not the clock alone (My Runs review, 22 Oct 2026, bug 2: the shift due 1.5 h after the
  * save showed "passed" while the save was still on the egg before it). Of the events whose time has passed, a shift
  * is shown done when the save is on its egg, a prestige when the save has its TE; every event before the last one
- * shown done is done too (the save is past it). One after that whose effect the save doesn't show is `notDone`. The
+ * shown done is done too (the save is past it); a shift of an ascension counts only once the save has the TE of the prestige into it.
+ * One after that whose effect the save doesn't show is `notDone`. The
  * goal, and a shift when the save's egg isn't known, go by the clock. Without `save`: the clock only.
  */
 export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | null = null): PlanEvent[] {
@@ -435,9 +436,19 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
     out.push({ kind: 'goal', at: plan.deadline, asc: n, te: plan.endTE, spareHours: plan.spareHours });
   out.sort((a, b) => a.at - b.at || order(a.kind) - order(b.kind));
   // true: the save shows it done; false: it doesn't; null: the save can't say (the clock decides).
+  // The TE each ascension's prestige is at (a time off's leave and back rows aren't the ascension's end).
+  const prestigeTE = new Map<number, number>();
+  for (const e of out) if (e.kind === 'prestige' && !e.timeOff && typeof e.te === 'number') prestigeTE.set(e.asc, e.te);
   const shows = (e: (typeof out)[number]): boolean | null => {
     if (!save) return null;
-    if (e.kind === 'shift') return save.egg ? save.egg === e.egg : null;
+    if (e.kind === 'shift') {
+      // A shift of ascension N shows nothing before the save has made the prestige into it: its egg can be the one the save was
+      // on in the ascension before (29 Nov 2026, Willsalt: the plan prestiged at its start, 160 TE, and A2 went to Resilience at
+      // 6:56 PM; the save, at 159 TE, was on Resilience already, so that shift marked the prestige done "because a later event is").
+      const into = prestigeTE.get(e.asc - 1);
+      if (into !== undefined && save.te < into) return false;
+      return save.egg ? save.egg === e.egg : null;
+    }
     if (e.kind === 'prestige') return typeof e.te === 'number' ? save.te >= e.te : null;
     return null;
   };

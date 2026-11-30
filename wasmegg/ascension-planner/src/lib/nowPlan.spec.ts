@@ -334,4 +334,31 @@ describe('the ascension a save puts the account in (29 Nov 2026: Willsalt at 159
     const fresh = { ...plan, legs: plan.legs!.map((l, i) => (i === 0 ? { ...l, key: '2-sale' as never } : l)) };
     expect(ascensionFromSave(fresh, NOW, T0 - 1800, saveAt(100, null))).toBe(0);
   });
+
+  it('a shift of the next ascension is not shown done by an egg the save already had (29 Nov 2026, Willsalt: prestige at the plan start)', () => {
+    // The followed Fast run (sent from another browser, priced from a 9:01 AM save at 159 TE, plan start 5:01 PM) has A1 as a leg
+    // of no length: prestige at 160 at the plan start. A2's shifts follow; one of them goes to Resilience, the egg the save was
+    // on already. The save at 159 has not made the prestige, so that shift is not evidence of A2, and the prestige is not done
+    // "because a later event is".
+    const start = T0 + 11 * H;
+    const zero = [
+      leg(start, start, 190, [], { egg: 'resilience', te: 0 }),
+      leg(start, T0 + 40 * H, 200, [
+        { at: start + H / 2, egg: 'kindness', fromEgg: 'curiosity', te: 0 },
+        { at: start + 2 * H, egg: 'resilience', fromEgg: 'kindness', te: 0 },
+        { at: start + 2 * H + 60, egg: 'curiosity', fromEgg: 'resilience', te: 0 },
+      ], { egg: 'curiosity', te: 0 }),
+    ];
+    const run = { ...plan, legs: zero, chain: [190, 200] };
+    const now = start + 4 * H;
+    const ev = planEvents(run, now, saveAt(189, 'resilience'));
+    expect(ev.find(e => e.kind === 'prestige')).toMatchObject({ past: false, notDone: true });
+    expect(ev.filter(e => e.kind === 'shift' && e.past)).toHaveLength(0);
+    expect(ascensionFromSave(run, now, T0 + 1, saveAt(189, 'resilience'))).toBe(1);
+    // The save that has the prestige: it is done, and the shift to the egg the save is on is shown done.
+    const done = planEvents(run, now, saveAt(190, 'resilience'));
+    expect(done.find(e => e.kind === 'prestige')?.past).toBe(true);
+    expect(done.find(e => e.kind === 'shift' && e.egg === 'resilience')?.past).toBe(true);
+    expect(ascensionFromSave(run, now, start + 3 * H, saveAt(190, 'resilience'))).toBe(2);
+  });
 });
