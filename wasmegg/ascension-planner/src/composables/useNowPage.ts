@@ -60,7 +60,7 @@ import { progressOf } from '@/lib/planPace';
 import { actionLegOfSummary, humilityStopOf } from '@/lib/humilityStop';
 import {
   SAVE_EGG_ORDER,
-  ascensionAt,
+  ascensionFromSave,
   markPrestigeWaits,
   mergeSimultaneousShifts,
   onTrack,
@@ -2015,8 +2015,13 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     return mergeSimultaneousShifts(markPrestigeWaits(list, lines), zone.value);
   });
   const shownEvents = computed(() => tableEvents(events.value));
-  // The loaded save's time: a fresh first ascension counts only once a save is from after its prestige (lib/nowPlan.ts ascensionAt).
-  const ascNow = computed(() => (cardPlan.value ? ascensionAt(cardPlan.value.plan, now.value, saveSeconds.value) : 0));
+  // The loaded save's time: a fresh first ascension counts only once a save is from after its prestige; and the save's TE: a
+  // prestige it doesn't show is not made, as Next step says (lib/nowPlan.ts ascensionFromSave).
+  const ascNow = computed(() =>
+    cardPlan.value
+      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value } : null)
+      : 0
+  );
   const track = computed(() => {
     if (!cardPlan.value) return null;
     // Whole TE only, and the egg the farm is on (lib/planPace.ts `progressOf`), as on My Runs' saved plans.
@@ -2097,6 +2102,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
           setMatch: setMatch.value,
           saveEgg: currentEgg.value,
           saveElr: facts.value?.elr ?? null,
+          ascNow: ascNow.value,
         })
       : null
   );

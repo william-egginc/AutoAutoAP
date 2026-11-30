@@ -46,9 +46,9 @@ export function planAgrees(plan: NowPlan | null, nowSeconds: number, saveEgg: st
 }
 
 /** Building or Producing from the plan's current ascension; null when the plan can't tell. */
-function phaseFromPlan(plan: NowPlan | null, nowSeconds: number): { phase: PhaseBadge['phase']; leg: number } | null {
+function phaseFromPlan(plan: NowPlan | null, nowSeconds: number, ascNow?: number): { phase: PhaseBadge['phase']; leg: number } | null {
   if (!plan?.legs) return null;
-  const asc = ascensionAt(plan, nowSeconds);
+  const asc = ascNow ?? ascensionAt(plan, nowSeconds);
   if (asc < 1) return null;
   const leg = plan.legs[asc - 1];
   const at = h1At(leg?.shifts);
@@ -65,10 +65,12 @@ export function phaseNow(o: {
   saveEgg: string | null;
   /** The save's eggs per second with its equipped set (farmFacts `elr`); null when not known. */
   saveElr: number | null;
+  /** The ascension the save is in (nowPlan `ascensionFromSave`); the clock's when not given. */
+  ascNow?: number;
 }): PhaseBadge | null {
   if (o.onVirtue !== true) return null;
   const plan = planAgrees(o.plan, o.nowSeconds, o.saveEgg) ? o.plan : null;
-  const fromPlan = phaseFromPlan(plan, o.nowSeconds);
+  const fromPlan = phaseFromPlan(plan, o.nowSeconds, o.ascNow);
   const phase: PhaseBadge['phase'] | null =
     o.setMatch === 'production' ? 'producing' : o.setMatch === 'earnings' ? 'building' : (fromPlan?.phase ?? null);
   if (!phase) return null;
@@ -76,7 +78,7 @@ export function phaseNow(o: {
   if (wears && o.saveElr != null && o.saveElr > 0) return { phase, elr: o.saveElr, elrFrom: 'save' };
   // Not wearing that phase's set (a mix), or no rate from the save: the agreeing plan's projected rate.
   if (plan?.legs) {
-    const i = fromPlan?.leg ?? Math.max(0, ascensionAt(plan, o.nowSeconds) - 1);
+    const i = fromPlan?.leg ?? Math.max(0, (o.ascNow ?? ascensionAt(plan, o.nowSeconds)) - 1);
     const max = plan.legs[i]?.maxELR;
     if (typeof max === 'number' && max > 0) return { phase, elr: max, elrFrom: 'projected' };
   }

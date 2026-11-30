@@ -5,6 +5,7 @@ import { PREFER_KEY, PREFER_OFF } from '@/search/preferFewer';
 import type { LegSummary } from '@/search/types';
 import {
   ascensionAt,
+  ascensionFromSave,
   onTrack,
   planEvents,
   planFromSnapshot,
@@ -151,7 +152,7 @@ describe('planEvents and the table', () => {
     expect(ascensionAt(fresh, T0 + H)).toBe(1);
     // My Runs' ascension count passes the loaded save's time.
     const src = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
-    expect(src).toContain('ascensionAt(cardPlan.value.plan, now.value, saveSeconds.value)');
+    expect(src).toContain('ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value,');
   });
 });
 
@@ -290,5 +291,47 @@ describe('planFromSnapshot: the route the green box shows (Prefer fewer, 26 Oct 
 
   it('Check exactly’s prices (answers saved before 23 Oct 2026) keep their own soonest', () => {
     expect(planFromSnapshot(snap, 'fastest', null, twelve)!.chain).toEqual([190, 200]);
+  });
+});
+
+describe('the ascension a save puts the account in (29 Nov 2026: Willsalt at 159 TE, plan on "ascension 2")', () => {
+  // A1 ends at 190 TE at T0 + 10 h, A2 at 200 TE at T0 + 30 h (route above). The clock alone says ascension 2 from T0 + 10 h;
+  // the save decides whether the account prestiged (the events' own rule: save.te >= the prestige's TE).
+  const plan = planFromSnapshot(snap, 'fastest')!;
+  const NOW = T0 + 12 * H;
+  const saveAt = (te: number, egg: string | null = 'resilience') => ({ egg, te });
+
+  it('a save short of the first prestige keeps the account in ascension 1, whatever the clock says', () => {
+    expect(ascensionAt(plan, NOW)).toBe(2);
+    expect(ascensionFromSave(plan, NOW, T0 + 1, saveAt(189))).toBe(1);
+  });
+
+  it('a save that has the first prestige is in ascension 2, and a higher TE than planned counts too', () => {
+    expect(ascensionFromSave(plan, NOW, T0 + 11 * H, saveAt(190))).toBe(2);
+    expect(ascensionFromSave(plan, NOW, T0 + 11 * H, saveAt(195))).toBe(2);
+  });
+
+  it('never ahead of the clock, and no save (or none loaded) is the clock as before', () => {
+    expect(ascensionFromSave(plan, T0 + H, T0 + 1, saveAt(250))).toBe(1);
+    expect(ascensionFromSave(plan, T0 - 1, T0 - 2, saveAt(250))).toBe(0);
+    expect(ascensionFromSave(plan, NOW, T0 + 1, null)).toBe(2);
+    expect(ascensionFromSave(plan, T0 + 99 * H, T0 + 1, saveAt(300))).toBe(2);
+  });
+
+  it('agrees with Next step: a prestige shown "Not done yet" is the ascension the account is still in', () => {
+    const ev = planEvents(plan, NOW, saveAt(189));
+    expect(ev.find(e => e.kind === 'prestige')?.notDone).toBe(true);
+    expect(ascensionFromSave(plan, NOW, T0 + 1, saveAt(189))).toBe(1);
+  });
+
+  it('the table plan (no exact legs) goes by the same rule', () => {
+    const table = { ...plan, legs: null, tableLegs: [{ to: 190, endTE: 190, start: T0, end: T0 + 10 * H }, { to: 200, endTE: 200, start: T0 + 11 * H, end: T0 + 30 * H }] };
+    expect(ascensionFromSave(table, NOW, T0 + 1, saveAt(189))).toBe(1);
+    expect(ascensionFromSave(table, NOW, T0 + 11 * H, saveAt(190))).toBe(2);
+  });
+
+  it('a fresh first ascension keeps its clock rule (the save from before its prestige: not started)', () => {
+    const fresh = { ...plan, legs: plan.legs!.map((l, i) => (i === 0 ? { ...l, key: '2-sale' as never } : l)) };
+    expect(ascensionFromSave(fresh, NOW, T0 - 1800, saveAt(100, null))).toBe(0);
   });
 });

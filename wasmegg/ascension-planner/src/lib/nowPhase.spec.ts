@@ -153,4 +153,14 @@ describe("Right now's badge", () => {
     );
     expect(phaseWords({ phase: 'producing', elr: 2e12, elrFrom: 'projected' }).rate).toMatch(/· projected$/);
   });
+
+  it("takes the ascension from the caller when it has one (the save's, not the clock's: 29 Nov 2026)", () => {
+    // Past A1's end by the clock (and the plan agrees with the save's egg), but the save never made the prestige: the phase is
+    // A1's (its H1 passed long ago: producing), not A2's (its H1 is still ahead: building).
+    const late = NOW + 40 * H;
+    const two = { ...plan, legs: [plan.legs![0], leg(NOW + 31 * H, NOW + 300 * H, 490, [{ at: NOW + 50 * H, egg: 'humility', fromEgg: 'integrity', te: 0 }, { at: NOW + 50 * H, egg: 'kindness', fromEgg: 'humility', te: 0 }])] };
+    const base = { onVirtue: true, plan: two, nowSeconds: late, setMatch: 'mix' as const, saveEgg: 'integrity', saveElr: 1e12 };
+    expect(phaseNow(base)?.phase).toBe('building');
+    expect(phaseNow({ ...base, ascNow: 1 })?.phase).toBe('producing');
+  });
 });

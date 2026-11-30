@@ -617,6 +617,22 @@ export function ascensionAt(plan: NowPlan, nowSeconds: number, saveSeconds?: num
 }
 
 /**
+ * The ascension the ACCOUNT is in: `ascensionAt`'s, pulled back to the save's state (29 Nov 2026, Willsalt: a run priced at 5:07 PM
+ * from a 9:01 AM save at 159 TE had its first prestige, at 160, before "now", so the header said "ascension 2 of 4" and ticked
+ * the 160 stop while Next step said "Not done yet"). A prestige counts as made by the events' own rule (`planEvents`: the save
+ * has its TE, or a later event is shown done), and the ascension is one past the leading prestiges made. Never ahead of the
+ * clock; without a save, the clock's.
+ */
+export function ascensionFromSave(plan: NowPlan, nowSeconds: number, saveSeconds: number | null | undefined, save: SaveDone | null): number {
+  const clock = ascensionAt(plan, nowSeconds, saveSeconds);
+  if (!save || clock <= 1) return clock;
+  const made = new Set(planEvents(plan, nowSeconds, save).filter(e => e.kind === 'prestige' && !e.timeOff && e.past).map(e => e.asc));
+  let n = 1;
+  while (made.has(n)) n++;
+  return Math.min(clock, n);
+}
+
+/**
  * The events the card's table shows: the last one passed (greyed), then what is ahead up to and including the
  * next prestige (or the goal), at most `max` ahead, then EVERY later ascension's prestige (26 Oct 2026, Jordan: the
  * table showed only the next prestige and the goal, two rows; their shifts are in the Full timeline), then the goal
