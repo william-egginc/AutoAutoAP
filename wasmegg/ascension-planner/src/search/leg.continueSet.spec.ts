@@ -22,12 +22,12 @@
 import '../../scripts/node-shims';
 
 import { describe, expect, it } from 'vitest';
-import { syntheticBackup, syntheticInputs } from '@/test/syntheticSave';
+import { justPrestigedBackup, syntheticBackup, syntheticInputs } from '@/test/syntheticSave';
 import { getArtifactLoadoutFromBackup, getOptimalEarningsSet, getOptimalELRSet } from '@/lib/artifacts';
 import { sameSet } from '@/lib/gearMatch';
 import { getCommonResearches } from '@/calculations/commonResearch';
 import { computeSnapshot } from 'lib/planners/engine/compute';
-import { buildUpStateForCheck, buildUpVariantForCheck, continueStateForCheck, continueVariantForCheck } from './leg';
+import { buildUpStateForCheck, buildUpVariantForCheck, continueStateForCheck, continueVariantForCheck, builtPastOpening } from './leg';
 import type { EquippedArtifact } from '@/lib/artifacts/types';
 import type { SearchInputs } from './types';
 
@@ -47,9 +47,9 @@ const KINDNESS = 54;
 const HUMILITY = 52;
 type Wear = 'production' | 'earnings';
 
-function save(egg: number, wear: Wear, maxed = false): () => any {
+function save(egg: number, wear: Wear, maxed = false, bare = false): () => any {
   return () => {
-    const b = syntheticBackup();
+    const b = bare ? justPrestigedBackup() : syntheticBackup();
     const f = b.farms[0];
     f.eggType = egg;
     const db = b.artifactsDb.virtueAfxDb;
@@ -181,10 +181,7 @@ describe('A1 off Humility keeps the equipped set (search/leg.ts)', () => {
     expect(sameSet(loadout(c), best)).toBe(true);
     expect(sameSet(loadout(c), worn)).toBe(false);
 
-    const s = start(inputs)!;
-    expect(s.activeArtifactSet).toBe('earnings');
-    expect(sameSet(loadout(s), earningsSet(inputs))).toBe(true);
-    expect(buildUp(inputs)!.summary.endTime).toBe(BEFORE.buildUpHumility);
+    // Its build-up is the next describe's: a delivery set worn on Humility is kept (wood, 1 Dec 2026).
     expect(continued(inputs)!.summary.endTime).toBe(BEFORE.humilityContinue);
   }, 600_000);
 
@@ -200,5 +197,79 @@ describe('A1 off Humility keeps the equipped set (search/leg.ts)', () => {
     const bare = { ...inputs, currentFarmState: null } as unknown as SearchInputs;
     expect(cont(bare)).toBeNull();
     expect(start(bare)).toBeNull();
+  }, 600_000);
+});
+
+/**
+ * HUMILITY IN A DELIVERY SET IS NOT "BEFORE H1" (wood, Discord, 1 Dec 2026; aaap-tools notes/wood-plan-cause-2026-12-01.md).
+ * `buildUpState` read every farm on Humility as before H1 and put the earnings set on it, so a player standing on
+ * Humility already in a delivery set (the swap done, the stop under way) was priced as if he could earn on Kindness and
+ * Curiosity with the earnings set, and was sent K, C, then back to H. He cannot: a set changes only on Humility, so the
+ * trip off it is made in the set he wears. The build-up keeps the worn set and credits the cash that set earns; the
+ * trip's own shifts (off Humility and back to H1) are in its actions. runLeg then compares it with continue as ever.
+ * The in-progress stop is not modelled (the save does not say how long it has run); its eggs are already in the farm's
+ * `eggsDelivered`, and the trip's cost is its time off Humility.
+ * Humility in the earnings set is still the opening visit: priced as before.
+ */
+describe('Humility in a delivery set: the build-up keeps the worn set (wood, 1 Dec 2026)', () => {
+  const firstH1 = (acts: { type: string; payload: unknown }[]) =>
+    acts.findIndex(a => a.type === 'shift' && (a.payload as { toEgg?: string }).toEgg === 'humility');
+
+  it('the start farm wears the set the save wears, not the earnings set, and earns its cash on it', async () => {
+    const inputs = await syntheticInputs(save(HUMILITY, 'production'));
+    const worn = wornAs(inputs, 'production');
+    expect(sameSet(worn, earningsSet(inputs))).toBe(false);
+    const s = start(inputs)!;
+    expect(s.activeArtifactSet).toBe('elr');
+    expect(sameSet(loadout(s), worn)).toBe(true);
+    // Filed as the earnings set too, so a C1 equip of "earnings" changes nothing (as off Humility).
+    expect(sameSet(s.artifactSets.earnings as EquippedArtifact[], worn)).toBe(true);
+  }, 600_000);
+
+  it('the build-up never wears the earnings set before H1, and its trip has shifts off Humility and back to it', async () => {
+    const inputs = await syntheticInputs(save(HUMILITY, 'production'));
+    const worn = wornAs(inputs, 'production');
+    const v = buildUp(inputs)!;
+    expect(v).not.toBeNull();
+    const h1 = firstH1(v.actions);
+    expect(h1).toBeGreaterThan(1);
+    const off = v.actions.slice(0, h1).filter(a => a.type === 'shift');
+    expect(off.length).toBeGreaterThanOrEqual(1); // off Humility (to Kindness or Curiosity), before the shift back
+    for (const a of v.actions.slice(0, h1)) expect(sameSet(loadout(a.endState), worn)).toBe(true);
+  }, 600_000);
+
+  it('priced honestly it ends later than priced on the earnings set (it was that, recorded before the fix)', async () => {
+    const inputs = await syntheticInputs(save(HUMILITY, 'production'));
+    expect(buildUp(inputs)!.summary.endTime).toBeGreaterThan(BEFORE.buildUpHumility);
+  }, 600_000);
+
+  it('Humility in the earnings set with the farm built: the same trip in the set he wears, as before', async () => {
+    const inputs = await syntheticInputs(save(HUMILITY, 'earnings'));
+    const worn = wornAs(inputs, 'earnings');
+    const s = start(inputs)!;
+    expect(s.activeArtifactSet).toBe('earnings');
+    expect(sameSet(loadout(s), worn)).toBe(true);
+    expect(buildUp(inputs)!.summary.endTime).toBe(BEFORE.buildUpHumility);
+  }, 600_000);
+
+  /** The farm tells the two apart, not the gear (Joo's `detectBuildStep` calls any Humility "build done"; ours reads a bare
+   *  farm as the opening visit): a prestige keeps the last ascension's delivery set, so a bare farm on Humility wearing one
+   *  is the visit that swaps to earnings, and a built farm is the stop. */
+  it('a bare farm on Humility is the opening visit, whatever it wears: the earnings set goes on', async () => {
+    for (const wear of ['production', 'earnings'] as const) {
+      const inputs = await syntheticInputs(save(HUMILITY, wear, false, true));
+      expect(builtPastOpening(cont(inputs)!)).toBe(false);
+      const s = start(inputs)!;
+      expect(s.activeArtifactSet).toBe('earnings');
+      expect(sameSet(loadout(s), earningsSet(inputs))).toBe(true);
+    }
+  }, 600_000);
+
+  it('a built farm on Humility is past the opening: the worn set is kept, in either set', async () => {
+    for (const wear of ['production', 'earnings'] as const) {
+      const inputs = await syntheticInputs(save(HUMILITY, wear));
+      expect(builtPastOpening(cont(inputs)!)).toBe(true);
+      expect(sameSet(loadout(start(inputs)), equipped(inputs))).toBe(true);
+    }
   }, 600_000);
 });

@@ -742,10 +742,20 @@ function buildContinueVariant(
  * farm in the save.
  *
  * Its set (SETS CHANGE ONLY ON HUMILITY, see `continueState`): on Humility it puts on the earnings set
- * (the build up to H1 earns; H1 swaps to the delivery set). Off Humility it keeps the equipped loadout
+ * (the build up to H1 earns; H1 swaps to the delivery set), unless the farm is built past the opening: it is in H1, and
+ * keeps the set it wears for the trip (wood, 1 Dec 2026). Off Humility it keeps the equipped loadout
  * until H1, which is the first Humility shift: research and away cash are priced on it, and
  * `continueState` filed it as the earnings set, so C1's equip changes nothing either.
  */
+/** A farm that has bought past the opening: any research, or a vehicle beyond the starter one (a prestige resets both).
+ *  Few enough rules to agree with Joo's `detectBuildStep`, which calls every Humility "build done". */
+export function builtPastOpening(state: Pick<EngineState, 'researchLevels' | 'vehicles'>): boolean {
+  return (
+    Object.values(state.researchLevels ?? {}).some(n => n > 0) ||
+    (state.vehicles ?? []).some(v => !!v && ((v.vehicleId ?? 0) > 0 || (v.trainLength ?? 1) > 1))
+  );
+}
+
 function buildUpState(inputs: SearchInputs, baseState: EngineState, startTime: number): EngineState | null {
   const cont = continueState(inputs, baseState);
   if (!cont) return null;
@@ -755,7 +765,17 @@ function buildUpState(inputs: SearchInputs, baseState: EngineState, startTime: n
     sync > 1e9 && startTime > sync
       ? catchUpSeconds(sync, startTime)
       : 0;
-  const earnings = cont.currentEgg === 'humility' ? cont.artifactSets.earnings : null;
+  // A FARM BUILT PAST THE OPENING ON HUMILITY IS ALREADY IN H1 (wood, 1 Dec 2026; Joo's `detectBuildStep` reads any Humility
+  // as "build done" too, and the farm is what tells the opening visit from the stop). Its swap is done or under way, and
+  // a set changes only on Humility, so the trip to Kindness and Curiosity is made in the set it wears, not in the
+  // earnings set: that set stays on (filed as the earnings set too, as off Humility, so C1's equip changes nothing) and it
+  // earns its cash on it. A bare farm on Humility is the opening visit whatever it wears (a prestige keeps the last
+  // ascension's set): the earnings set goes on. The stop in progress is not modelled (the save does not say how long it has
+  // run); its eggs are already in `eggsDelivered`, and the trip's cost is its time off Humility (its shifts are in the actions).
+  const raw = inputs.context.rawBackup;
+  const worn = getArtifactLoadoutFromBackup(raw);
+  const inStop = cont.currentEgg === 'humility' && builtPastOpening(cont);
+  const earnings = cont.currentEgg === 'humility' && !inStop ? cont.artifactSets.earnings : null;
   const state: EngineState = {
     ...cont,
     lastStepTime: 0,
@@ -763,6 +783,13 @@ function buildUpState(inputs: SearchInputs, baseState: EngineState, startTime: n
       ? {
           artifactLoadout: earnings.map(x => ({ artifactId: x.artifactId, stones: [...x.stones] })),
           activeArtifactSet: 'earnings' as const,
+        }
+      : {}),
+    ...(inStop
+      ? {
+          artifactLoadout: worn.map(x => ({ artifactId: x.artifactId, stones: [...x.stones] })),
+          activeArtifactSet: sameSet(worn, getOptimalEarningsSet(raw)) ? ('earnings' as const) : ('elr' as const),
+          artifactSets: { ...cont.artifactSets, earnings: JSON.parse(JSON.stringify(worn)) },
         }
       : {}),
     activeSales: { research: isResearchSaleActive(startTime), hab: false, vehicle: false },
