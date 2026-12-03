@@ -2013,7 +2013,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   const events = computed(() => {
     if (!cardPlan.value) return [];
     // Done by the save's state, not the clock alone: the egg it is on and its TE (nowPlan `planEvents`).
-    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null);
+    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value } : null);
     const p = cardPlan.value.plan;
     // The prestige after the simulated A1 from its end (lib/instantSteps.ts `prestigeAfterSimulated`), as on the Full timeline.
     const legs = stepLegsOf(p).map((l, i) => (p.tableLegs?.[i]?.simulated ? { ...l, simulated: true } : l));
@@ -2025,7 +2025,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   // prestige it doesn't show is not made, as Next step says (lib/nowPlan.ts ascensionFromSave).
   const ascNow = computed(() =>
     cardPlan.value
-      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null)
+      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value } : null)
       : 0
   );
   const track = computed(() => {

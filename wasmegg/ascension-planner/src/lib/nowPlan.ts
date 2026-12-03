@@ -361,6 +361,9 @@ export interface PlanEvent {
   eggs?: string[];
   /** Prestige: the TE it prestiges at. Goal: the goal's TE. */
   te?: number;
+  /** Prestige into the plan's FIRST ascension: a fresh first leg starts with it, at the plan start, at the TE the save had
+   *  (`asc` 0: it ends no ascension). Shown "Not done yet" until the save has made it. */
+  starts?: true;
   /** Prestige: it waits for the player's hours ('hours') or past a no-prestige day ('days'), and happens at
    *  `prestigeAt` rather than when the stop is reached (`at`): lib/instantSteps.ts, `markPrestigeWaits`. */
   wait?: 'hours' | 'days';
@@ -394,6 +397,24 @@ export interface SaveDone {
   /** The CLAIMED TE: pending TE joins it only when the account ascends, so it is what a prestige shows (lib/playerTe.ts);
    *  absent for a save with no virtue data, then `te` stands in. */
   claimed?: number;
+  /** The save's time, unix seconds: a prestige the plan starts with is not made by a save from before it (`starts`). */
+  seconds?: number;
+}
+
+/**
+ * The prestige a fresh first leg starts with: when (the leg's start) and the TE it prestiges at (the TE of the save the plan was
+ * priced from, its per-egg TE, else the table leg's or the meta's start TE); null when the first leg is not a fresh start or has no start.
+ */
+function freshStart(plan: NowPlan): { at: number; te: number | null } | null {
+  const first = plan.legs?.[0];
+  const t = plan.legs ? undefined : plan.tableLegs?.[0];
+  if (!first && !t) return null;
+  if (firstStepKind(first ? first.key : t?.label) !== 'fresh') return null;
+  const at = first ? (first.startTime ?? first.endTime - first.durationSeconds) : t?.start;
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  const byEgg = plan.meta?.teByEgg && plan.meta.teByEgg.length === 5 ? plan.meta.teByEgg : null;
+  const from = byEgg ? byEgg.reduce((a, b) => a + b, 0) : (t?.from ?? plan.meta?.startTE);
+  return { at, te: typeof from === 'number' && Number.isFinite(from) ? Math.floor(from) : null };
 }
 
 /**
@@ -411,6 +432,11 @@ export interface SaveDone {
 export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | null = null): PlanEvent[] {
   const out: Omit<PlanEvent, 'past' | 'next'>[] = [];
   const n = plan.chain.length;
+  // A FRESH first leg (Prestige now) starts with its prestige (2 Dec 2026, Willsalt at 162 TE: 141 claimed + 21 pending; the list
+  // had every shift of the new ascension and no prestige, so Next step said "Not done yet: shift to Kindness"). Prestige events
+  // were only at each leg's END.
+  const open = freshStart(plan);
+  if (open) out.push({ kind: 'prestige', at: open.at, asc: 0, ...(open.te !== null ? { te: open.te } : {}), starts: true });
   if (plan.legs) {
     plan.legs.slice(0, n).forEach((leg, i) => {
       for (const sh of leg.shifts ?? []) if (Number.isFinite(sh.at)) out.push({ kind: 'shift', at: sh.at, asc: i + 1, egg: sh.egg });
@@ -455,7 +481,12 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
       if (into !== undefined && made < into) return false;
       return save.egg ? save.egg === e.egg : null;
     }
-    if (e.kind === 'prestige') return typeof e.te === 'number' ? made >= e.te : null;
+    if (e.kind === 'prestige') {
+      if (typeof e.te !== 'number') return null;
+      // The prestige the plan starts with: a save from before it has not made it, even with no pending TE to tell it by.
+      if (e.starts && save.seconds != null && save.seconds < e.at) return false;
+      return made >= e.te;
+    }
     return null;
   };
   let lastShown = -1;
@@ -643,7 +674,7 @@ export function ascensionAt(plan: NowPlan, nowSeconds: number, saveSeconds?: num
 export function ascensionFromSave(plan: NowPlan, nowSeconds: number, saveSeconds: number | null | undefined, save: SaveDone | null): number {
   const clock = ascensionAt(plan, nowSeconds, saveSeconds);
   if (!save || clock <= 1) return clock;
-  const made = new Set(planEvents(plan, nowSeconds, save).filter(e => e.kind === 'prestige' && !e.timeOff && e.past).map(e => e.asc));
+  const made = new Set(planEvents(plan, nowSeconds, save).filter(e => e.kind === 'prestige' && !e.timeOff && !e.starts && e.past).map(e => e.asc));
   let n = 1;
   while (made.has(n)) n++;
   return Math.min(clock, n);
@@ -675,7 +706,7 @@ export function tableEvents(events: readonly PlanEvent[], max = 6): PlanEvent[] 
  *  prestige), with the TE each prestiges at; from the exact legs, else the table's. Past ones included. */
 export function planPrestiges(plan: NowPlan): { at: number; te: number }[] {
   return planEvents(plan, 0)
-    .filter(e => e.kind === 'prestige' && Number.isFinite(e.at))
+    .filter(e => e.kind === 'prestige' && !e.starts && Number.isFinite(e.at))
     .map(e => ({ at: e.at, te: e.te ?? 0 }));
 }
 

@@ -9,12 +9,14 @@ import {
   onTrack,
   planEvents,
   planFromSnapshot,
+  planPrestiges,
   planTEAt,
   shiftsAfter,
   tableEvents,
   trackWords,
   type SnapLike,
 } from './nowPlan';
+import { nextStepText } from './nowWords';
 
 const H = 3600;
 const T0 = 1_792_000_000; // the plan start
@@ -374,5 +376,58 @@ describe('the ascension a save puts the account in (29 Nov 2026: Willsalt at 159
     // No claimed figure: the TE as before.
     expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, pending())).toBe(2);
     expect(ascensionFromSave(plan, NOWC, T0 + 11 * H, { egg: 'curiosity', te: 189 })).toBe(1);
+  });
+});
+
+describe('a fresh first leg starts with its prestige (2 Dec 2026, Willsalt at 162 TE: 141 claimed + 21 pending, "Prestige now" never shown)', () => {
+  // A route sent from another browser: A1 is a fresh start (prestige at the plan start, 162 TE), its shifts follow, it ends at 197.
+  // The save is older than the plan start and still short of the prestige: 141 claimed, 21 pending, on Integrity.
+  const start = T0 + 11 * H;
+  const fresh = (): typeof plan => {
+    const a1 = { ...leg(start, start + 20 * H, 197, [
+      { at: start + 0.5 * H, egg: 'kindness', fromEgg: 'integrity', te: 0 },
+      { at: start + 1 * H, egg: 'integrity', fromEgg: 'kindness', te: 0 },
+      { at: start + 2 * H, egg: 'kindness', fromEgg: 'integrity', te: 0 },
+    ], { egg: 'kindness', te: 0 }), key: '2-sale' as never };
+    return { ...plan, legs: [a1, leg(start + 21 * H, start + 40 * H, 221, [], { egg: 'kindness', te: 0 })], chain: [197, 221], meta: { ...plan.meta!, teByEgg: [30, 30, 34, 34, 34] } };
+  };
+  const plan = planFromSnapshot(snap, 'fastest')!;
+  const NOW = start + 37 * 60;
+  const sv = (claimed: number, seconds = start - 40 * 60) => ({ egg: 'integrity', te: 162, claimed, seconds });
+
+  it('the list has a prestige at the plan start, at the TE it starts from, ahead of the shifts', () => {
+    const ev = planEvents(fresh(), start - H, sv(141));
+    expect(ev[0]).toMatchObject({ kind: 'prestige', at: start, te: 162, starts: true });
+    expect(ev.slice(1).every(e => e.at >= start)).toBe(true);
+    expect(ev.filter(e => e.kind === 'prestige' && !e.starts).map(e => e.asc)).toEqual([1]);
+  });
+
+  it('due and not made (save older than the start, claimed short of 162): "Not done yet" and Next step leads with it; the shifts after it are not', () => {
+    const ev = planEvents(fresh(), NOW, sv(141));
+    expect(ev[0]).toMatchObject({ kind: 'prestige', starts: true, notDone: true, past: false, next: true });
+    const shifts = ev.filter(e => e.kind === 'shift');
+    expect(shifts.length).toBe(3);
+    expect(shifts[0]).toMatchObject({ past: false, notDone: true });
+    expect(shifts.every(e => !e.past)).toBe(true);
+    expect(nextStepText(ev, 'fastest', NOW, 'America/Denver')).toMatch(/^Not done yet: prestige at 162 TE \(due /);
+    expect(ascensionFromSave(fresh(), NOW, start - 40 * 60, sv(141))).toBe(0);
+  });
+
+  it('the save that has made it (claimed 162, after the start): the prestige is done and the shift to the save\'s egg is shown done', () => {
+    const ev = planEvents(fresh(), NOW, sv(162, start + 10 * 60));
+    expect(ev[0]).toMatchObject({ kind: 'prestige', starts: true, past: true });
+    expect(ev.find(e => e.kind === 'shift')?.past).toBe(false);
+    expect(ascensionFromSave(fresh(), NOW, start + 10 * 60, sv(162, start + 10 * 60))).toBe(1);
+  });
+
+  it('with no pending TE (claimed = TE) a save from before the start still has not made it', () => {
+    const ev = planEvents(fresh(), NOW, sv(162));
+    expect(ev[0]).toMatchObject({ kind: 'prestige', starts: true, notDone: true });
+  });
+
+  it('a continued first leg has no start prestige, and planPrestiges leaves it out', () => {
+    const ev = planEvents(plan, NOW, sv(141));
+    expect(ev.some(e => e.starts)).toBe(false);
+    expect(planPrestiges(fresh()).map(p => p.te)).toEqual([197]);
   });
 });

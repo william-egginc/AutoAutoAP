@@ -45,7 +45,7 @@
         >
           <td class="py-2 pr-1" aria-hidden="true">{{ e.kind === 'shift' ? '⇄' : e.kind === 'prestige' ? '↑' : '⚑' }}</td>
           <td class="py-2 pr-2">
-            <span v-if="e.kind === 'prestige' && !e.timeOff" class="text-slate-600" data-testid="now-event-asc">A{{ e.asc }} ends ·{{ ' ' }}</span
+            <span v-if="e.kind === 'prestige' && !e.timeOff" class="text-slate-600" data-testid="now-event-asc">{{ e.starts ? 'A1 starts' : `A${e.asc} ends` }} ·{{ ' ' }}</span
             ><span :class="e.next ? 'font-bold' : ''">{{ title(e) }}</span>
             <!-- Every ascension's prestige is listed (26 Oct 2026). One that waits: When and How far are the time it
                  happens; the note gives the time its stop is reached and why it waits (spec-uxpass item 10, 8 Nov
@@ -195,7 +195,7 @@ const detailRowAt = computed(() => {
   const m = new Map<number, number>();
   if (!slots.detail) return m;
   props.events.forEach((e, i) => {
-    if ((e.kind === 'prestige' || e.kind === 'goal') && !m.has(e.asc)) m.set(e.asc, i);
+    if ((e.kind === 'prestige' || e.kind === 'goal') && !e.starts && !m.has(e.asc)) m.set(e.asc, i);
   });
   return m;
 });
