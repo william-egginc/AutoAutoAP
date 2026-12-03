@@ -20,7 +20,7 @@
  */
 import { buildUpNoteWords } from './healthWords';
 import type { LegSummary } from './types';
-import { CONTINUE_WARN_SECONDS, longContinueMessage } from './rules';
+import { CONTINUE_MAX_SECONDS, CONTINUE_WARN_SECONDS, longContinueMessage } from './rules';
 import type { InventoryCount, LoadoutSlot } from './csv';
 
 export interface HealthIssue {
@@ -133,7 +133,9 @@ export function buildUpNote(leg: LegSummary): HealthIssue | null {
   if (frozen === undefined || build === undefined || !Number.isFinite(build)) return null;
   const days = Number.isFinite(frozen) ? (frozen - build) / 86400 : Infinity;
   if (!(days >= BUILD_UP_NOTE_DAYS)) return null;
-  const by = Number.isFinite(days) ? `${days.toFixed(1)} days` : 'a long way';
+  // Past the six months continue may run (rules.ts) the number means nothing: a bare farm that lays nothing ends "73248193016.6 days"
+  // out (QA, 3 Dec 2026). Said as for a continue that never ends.
+  const by = Number.isFinite(days) && days * 86400 <= CONTINUE_MAX_SECONDS ? `${days.toFixed(1)} days` : 'a long way';
   const fresh = ends?.fresh;
   const beatsFresh = fresh !== undefined && Number.isFinite(fresh) && (fresh - build) / 86400 >= BUILD_UP_NOTE_DAYS;
   // The words are search/healthWords.ts's (moved there unchanged, 5 Nov 2026), so a reword keeps the result code hash.

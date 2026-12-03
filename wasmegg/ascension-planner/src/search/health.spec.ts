@@ -207,6 +207,17 @@ describe('the build-up note', () => {
     ]);
   });
 
+  it('a continue that never gets anywhere is "a long way", not a number of days (QA, 3 Dec 2026: "73248193016.6 days sooner", bare farm)', () => {
+    // A frozen farm with nothing laying ends at a finite but absurd time; past the six months continue may run (rules.ts), it is no number.
+    const never = 73248193016.6 * D;
+    const taken = buildUpNote(first('buildup', { continue: never, buildup: 6.3 * D }));
+    expect(taken?.message).toBe('carries on your build-up (a long way sooner than finishing the farm as it is)');
+    expect(buildUpNote(first('buildup', { continue: Infinity, buildup: 6.3 * D }))?.message).toContain('a long way sooner');
+    expect(buildUpNote(first('continue', { continue: never, buildup: 6.3 * D }))?.message).toContain('a long way sooner');
+    // Up to the rule's six months it is still the number.
+    expect(buildUpNote(first('buildup', { continue: 180 * D, buildup: 70 * D }))?.message).toContain('110.0 days sooner');
+  });
+
   it('is quiet under a day, without both, and past leg 1', () => {
     expect(buildUpNote(first('buildup', { continue: 30 * D, buildup: 29.5 * D }))).toBeNull();
     expect(buildUpNote(first('buildup', { buildup: 29 * D }))).toBeNull();
