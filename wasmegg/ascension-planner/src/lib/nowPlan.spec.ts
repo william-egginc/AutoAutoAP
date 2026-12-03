@@ -6,6 +6,7 @@ import type { LegSummary } from '@/search/types';
 import {
   ascensionAt,
   ascensionFromSave,
+  freshStartUnmade,
   onTrack,
   planEvents,
   planFromSnapshot,
@@ -431,3 +432,52 @@ describe('a fresh first leg starts with its prestige (2 Dec 2026, Willsalt at 16
     expect(planPrestiges(fresh()).map(p => p.te)).toEqual([197]);
   });
 });
+
+describe('the simulation is a fresh start while the followed route\'s Prestige now is not made (2 Dec 2026, QA on Willsalt\'s save: flipped to a continue)', () => {
+  const start = T0 + 11 * H;
+  const base = planFromSnapshot(snap, 'fastest')!;
+  const fresh = (): typeof base => ({
+    ...base,
+    legs: base.legs!.map((l, i) => (i === 0 ? { ...l, key: '2-sale' as never, startTime: start, endTime: start + 20 * H, durationSeconds: 20 * H } : l)),
+    meta: { ...base.meta!, teByEgg: [30, 30, 34, 34, 34] },
+  });
+  const sv = (claimed: number, seconds: number) => ({ egg: 'integrity', te: 162, claimed, seconds });
+
+  it('fresh first leg, save from before the plan start (141 claimed + 21 pending): unmade, even long after the start', () => {
+    expect(freshStartUnmade(fresh(), sv(141, start - 40 * 60))).toBe(true);
+    expect(freshStartUnmade(fresh(), sv(162, start - 40 * 60))).toBe(true); // no pending TE to tell it by: the save time does
+  });
+
+  it('a save after the start with the claimed TE short of it is unmade; once the claimed TE has it, the prestige is made and Setup\'s rule is back', () => {
+    expect(freshStartUnmade(fresh(), sv(141, start + 29 * 60))).toBe(true);
+    expect(freshStartUnmade(fresh(), sv(162, start + 29 * 60))).toBe(false);
+    expect(freshStartUnmade(fresh(), sv(170, start + 3 * H))).toBe(false);
+  });
+
+  it('a continued first leg, no save, or a TE not known: never', () => {
+    expect(freshStartUnmade(base, sv(141, start - 40 * 60))).toBe(false);
+    expect(freshStartUnmade(fresh(), null)).toBe(false);
+    const noTE = { ...fresh(), meta: { ...base.meta!, teByEgg: undefined } } as typeof base;
+    expect(freshStartUnmade(noTE, sv(141, start - 40 * 60))).toBe(false);
+  });
+
+  it('agrees with the list: unmade exactly when the start row is not past', () => {
+    for (const [claimed, seconds] of [[141, start - 40 * 60], [141, start + 29 * 60], [162, start + 29 * 60], [162, start - 40 * 60]] as const) {
+      const save = sv(claimed, seconds);
+      const row = planEvents(fresh(), start + 40 * 60, save).find(e => e.starts)!;
+      expect(freshStartUnmade(fresh(), save)).toBe(!row.past);
+    }
+  });
+
+  it('wiring: the simulation is asked as a fresh start (setup key, inputs, no forced build-up, no "fresh is sooner" card) while unmade', () => {
+    const src = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
+    expect(src).toContain('const freshOpen = !!p && hasSave.value && freshStartUnmade(p, {');
+    expect(src).toContain("const firstSetting = freshOpen ? 'fresh' : store.firstAscension;");
+    expect(src).toContain("const fastest = firstSetting !== 'fresh' && fastestFor(acct, route[0]);");
+    expect(src).toContain("const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';");
+    expect(src).toContain("b.fastest ? FASTEST_SETUP : b.firstSetting);");
+    expect(src).toContain("const fresh = b.freshOpen ? { firstAscension: 'fresh' as const } : {};");
+    expect(src).toContain('setting: b.firstSetting,');
+  });
+});
+

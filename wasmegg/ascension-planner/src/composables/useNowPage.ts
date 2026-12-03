@@ -64,6 +64,7 @@ import {
   markPrestigeWaits,
   mergeSimultaneousShifts,
   onTrack,
+  freshStartUnmade,
   planEvents,
   planFromSnapshot,
   planPrestiges,
@@ -1445,8 +1446,12 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     if (!route.length) return null;
     const useHours = useHoursFromStores();
     // Fastest for this ascension (the player's switch): neither the unfinished-build path nor Your setup's choice.
-    const fastest = store.firstAscension !== 'fresh' && fastestFor(acct, route[0]);
-    const building = !fastest && !!saveBuildLeft.value?.length && store.firstAscension !== 'fresh';
+    // The followed route starts with a fresh start (Prestige now) the save hasn't made: simulated as that, whatever Your setup says
+    // (lib/nowPlan.ts `freshStartUnmade`; 2 Dec 2026: the ascension "you are in" was a continue, Next step lost its prestige).
+    const freshOpen = !!p && hasSave.value && freshStartUnmade(p, { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value });
+    const firstSetting = freshOpen ? 'fresh' : store.firstAscension;
+    const fastest = firstSetting !== 'fresh' && fastestFor(acct, route[0]);
+    const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';
     const setupFor = (firstAscension: string) =>
       simSetupKey({
         availability: store.availability,
@@ -1463,7 +1468,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const sideKeys = building
       ? { buildup: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.buildup) }), continue: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.continue) }) }
       : null;
-    return { account: acct, backupTime, route, useHours, building, fastest, setupFor, sideKeys, trackerOnly: !!p?.legs };
+    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs };
   });
   /**
    * MY RUNS' A1 CHOICE (spec-a1choice, 1 Nov 2026, lib/a1Choice.ts). On the unfinished-build path a build-up that buys
@@ -1531,7 +1536,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const b = simBase.value;
     if (!b) return null;
     const side = b.building ? a1Side.value : null;
-    const setup = b.setupFor(side ? A1_SETUP[side] : b.fastest ? FASTEST_SETUP : store.firstAscension);
+    const setup = b.setupFor(side ? A1_SETUP[side] : b.fastest ? FASTEST_SETUP : b.firstSetting);
     const { account: acct, backupTime, route, useHours } = b;
     return {
       key: simKey({ account: acct, backupTime, route, setup }),
@@ -1547,7 +1552,8 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         // Fastest for this ascension (the player's switch): every kind a candidate, the soonest wins.
         const fastest = b.fastest && i.firstAscension !== 'fresh' ? { firstAscension: 'auto' as const } : {};
         // One ascension, not the whole route: no dated milestones to meet; the hours only as the answers use them.
-        return { ...i, ...carryOn, ...fastest, milestones: [], ...(useHours ? {} : { availability: null }) };
+        const fresh = b.freshOpen ? { firstAscension: 'fresh' as const } : {};
+        return { ...i, ...carryOn, ...fastest, ...fresh, milestones: [], ...(useHours ? {} : { availability: null }) };
       },
     };
   }));
@@ -1679,7 +1685,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       fastest: b.fastest,
       building: b.building,
       side: b.building ? a1Side.value : null,
-      setting: store.firstAscension,
+      setting: b.firstSetting,
       leg: st.leg,
     });
     if (!forced) return null;

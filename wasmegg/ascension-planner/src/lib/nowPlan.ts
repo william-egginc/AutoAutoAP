@@ -417,6 +417,25 @@ function freshStart(plan: NowPlan): { at: number; te: number | null } | null {
   return { at, te: typeof from === 'number' && Number.isFinite(from) ? Math.floor(from) : null };
 }
 
+/** Whether the save made the prestige a fresh first leg starts with: a save from before it has not, even with no pending TE to tell it
+ *  by; else the claimed TE (pending joins it only when the account ascends) reaching the start's TE. null: the TE isn't known. */
+function startMade(open: { at: number; te: number | null }, save: SaveDone): boolean | null {
+  if (open.te === null) return null;
+  if (save.seconds != null && save.seconds < open.at) return false;
+  return (save.claimed ?? save.te) >= open.te;
+}
+
+/**
+ * The plan's first leg is a fresh start (Prestige now) and the save has NOT made that prestige (2 Dec 2026, QA on Willsalt's save: the
+ * ascension "you are in" simulated on the save was a continue, so Next step flipped from "Not done yet: prestige at 162 TE" to the
+ * old farm's shifts with a "starting fresh is sooner" card). Right now simulates the first ascension as a fresh start then. The same
+ * rule as `planEvents`' start row; false for a continued first leg, for a TE not known, and once a save shows the prestige made.
+ */
+export function freshStartUnmade(plan: NowPlan, save: SaveDone | null): boolean {
+  const open = freshStart(plan);
+  return !!open && !!save && startMade(open, save) === false;
+}
+
 /**
  * Every shift (from the exact legs), every prestige (each leg's end; the table's legs when the exact ones weren't
  * kept) and the goal: Fastest's last stop ("reach 490"), By a date's last prestige then the date itself. In time
@@ -484,7 +503,7 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
     if (e.kind === 'prestige') {
       if (typeof e.te !== 'number') return null;
       // The prestige the plan starts with: a save from before it has not made it, even with no pending TE to tell it by.
-      if (e.starts && save.seconds != null && save.seconds < e.at) return false;
+      if (e.starts) return startMade({ at: e.at, te: e.te }, save);
       return made >= e.te;
     }
     return null;
