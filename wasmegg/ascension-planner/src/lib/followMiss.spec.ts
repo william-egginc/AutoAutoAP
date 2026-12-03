@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 /**
  * THE FOLLOWED ROUTE THAT NOW MISSES ITS DATE (Jordan, 16 Nov 2026; his exception to the 13 Nov "no better-route offer
  * on My Runs"): a By a date goal is followed and the finish worked out again from the newest save is later than the
@@ -132,6 +134,34 @@ describe('followBelowOf: this save\'s own answer for the date tops out below the
   });
 });
 
+describe('followBelowOf: like with like (3 Dec 2026, Willsalt mid-build: the instant answer\'s 244 against the 249 a Fast search priced)', () => {
+  const base = { goal: 'date' as const, deadline: DEADLINE, pricedOnOlderSave: true, followedTE: 249, bestHere: { endTE: 244 } };
+  it('a followed simulator price is compared only with this save\'s own simulator results, not the instant answer\'s estimate', () => {
+    expect(followBelowOf({ ...base, followedExact: true, bestHereExact: null })).toBeNull();
+    expect(followBelowOf({ ...base, followedExact: true })).toBeNull();
+    expect(followBelowOf({ ...base, followedExact: true, bestHereExact: { endTE: 246 } })).toEqual({ bestTE: 246, followedTE: 249 });
+    expect(followBelowOf({ ...base, followedExact: true, bestHereExact: { endTE: 249 } })).toBeNull();
+  });
+  it('a followed instant-answer price still goes with the instant answer, as before', () => {
+    expect(followBelowOf({ ...base, followedExact: false })).toEqual({ bestTE: 244, followedTE: 249 });
+  });
+  it('plansOfThisSave splits the best in time into any and the simulator\'s own', () => {
+    const SAVE = 1_800_000_000;
+    const c = (endTE: number, exact: boolean) => ({ goalKey: 'g', plan: { endTE, exact, end: SAVE + 5 * 86400, deadline: SAVE + 9 * 86400, meta: { backupTime: SAVE } } });
+    const got = plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(244, false), c(246, true), c(240, true)] as never });
+    expect(got.bestInTime).toEqual({ endTE: 246 });
+    expect(got.bestExactInTime).toEqual({ endTE: 246 });
+    const inst = plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(244, false)] as never });
+    expect(inst.bestInTime).toEqual({ endTE: 244 });
+    expect(inst.bestExactInTime).toBeNull();
+  });
+  it('wiring: useNowPage passes whether the followed price is exact', () => {
+    const src = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
+    expect(src).toContain('...belowTEOf(sel.goal.key, g, price.source, p.endTE, p.exact),');
+    expect(src).toContain('bestHereExact: here.bestExactInTime,');
+  });
+});
+
 describe('workedOutHereAt: an older save\'s plan must not look worked out on the loaded save (17 Nov 2026)', () => {
   const SAVE = 1_800_000_000;
   const cand = (backupTime: number, at: number, ownKey = false) => ({ goalKey: 'date-1', ownKey, plan: { calculatedAt: at, meta: { backupTime } } });
@@ -168,16 +198,16 @@ describe('plansOfThisSave: the plans priced ON the loaded save, read from the ca
   const c = (p: ReturnType<typeof plan>) => ({ goalKey: 'g', plan: p });
   it('the pick can be an older save\'s 199 (a save 30 min older ranks as current) while this save has a 198 in time: the 198 is read', () => {
     const r = plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(199, SAVE - 1800, D - 100)), c(plan(198, SAVE, D - 3600))] });
-    expect(r).toEqual({ count: 2 - 1, bestInTime: { endTE: 198 } });
+    expect(r).toMatchObject({ count: 2 - 1, bestInTime: { endTE: 198 } });
   });
   it('plans of this save that all land after the date: counted, none in time', () => {
-    expect(plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(198, SAVE, D + 3600))] })).toEqual({ count: 1, bestInTime: null });
+    expect(plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(198, SAVE, D + 3600))] })).toMatchObject({ count: 1, bestInTime: null });
   });
   it('only an older save\'s plans: nothing of this save', () => {
-    expect(plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(199, SAVE - 1800, D - 100))] })).toEqual({ count: 0, bestInTime: null });
+    expect(plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(199, SAVE - 1800, D - 100))] })).toMatchObject({ count: 0, bestInTime: null });
   });
   it('the best of several in time is the highest TE; another goal\'s plans do not count', () => {
     const r = plansOfThisSave({ goalKey: 'g', loadedSave: SAVE, candidates: [c(plan(198, SAVE, D - 100)), c(plan(204, SAVE, D - 200)), { goalKey: 'other', plan: plan(300, SAVE, D - 1) }] });
-    expect(r).toEqual({ count: 2, bestInTime: { endTE: 204 } });
+    expect(r).toMatchObject({ count: 2, bestInTime: { endTE: 204 } });
   });
 });

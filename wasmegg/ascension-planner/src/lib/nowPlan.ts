@@ -385,6 +385,8 @@ export interface PlanEvent {
   /** Its time has passed but the save doesn't show it done yet (still on the egg before the shift, short of the
    *  prestige's TE): not `past`, shown as "Not done yet", and Next step leads with it. */
   notDone?: boolean;
+  /** The save shows it done (itself, or a later event of the plan): a past event with no `done` is the clock's word only. */
+  done?: true;
   /** The first event still to do (a not-done-yet one, else the first ahead). */
   next: boolean;
 }
@@ -517,7 +519,8 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
     const past = e.at <= nowSeconds && !notDone;
     const next = !past && !nextSet;
     if (next) nextSet = true;
-    return { ...e, past, ...(notDone ? { notDone } : {}), next };
+    const done = !!save && past && i <= lastShown;
+    return { ...e, past, ...(notDone ? { notDone } : {}), ...(done ? { done: true as const } : {}), next };
   });
 }
 const order = (k: PlanEvent['kind']) => (k === 'shift' ? 0 : k === 'prestige' ? 1 : 2);

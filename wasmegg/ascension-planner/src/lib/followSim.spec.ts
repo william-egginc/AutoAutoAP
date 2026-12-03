@@ -10,6 +10,7 @@ import {
   simLegOf,
   simSetupKey,
   withCurrentSim,
+  withSimShifts,
   type SimRecord,
 } from './followSim';
 import type { LegSummary } from '@/search/types';
@@ -187,5 +188,39 @@ describe('withCurrentSim', () => {
     expect(withCurrentSim({ ...plan, chain: [230, 277] }, leg)).toEqual({ ...plan, chain: [230, 277] });
     expect(withCurrentSim(plan, { ...leg, endTE: 220 })).toBe(plan);
     expect(withCurrentSim(plan, null)).toBe(plan);
+  });
+});
+
+describe('withSimShifts: a route priced on an older save takes the newest save\'s shifts for its first ascension (3 Dec 2026, Willsalt)', () => {
+  const lg = (shifts: LegSummary['shifts'], endTime: number, endTE: number) =>
+    ({ key: 'continue', endTE, durationSeconds: 20 * H, maxELR: 0, endTime, tier13Unlocked: false, startTime: T0, shifts, endEgg: { egg: 'kindness', te: 0 } }) as LegSummary;
+  const old = lg(
+    [
+      { at: T0 + 0.5 * H, egg: 'kindness', fromEgg: 'curiosity', te: 0 },
+      { at: T0 + 1 * H, egg: 'integrity', fromEgg: 'kindness', te: 0 },
+    ],
+    T0 + 20 * H,
+    197
+  );
+  const run = { chain: [197, 221], legs: [old, lg([], T0 + 40 * H, 221)], tableLegs: null } as unknown as NowPlan;
+  const sim = { key: 'buildup', startTime: T0 + 2 * H, endTime: T0 + 26 * H, endTE: 197, buildPhaseEndTime: T0 + 3 * H, shifts: [{ at: T0 + 3 * H, egg: 'kindness' }, { at: T0 + 4 * H, egg: 'integrity' }] };
+
+  it('the first leg\'s shifts are the simulation\'s (from the egg the farm is on); its end, the prestige and later legs stay the run\'s', () => {
+    const p = withSimShifts(run, sim, 'curiosity');
+    expect(p.legs![0].shifts).toEqual([
+      { at: T0 + 3 * H, egg: 'kindness', fromEgg: 'curiosity', te: 0 },
+      { at: T0 + 4 * H, egg: 'integrity', fromEgg: 'kindness', te: 0 },
+    ]);
+    expect(p.legs![0].endTime).toBe(T0 + 20 * H);
+    expect(p.legs![1]).toBe(run.legs![1]);
+    expect(p.chain).toEqual([197, 221]);
+    // The run's own object is not touched.
+    expect(run.legs![0].shifts![0].at).toBe(T0 + 0.5 * H);
+  });
+
+  it('the plan as it was without a simulation, without exact legs, or for a stop the simulation does not reach', () => {
+    expect(withSimShifts(run, null, 'curiosity')).toBe(run);
+    expect(withSimShifts({ ...run, legs: null } as NowPlan, sim, 'curiosity').legs).toBeNull();
+    expect(withSimShifts(run, { ...sim, endTE: 190 }, 'curiosity')).toBe(run);
   });
 });

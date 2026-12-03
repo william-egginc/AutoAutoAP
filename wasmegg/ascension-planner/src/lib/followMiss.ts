@@ -72,11 +72,18 @@ export function workedOutHereAt(o: {
 export function plansOfThisSave(o: {
   goalKey: string;
   loadedSave: number;
-  candidates: readonly { goalKey?: string; plan: Parameters<typeof planInTime>[0] & { endTE: number; meta?: { backupTime?: number | null } | null } }[];
-}): { count: number; bestInTime: { endTE: number } | null } {
+  candidates: readonly { goalKey?: string; plan: Parameters<typeof planInTime>[0] & { endTE: number; exact?: boolean; meta?: { backupTime?: number | null } | null } }[];
+}): { count: number; bestInTime: { endTE: number } | null; bestExactInTime: { endTE: number } | null } {
   const mine = o.candidates.filter(c => c.goalKey === o.goalKey && typeof c.plan.meta?.backupTime === 'number' && Math.abs(c.plan.meta.backupTime - o.loadedSave) <= 60);
-  const inTime = mine.filter(c => planInTime(c.plan)).map(c => c.plan.endTE);
-  return { count: mine.length, bestInTime: inTime.length ? { endTE: Math.max(...inTime) } : null };
+  const fits = mine.filter(c => planInTime(c.plan));
+  const inTime = fits.map(c => c.plan.endTE);
+  // `bestExactInTime`: only the simulator's own results on this save (a Fast, Exact or Custom search), not the instant answer's table estimate.
+  const exact = fits.filter(c => c.plan.exact === true).map(c => c.plan.endTE);
+  return {
+    count: mine.length,
+    bestInTime: inTime.length ? { endTE: Math.max(...inTime) } : null,
+    bestExactInTime: exact.length ? { endTE: Math.max(...exact) } : null,
+  };
 }
 
 // ----------------------------------------------------------------------------- no route makes the date
@@ -115,10 +122,16 @@ export function followBelowOf(o: {
   followedTE: number;
   /** This save's own best plan in time for the date, null when none. */
   bestHere: { endTE: number } | null;
+  /** The followed price is the simulator's own (a search's result), not the instant answer's estimate: then only this save's own
+   *  simulator results count as `bestHere` (`bestHereExact`), as like with like (3 Dec 2026, Willsalt mid-build: the instant answer's
+   *  244 TE against the 249 a Fast search priced, banner "below the 249 TE you follow"; an exact run reaches 248). */
+  followedExact?: boolean;
+  bestHereExact?: { endTE: number } | null;
 }): { bestTE: number; followedTE: number } | null {
   if (o.goal !== 'date' || typeof o.deadline !== 'number' || !(o.deadline > 0) || !o.pricedOnOlderSave) return null;
-  if (!o.bestHere || !Number.isFinite(o.bestHere.endTE) || !Number.isFinite(o.followedTE)) return null;
-  return o.bestHere.endTE < o.followedTE ? { bestTE: o.bestHere.endTE, followedTE: o.followedTE } : null;
+  const best = o.followedExact ? (o.bestHereExact ?? null) : o.bestHere;
+  if (!best || !Number.isFinite(best.endTE) || !Number.isFinite(o.followedTE)) return null;
+  return best.endTE < o.followedTE ? { bestTE: best.endTE, followedTE: o.followedTE } : null;
 }
 
 // ----------------------------------------------------------------------------- "Look for a better route" found nothing

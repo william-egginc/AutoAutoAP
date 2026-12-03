@@ -489,3 +489,44 @@ describe('the simulation is a fresh start while the followed route\'s Prestige n
   });
 });
 
+describe('wiring: a followed route with exact legs priced on an older save (3 Dec 2026, Willsalt: Next step shifted 20 minutes late)', () => {
+  const src = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
+  it('the current ascension is simulated on the newest save, and its shifts and Next step replace the run\'s', () => {
+    expect(src).toContain('return !!fs?.plan?.plan.legs && typeof saved === \'number\' && saved > 0 && saved + 60 < saveSeconds.value;');
+    expect(src).toContain('exactLegs: !!p?.legs && !olderExact.value, planWanted: buildUpWanted.value');
+    expect(src).toContain('trackerOnly: !!p?.legs && !olderExact.value');
+    expect(src).toContain('const simForTrackerOnly = computed(() => !!followState.value?.plan?.plan?.legs && !olderExact.value);');
+    expect(src).toContain('olderExact.value && shifted.followed ? withSimShifts(shifted.plan, sim.leg, currentEgg.value)');
+    expect(src).toContain('if (!p || (p.legs && olderExact.value && cardPlan.value?.followed))');
+    expect(src).toContain('(!cardPlan.value || olderExact.value) && (simRequest.value?.route.length ?? 0) > 1');
+  });
+});
+
+describe('a prestige the save shows done is not "load a newer save" (3 Dec 2026, the 2:24 PM save: claimed 162, start row done)', () => {
+  const start = T0 + 11 * H;
+  const run = (): ReturnType<typeof planFromSnapshot> & object => {
+    const base = planFromSnapshot(snap, 'fastest')!;
+    return {
+      ...base,
+      legs: base.legs!.map((l, i) => (i === 0 ? { ...l, key: '2-sale' as never, startTime: start, endTime: start + 20 * H, durationSeconds: 20 * H } : l)),
+      meta: { ...base.meta!, teByEgg: [30, 30, 34, 34, 34] },
+    };
+  };
+  const NOW = start + 30 * 60;
+
+  it('done: the save has it (the start row, claimed 162), and the prestige at a later leg\'s end when the save shows it', () => {
+    const row = planEvents(run(), NOW, { egg: 'integrity', te: 162, claimed: 162 }).find(e => e.starts)!;
+    expect(row).toMatchObject({ past: true, done: true });
+  });
+
+  it('not done: no save (the clock\'s word only), and a prestige the save can\'t confirm', () => {
+    expect(planEvents(run(), NOW, null).find(e => e.starts)).toMatchObject({ past: true });
+    expect(planEvents(run(), NOW, null).find(e => e.starts)!.done).toBeUndefined();
+  });
+
+  it('wiring: the table says "load a newer save" only for a past prestige the save does not show done', () => {
+    const vue = readFileSync(path.resolve(__dirname, '../components/myruns/EventsTable.vue'), 'utf8');
+    expect(vue).toContain(`<p v-if="e.past && !e.done && e.kind === 'prestige'" class="text-small text-amber-800">`);
+  });
+});
+

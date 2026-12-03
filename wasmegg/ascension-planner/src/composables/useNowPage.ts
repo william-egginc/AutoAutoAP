@@ -164,7 +164,7 @@ import type { BuildUpPlan } from '@/search/buildUpActions';
 import { buildUpWanted } from './useBuildUpTracker';
 import { buildUpLog, perfStep } from '@/lib/buildUpDebug';
 import { saveFarmFor } from '@/lib/buildUpBought';
-import { findSimRecord, readSimRecords, simKey, simSetupKey, withCurrentSim } from '@/lib/followSim';
+import { findSimRecord, readSimRecords, simKey, simSetupKey, withCurrentSim, withSimShifts } from '@/lib/followSim';
 import {
   A1_SETUP,
   a1Candidates,
@@ -1134,10 +1134,18 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     });
   }
   /** This save's best plan for the followed date is below the TE followed (lib/followMiss.ts followBelowOf). */
-  function belowTEOf(key: string, g: { goal: 'fastest' | 'date'; deadline: number | null }, source: string, followedTE: number): { belowTE?: { bestTE: number; followedTE: number } } {
+  function belowTEOf(key: string, g: { goal: 'fastest' | 'date'; deadline: number | null }, source: string, followedTE: number, followedExact: boolean): { belowTE?: { bestTE: number; followedTE: number } } {
     if (!FOLLOW_BELOW_ON) return {};
-    const here = plansOfThisSave({ goalKey: key, loadedSave: saveSeconds.value, candidates: snapCandidates.value }).bestInTime;
-    const b = followBelowOf({ goal: g.goal, deadline: g.deadline, pricedOnOlderSave: source === 'older-save', followedTE, bestHere: here });
+    const here = plansOfThisSave({ goalKey: key, loadedSave: saveSeconds.value, candidates: snapCandidates.value });
+    const b = followBelowOf({
+      goal: g.goal,
+      deadline: g.deadline,
+      pricedOnOlderSave: source === 'older-save',
+      followedTE,
+      bestHere: here.bestInTime,
+      followedExact,
+      bestHereExact: here.bestExactInTime,
+    });
     return b ? { belowTE: b } : {};
   }
   function followStateNow(
@@ -1160,7 +1168,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         pricedSave: p.meta?.backupTime ?? null,
         ...(g.deadline && !finishesBefore(planFinish(p), g.deadline) ? { missesDate: true } : {}),
         ...(cannotMakeDate(sel.goal.key, g, price.source) ? { cannotDate: true } : {}),
-        ...belowTEOf(sel.goal.key, g, price.source, p.endTE),
+        ...belowTEOf(sel.goal.key, g, price.source, p.endTE, p.exact),
       };
       return {
         card,
@@ -1431,6 +1439,18 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
    * account, save, route and the rest of the setup), and whether the save's build is unfinished. Null when nothing is
    * asked (see `simRequest`).
    */
+  /**
+   * The followed route has exact legs but was priced on an OLDER save (a run sent from another browser, a result kept from an earlier
+   * save): its first ascension's shifts are that save's, and the farm has moved on (3 Dec 2026, Willsalt: "Not done yet: shift to
+   * Kindness (due 3:07 PM)" beside a Build-up tracker already re-planned from the newest save). The current ascension is then simulated
+   * on the newest save too (as for a route with no exact legs) and its shifts and Next step replace the run's; the route, the prestige
+   * dates and the later ascensions stay the run's (lib/followSim.ts `withSimShifts`).
+   */
+  const olderExact = computed(() => {
+    const fs = followState.value;
+    const saved = fs?.card.pricedSave;
+    return !!fs?.plan?.plan.legs && typeof saved === 'number' && saved > 0 && saved + 60 < saveSeconds.value;
+  });
   const simBase = computed(() => {
     // Any followed route without exact legs, whether the table's estimate is in, being worked out or couldn't be made
     // (26 Oct 2026: a route the estimate couldn't price still gets its Next step from the ascension you are in).
@@ -1440,7 +1460,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     // A route with exact legs needs no simulated ascension for Right now, but the Build-up tracker's plan comes only
     // from the simulation: asked for while the tracker wants it (spec-buildcache, 30 Oct 2026: a followed route with
     // exact legs left the tracker "working it out…" with nothing ever asked).
-    if (!fs || !simAskedFor({ followed: true, exactLegs: !!p?.legs, planWanted: buildUpWanted.value }) || !acct || !storeReady.value || onVirtue.value === false)
+    if (!fs || !simAskedFor({ followed: true, exactLegs: !!p?.legs && !olderExact.value, planWanted: buildUpWanted.value }) || !acct || !storeReady.value || onVirtue.value === false)
       return null;
     const route = followedFromNow(p ? p.chain : fs.card.chain, teSoFar.value);
     if (!route.length) return null;
@@ -1468,7 +1488,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const sideKeys = building
       ? { buildup: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.buildup) }), continue: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.continue) }) }
       : null;
-    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs };
+    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs && !olderExact.value };
   });
   /**
    * MY RUNS' A1 CHOICE (spec-a1choice, 1 Nov 2026, lib/a1Choice.ts). On the unfinished-build path a build-up that buys
@@ -1629,7 +1649,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     a1PickVersion.value++;
   }
   /** The simulation is asked for the Build-up tracker only (the route has exact legs): Right now's card says nothing of it. */
-  const simForTrackerOnly = computed(() => !!followState.value?.plan?.plan?.legs);
+  const simForTrackerOnly = computed(() => !!followState.value?.plan?.plan?.legs && !olderExact.value);
   /**
    * Why no simulation is asked for while the tracker wants its plan (spec-buildcache: never "working it out…" with
    * nothing running). null when one is asked, or the tracker shows something else anyway (no save, not on virtue).
@@ -1769,9 +1789,9 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       const st = r ? otherStates.value[r.key] : null;
       const shifted = c && st?.status === 'done' ? { ...c, plan: withTableShifts(c.plan, st.route) } : c;
       const sim = currentSim.value;
-      return shifted && sim?.status === 'done' && sim.key === simRequest.value?.key
-        ? { ...shifted, plan: withCurrentSim(shifted.plan, sim.leg) }
-        : shifted;
+      if (!shifted || sim?.status !== 'done' || sim.key !== simRequest.value?.key) return shifted;
+      const plan = olderExact.value && shifted.followed ? withSimShifts(shifted.plan, sim.leg, currentEgg.value) : withCurrentSim(shifted.plan, sim.leg);
+      return { ...shifted, plan };
     })
   );
   /**
@@ -1926,7 +1946,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     return sim?.status === 'done' && sim.key === simRequest.value?.key ? sim.leg : null;
   });
   /** The route goes on past the legs known (no plan: only the simulated ascension). */
-  const moreThanKnown = computed(() => !cardPlan.value && (simRequest.value?.route.length ?? 0) > 1);
+  const moreThanKnown = computed(() => (!cardPlan.value || olderExact.value) && (simRequest.value?.route.length ?? 0) > 1);
   /** The simulated ascension you are in carries on the save's unfinished build: what is left (lib/nextAction.ts
    *  "Keep building"). Only a 'buildup' leg builds; a 'continue' leg buys nothing. */
   const keepBuilding = (variant: string | null | undefined): Pick<ActionLeg, 'building'> =>
@@ -1940,9 +1960,10 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     !continuesFarm(variant) && phase.value?.phase === 'producing' ? { unstarted: { te: teSoFar.value } } : {};
   const actionLegs = computed<ActionLeg[]>(() => {
     const p = cardPlan.value?.plan;
-    // No timeline for the route: the ascension you are in alone, once simulated.
+    // No timeline for the route: the ascension you are in alone, once simulated. So too for a route with exact legs priced on an older
+    // save (`olderExact`): the ascension you are in as the newest save has it, the later ones the run's (listed by the events).
     const leg = simLeg.value;
-    if (!p)
+    if (!p || (p.legs && olderExact.value && cardPlan.value?.followed))
       return leg && simRequest.value
         ? [
             {

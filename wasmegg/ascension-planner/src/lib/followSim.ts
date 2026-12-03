@@ -291,6 +291,25 @@ export function withCurrentSim(plan: NowPlan, leg: SimLeg | null | undefined): N
   };
 }
 
+/**
+ * A followed route priced on an OLDER save (a run sent from another browser, a result kept from an earlier save) has that save's shifts in
+ * its first ascension: the player's farm has moved on (3 Dec 2026, Willsalt: "Not done yet: shift to Kindness (due 3:07 PM)" while the save,
+ * newer, was still building on Curiosity and the Build-up tracker had re-planned). The first ascension's shifts become the simulation on
+ * the newest save's; its end, the prestige and the later ascensions stay the run's. `startEgg`: the egg the save's farm is on. The plan as
+ * it was without exact legs, without a simulation, or for another stop.
+ */
+export function withSimShifts(plan: NowPlan, leg: SimLeg | null | undefined, startEgg: string | null): NowPlan {
+  const first = plan.legs?.[0];
+  if (!leg || !plan.legs || !first || !(leg.endTE >= (plan.chain[0] ?? Infinity))) return plan;
+  let prev = startEgg ?? '';
+  const shifts = leg.shifts.map(s => {
+    const out = { at: s.at, egg: s.egg, fromEgg: prev, te: 0 };
+    prev = s.egg;
+    return out;
+  });
+  return { ...plan, legs: [{ ...first, shifts: shifts as LegSummary['shifts'] }, ...plan.legs.slice(1)] };
+}
+
 /** A table leg moved `delta` seconds: its start, end, shifts and the times it carries. */
 function shiftLeg<L extends { start: number; end: number; shifts?: { at: number; egg: string }[]; wanted?: number; prestigeHeld?: { ready: number } }>(
   l: L,

@@ -64,7 +64,7 @@
             <p v-if="e.kind === 'prestige' && !e.past && e.onNoPrestigeDay" class="text-small text-amber-800" data-testid="now-event-no-prestige-day">
               Falls on a no-prestige day: it waits past your no-prestige days. Fast prices it.
             </p>
-            <p v-if="e.past && e.kind === 'prestige'" class="text-small text-amber-800">
+            <p v-if="e.past && !e.done && e.kind === 'prestige'" class="text-small text-amber-800">
               The plan had you prestige {{ dateAt(e.at, now, zone, true) }}: load a newer save.
             </p>
             <p class="sm:hidden text-small">
