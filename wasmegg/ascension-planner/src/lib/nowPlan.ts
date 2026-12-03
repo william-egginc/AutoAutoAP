@@ -397,8 +397,6 @@ export interface SaveDone {
   /** The CLAIMED TE: pending TE joins it only when the account ascends, so it is what a prestige shows (lib/playerTe.ts);
    *  absent for a save with no virtue data, then `te` stands in. */
   claimed?: number;
-  /** The save's time, unix seconds: a prestige the plan starts with is not made by a save from before it (`starts`). */
-  seconds?: number;
 }
 
 /**
@@ -417,16 +415,17 @@ function freshStart(plan: NowPlan): { at: number; te: number | null } | null {
   return { at, te: typeof from === 'number' && Number.isFinite(from) ? Math.floor(from) : null };
 }
 
-/** Whether the save made the prestige a fresh first leg starts with: a save from before it has not, even with no pending TE to tell it
- *  by; else the claimed TE (pending joins it only when the account ascends) reaching the start's TE. null: the TE isn't known. */
+/** Whether the save made the prestige a fresh first leg starts with: its claimed TE (pending joins it only when the account ascends) has
+ *  the start's TE. Not the save's time against the plan start: a route re-priced from a newer save starts "now", after that save was
+ *  taken (3 Dec 2026, the 2:24 PM save, claimed 162 = the start TE, read "not done yet" for good); and a second prestige (to re-equip)
+ *  leaves the claimed TE as it was. A save with no pending TE can't be told from one that prestiged; it reads made. null: the TE isn't known. */
 function startMade(open: { at: number; te: number | null }, save: SaveDone): boolean | null {
   if (open.te === null) return null;
-  if (save.seconds != null && save.seconds < open.at) return false;
   return (save.claimed ?? save.te) >= open.te;
 }
 
 /**
- * The plan's first leg is a fresh start (Prestige now) and the save has NOT made that prestige (2 Dec 2026, QA on Willsalt's save: the
+ * The plan's first leg is a fresh start (Prestige now) and the save has NOT made that prestige (its claimed TE is short of the start's; 2 Dec 2026, QA on Willsalt's save: the
  * ascension "you are in" simulated on the save was a continue, so Next step flipped from "Not done yet: prestige at 162 TE" to the
  * old farm's shifts with a "starting fresh is sooner" card). Right now simulates the first ascension as a fresh start then. The same
  * rule as `planEvents`' start row; false for a continued first leg, for a TE not known, and once a save shows the prestige made.
@@ -502,7 +501,7 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
     }
     if (e.kind === 'prestige') {
       if (typeof e.te !== 'number') return null;
-      // The prestige the plan starts with: a save from before it has not made it, even with no pending TE to tell it by.
+      // The prestige the plan starts with: made when the save's claimed TE has it (not by the save's time: see `startMade`).
       if (e.starts) return startMade({ at: e.at, te: e.te }, save);
       return made >= e.te;
     }
@@ -691,7 +690,13 @@ export function ascensionAt(plan: NowPlan, nowSeconds: number, saveSeconds?: num
  * clock; without a save, the clock's.
  */
 export function ascensionFromSave(plan: NowPlan, nowSeconds: number, saveSeconds: number | null | undefined, save: SaveDone | null): number {
-  const clock = ascensionAt(plan, nowSeconds, saveSeconds);
+  let clock = ascensionAt(plan, nowSeconds, saveSeconds);
+  // A fresh first ascension "has not started" for a save from before its start (`ascensionAt`), but a route re-priced from a newer save
+  // starts after that save was taken: a save whose claimed TE has the start's prestige is in the ascension (3 Dec 2026).
+  if (clock === 0 && save && saveSeconds != null && saveSeconds > 0) {
+    const open = freshStart(plan);
+    if (open && startMade(open, save) === true) clock = ascensionAt(plan, nowSeconds);
+  }
   if (!save || clock <= 1) return clock;
   const made = new Set(planEvents(plan, nowSeconds, save).filter(e => e.kind === 'prestige' && !e.timeOff && !e.starts && e.past).map(e => e.asc));
   let n = 1;

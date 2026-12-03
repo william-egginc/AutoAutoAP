@@ -1448,7 +1448,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     // Fastest for this ascension (the player's switch): neither the unfinished-build path nor Your setup's choice.
     // The followed route starts with a fresh start (Prestige now) the save hasn't made: simulated as that, whatever Your setup says
     // (lib/nowPlan.ts `freshStartUnmade`; 2 Dec 2026: the ascension "you are in" was a continue, Next step lost its prestige).
-    const freshOpen = !!p && hasSave.value && freshStartUnmade(p, { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value });
+    const freshOpen = !!p && hasSave.value && freshStartUnmade(p, { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() });
     const firstSetting = freshOpen ? 'fresh' : store.firstAscension;
     const fastest = firstSetting !== 'fresh' && fastestFor(acct, route[0]);
     const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';
@@ -2019,7 +2019,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   const events = computed(() => {
     if (!cardPlan.value) return [];
     // Done by the save's state, not the clock alone: the egg it is on and its TE (nowPlan `planEvents`).
-    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value } : null);
+    const list = planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null);
     const p = cardPlan.value.plan;
     // The prestige after the simulated A1 from its end (lib/instantSteps.ts `prestigeAfterSimulated`), as on the Full timeline.
     const legs = stepLegsOf(p).map((l, i) => (p.tableLegs?.[i]?.simulated ? { ...l, simulated: true } : l));
@@ -2031,7 +2031,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   // prestige it doesn't show is not made, as Next step says (lib/nowPlan.ts ascensionFromSave).
   const ascNow = computed(() =>
     cardPlan.value
-      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value } : null)
+      ? ascensionFromSave(cardPlan.value.plan, now.value, saveSeconds.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null)
       : 0
   );
   const track = computed(() => {

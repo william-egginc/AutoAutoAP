@@ -174,7 +174,7 @@ describe('a step due before now that the save hasn’t done', () => {
   it('wiring: Right now passes the save’s egg and TE; the calendar skips a step already due', () => {
     const page = read('../../composables/useNowPage.ts');
     expect(page).toContain(
-      'planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf(), seconds: saveSeconds.value } : null)'
+      'planEvents(cardPlan.value.plan, now.value, hasSave.value ? { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() } : null)'
     );
     expect(read('./RightNowCard.vue')).toContain("props.events.find(e => !e.past && !e.notDone && e.kind !== 'goal')");
     expect(read('./EventsTable.vue')).toContain("const addable = (e: PlanEvent) => !props.rounded && !e.past && !e.notDone && e.kind !== 'goal';");

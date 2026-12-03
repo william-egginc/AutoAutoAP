@@ -421,11 +421,6 @@ describe('a fresh first leg starts with its prestige (2 Dec 2026, Willsalt at 16
     expect(ascensionFromSave(fresh(), NOW, start + 10 * 60, sv(162, start + 10 * 60))).toBe(1);
   });
 
-  it('with no pending TE (claimed = TE) a save from before the start still has not made it', () => {
-    const ev = planEvents(fresh(), NOW, sv(162));
-    expect(ev[0]).toMatchObject({ kind: 'prestige', starts: true, notDone: true });
-  });
-
   it('a continued first leg has no start prestige, and planPrestiges leaves it out', () => {
     const ev = planEvents(plan, NOW, sv(141));
     expect(ev.some(e => e.starts)).toBe(false);
@@ -443,15 +438,28 @@ describe('the simulation is a fresh start while the followed route\'s Prestige n
   });
   const sv = (claimed: number, seconds: number) => ({ egg: 'integrity', te: 162, claimed, seconds });
 
-  it('fresh first leg, save from before the plan start (141 claimed + 21 pending): unmade, even long after the start', () => {
+  it('fresh first leg, save with the claimed TE short of the start TE (141 claimed + 21 pending): unmade, even long after the start', () => {
     expect(freshStartUnmade(fresh(), sv(141, start - 40 * 60))).toBe(true);
-    expect(freshStartUnmade(fresh(), sv(162, start - 40 * 60))).toBe(true); // no pending TE to tell it by: the save time does
   });
 
   it('a save after the start with the claimed TE short of it is unmade; once the claimed TE has it, the prestige is made and Setup\'s rule is back', () => {
     expect(freshStartUnmade(fresh(), sv(141, start + 29 * 60))).toBe(true);
     expect(freshStartUnmade(fresh(), sv(162, start + 29 * 60))).toBe(false);
     expect(freshStartUnmade(fresh(), sv(170, start + 3 * H))).toBe(false);
+  });
+
+  it('a post-prestige save is made whatever the plan start says (3 Dec 2026, 2:24 PM save: claimed 162 = the start TE, plan start re-anchored to 2:31 PM)', () => {
+    // The route re-priced from the newer save starts "now" (after that save was taken), so "the save is from before the start" is no
+    // sign of an unmade prestige: the claimed TE is. A second prestige (the double prestige to re-equip, claimed unchanged) is the same.
+    const anchored = start + 7 * 60;
+    expect(freshStartUnmade(fresh(), sv(162, start - 7 * 60))).toBe(false);
+    expect(freshStartUnmade(fresh(), sv(162, anchored - 7 * 60))).toBe(false);
+    const row = planEvents(fresh(), anchored + 22 * 60, sv(162, start - 7 * 60)).find(e => e.starts)!;
+    expect(row.past).toBe(true);
+    expect(row.notDone).toBeUndefined();
+    // And the header's ascension: 1, not "not started" (the clock rule's save-before-the-start test).
+    expect(ascensionFromSave(fresh(), anchored + 22 * 60, start - 7 * 60, sv(162, start - 7 * 60))).toBe(1);
+    expect(ascensionFromSave(fresh(), anchored + 22 * 60, start - 7 * 60, sv(141, start - 7 * 60))).toBe(0);
   });
 
   it('a continued first leg, no save, or a TE not known: never', () => {
