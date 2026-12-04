@@ -33,6 +33,7 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-04T20:00:00Z', note: 'Next step leads with a shift that is due (“Shift to … now”). The build-up tracker no longer says you’re behind on skipped optional buys or check-ins. The first Curiosity stop keeps its Kindness time' },
   { at: '2026-12-04T17:19:03Z', note: 'Right now and My Runs show “Prestige now” on a fresh start and follow your newest save, not the old run’s shift times' },
   { at: '2026-12-04T17:19:02Z', note: 'A followed route plans to finish your current ascension. A fresh start is offered only if it is over an hour sooner' },
   { at: '2026-12-04T17:19:01Z', note: 'Continue my build-up no longer adds Kindness or Integrity shifts you have already done, and a Humility farm past the opening keeps the gear it wears' },
@@ -51,7 +52,6 @@ const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
   { at: '2026-11-17T22:00:06Z', note: 'Put my plan in my calendar is on in Setup: a private link for Google or Apple Calendar with your shifts, buys and ascensions, and a cloud calendar that updates itself. It may be a day behind' },
   { at: '2026-11-17T22:00:05Z', note: 'Instant Answers use the newest simulator (sim5) where rebuilt, with a yellow note where one still comes from an older simulator. Answers can differ by about a week on a 490 route' },
   { at: '2026-11-17T22:00:04Z', note: 'A fresh Safari start now uses fewer workers so the tab stays up, and Setup says how many started' },
-  { at: '2026-11-17T22:00:03Z', note: 'A warning when your silo buys wait for your awake hours (1 silo overnight), and Monday’s 2x line says to check in during it. A close By a date answer offers Check this date with Fast' },
 ];
 
 export default {
