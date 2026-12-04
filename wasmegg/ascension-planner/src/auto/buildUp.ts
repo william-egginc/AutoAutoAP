@@ -172,6 +172,9 @@ export function stepsBehind(state: EngineState): Set<Step['name']> {
   return out;
 }
 
+/** C1's length (shifts/c1.ts `timeLimit` default). */
+export const C1_TIME_LIMIT_SECONDS = 1800;
+
 export interface BuildUpPre {
   actions: Action[];
   state: EngineState;
@@ -187,7 +190,7 @@ export interface BuildUpPre {
  * which is the plan start). The result plugs into `runC3Variants` and `runAscensionFromC3Variant`
  * exactly as `runUntilShift(.., 'C3')` does for a fresh build.
  */
-export function runBuildUpUntilC3(start: EngineState, context: SimulationContext): BuildUpPre {
+export function runBuildUpUntilC3(start: EngineState, context: SimulationContext, c1Spent = 0): BuildUpPre {
   let state = JSON.parse(JSON.stringify(start)) as EngineState;
   let elapsedSeconds = 0;
   const actions: Action[] = [];
@@ -200,7 +203,8 @@ export function runBuildUpUntilC3(start: EngineState, context: SimulationContext
 
   if (stillInC1(state)) {
     state.lastStepTime = elapsedSeconds;
-    take(runC1(state, context));
+    // C1 is 30 minutes from when it began, not from this save: what is left of them (a farm past them shifts at once).
+    take(runC1(state, context, Math.max(0, C1_TIME_LIMIT_SECONDS - Math.max(0, c1Spent))));
   }
 
   for (const step of STEPS) {

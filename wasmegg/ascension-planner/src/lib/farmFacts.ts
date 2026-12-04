@@ -36,6 +36,7 @@ interface RawFarm {
   cashSpent?: number | null;
   eggsLaid?: number | null;
   lastStepTime?: number | null;
+  totalStepTime?: number | null;
 }
 
 /**
@@ -216,4 +217,21 @@ export function nextTeLine(e: EggLine, nowSeconds: number, saveSeconds: number):
   if (goalLeft != null && goalLeft > left && goalLeft <= NEXT_TE_CAP_DAYS * 86400)
     return `next TE ${relativeWords(left)} · to goal about ${compactDuration(goalLeft)} at this rate`;
   return `next TE ${relativeWords(left)} at your save's rate`;
+}
+
+/**
+ * How long the virtue farm has been running when the save was taken: the farm's own `totalStepTime` (it starts at 0 with each prestige and
+ * counts the seconds the farm has stepped, the away time included: 3 Dec 2026, Willsalt's saves of 2:49, 3:09 and 3:47 PM read 75, 1356 and
+ * 3603 s, the wall-clock gaps between them), and the moment the farm was last stepped (`lastStepTime`, unix seconds). The save has no shift
+ * timestamp, so this is the only clock of the ascension's age. Null when the save is not on a virtue farm or the farm has no usable clock.
+ */
+export function farmAgeOf(raw: unknown): { seconds: number; at: number } | null {
+  const farms = (raw as { farms?: RawFarm[] | null } | null | undefined)?.farms;
+  if (!Array.isArray(farms)) return null;
+  const farm = farms.find(f => f && typeof f.eggType === 'number' && f.eggType >= 50 && f.eggType <= 54);
+  const seconds = farm?.totalStepTime;
+  const at = farm?.lastStepTime;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return null;
+  if (typeof at !== 'number' || !Number.isFinite(at) || at < 1e9) return null;
+  return { seconds, at };
 }

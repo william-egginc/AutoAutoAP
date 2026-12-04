@@ -878,7 +878,11 @@ function buildUpBuild(inputs: SearchInputs, baseState: EngineState, startTime: n
   const start = buildUpState(inputs, baseState, startTime);
   if (start) {
     const ctx = legContext(inputs, startTime);
-    const pre = isMidC3(start) ? midC3Pre(start) : runBuildUpUntilC3(start, ctx);
+    // C1's 30 minutes run from the prestige: the farm's age at the save, and the away time since (3 Dec 2026: a save mid-C1 got a new
+    // 30 minutes each time, the shift to Kindness sliding from 3:07 to 3:24 to 4:23 PM).
+    const age = inputs.farmAge;
+    const c1Spent = age ? age.seconds + Math.max(0, startTime - age.at) : 0;
+    const pre = isMidC3(start) ? midC3Pre(start) : runBuildUpUntilC3(start, ctx, c1Spent);
     let { actions, state, elapsedSeconds } = pre;
     if (!pre.stayOnCuriosity) {
       // C3 shifts to Curiosity: it waits for the player, as a fresh build's does (runLeg).

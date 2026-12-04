@@ -13,6 +13,7 @@
  * a worker never has — the same split researchCalc.worker.ts documents. Everything the simulation
  * itself calls is already Pinia-free.
  */
+import { farmAgeOf } from '@/lib/farmFacts';
 import { plainError } from '@/lib/plainError';
 import { TARGET_TE_WORDS } from '@/lib/targetTeWords';
 import { markProvisionalDone, stillOpen } from '@/search/doneProvisional';
@@ -3650,6 +3651,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const start = kept ? startInputsOf(kept) : liveStart();
     return {
       ...start,
+      farmAge: farmAgeOf(start.context.rawBackup),
       planStart: planStart.value,
       final: finalTE.value,
       firstAscension: firstAscensionFor(),

@@ -28,7 +28,13 @@ const result = (name: string, s: EngineState, seconds: number, egg?: string): Sh
   };
 };
 
-vi.mock('./shifts/c1', () => ({ runC1: (s: EngineState) => result('C1', s, 1800) }));
+const c1Limits: (number | undefined)[] = [];
+vi.mock('./shifts/c1', () => ({
+  runC1: (s: EngineState, _c: unknown, limit?: number) => {
+    c1Limits.push(limit);
+    return result('C1', s, limit ?? 1800);
+  },
+}));
 vi.mock('./shifts/k1', () => ({ runK1: (s: EngineState) => result('K1 shift', s, 1800, 'kindness') }));
 vi.mock('./shifts/i1', () => ({
   // Maxes the habs, buying them (a capped I1 that can't goes on to the rounds: buildUp.lowTe.spec.ts).
@@ -90,6 +96,7 @@ const farm = (o: Partial<EngineState> = {}): EngineState =>
 beforeEach(() => {
   inPlace = {};
   ran.length = 0;
+  c1Limits.length = 0;
 });
 
 describe('continue my build-up, up to C3', () => {
@@ -209,5 +216,30 @@ describe('continue my build-up, up to C3', () => {
     runBuildUpUntilC3(farm({ currentEgg: 'kindness' }), {} as never);
     // The last call is K2's trial (K1's nothing-to-buy probe before it is uncapped on purpose).
     expect(vehicleLimits.at(-1)).toBe(24 * 3600);
+  });
+});
+
+describe('C1 is 30 minutes from when it began, not from each save (3 Dec 2026, Willsalt: the shift to Kindness slid 3:07, 3:24, 4:23 PM)', () => {
+  const bare = () => farm({ habIds: [0, null, null, null], vehicles: [{ vehicleId: 0, trainLength: 1 }] });
+
+  it('a farm in its first minute gets the whole 30 minutes', () => {
+    runBuildUpUntilC3(bare(), {} as never, 60);
+    expect(c1Limits).toEqual([1740]);
+  });
+
+  it('with no start known it is the 30 minutes, as before', () => {
+    runBuildUpUntilC3(bare(), {} as never);
+    expect(c1Limits).toEqual([1800]);
+  });
+
+  it('a farm 20 minutes in has 10 left, so each save moves the shift by nothing', () => {
+    runBuildUpUntilC3(bare(), {} as never, 1200);
+    expect(c1Limits).toEqual([600]);
+  });
+
+  it('a farm past 30 minutes has none left: C1 is told 0 seconds (shift to Kindness now)', () => {
+    const pre = runBuildUpUntilC3(bare(), {} as never, 4260);
+    expect(c1Limits).toEqual([0]);
+    expect(pre.elapsedSeconds).toBeGreaterThanOrEqual(0);
   });
 });

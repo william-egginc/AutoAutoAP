@@ -40,6 +40,9 @@ export interface SearchInputs {
    *  current ascension" variant. Null when there is no usable farm state (the search then falls
    *  back to build variants for A1, same as the CLI). */
   currentFarmState: CurrentFarmState | null;
+  /** How long the save's virtue farm had been running when the save was taken (lib/farmFacts.ts `farmAgeOf`): the clock of the
+   *  ascension's first C1, which lasts 30 minutes from the prestige, not from each save. Absent: C1 gets its whole 30 minutes. */
+  farmAge?: { seconds: number; at: number } | null;
   /** Plan start, unix seconds. Pinned once for a whole run: a plan's duration depends on (chain,
    *  plan start) jointly, and comparing chains evaluated from different starts is meaningless. */
   planStart: number;
