@@ -421,6 +421,20 @@ describe('a fresh first leg starts with its prestige (2 Dec 2026, Willsalt at 16
     expect(ascensionFromSave(fresh(), NOW, start + 10 * 60, sv(162, start + 10 * 60))).toBe(1);
   });
 
+  // 4 Dec 2026, QA on R10.8: the instant route priced before the prestige is a fresh first leg; simulated on a save taken 30 minutes into the
+  // ascension its Kindness shift is due AT the leg's start, the same instant as the start prestige. The shift sorted ahead of the prestige,
+  // and "every event before the last one shown done is done too" marked it done: no Kindness in the list on the 3:09 and 3:46 PM saves.
+  it('a shift due at the same instant as the start prestige comes after it, and is "Not done yet" when the save is not on its egg', () => {
+    const p0 = fresh();
+    const due = { ...p0, legs: [{ ...p0.legs![0], shifts: [{ at: start, egg: 'kindness', fromEgg: 'curiosity', te: 0 }, { at: start + 20 * 60, egg: 'integrity', fromEgg: 'kindness', te: 0 }] }, ...p0.legs!.slice(1)] } as typeof p0;
+    const sv2 = { egg: 'curiosity', te: 162, claimed: 162, seconds: start - 60 };
+    const ev = planEvents(due, start + 5 * 60, sv2);
+    expect(ev[0]).toMatchObject({ kind: 'prestige', starts: true, past: true });
+    const k = ev.find(e => e.kind === 'shift' && e.egg === 'kindness')!;
+    expect(k).toMatchObject({ notDone: true, past: false });
+    expect(k.done).toBeUndefined();
+  });
+
   it('a continued first leg has no start prestige, and planPrestiges leaves it out', () => {
     const ev = planEvents(plan, NOW, sv(141));
     expect(ev.some(e => e.starts)).toBe(false);

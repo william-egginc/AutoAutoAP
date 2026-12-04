@@ -486,7 +486,9 @@ export function planEvents(plan: NowPlan, nowSeconds: number, save: SaveDone | n
   }
   if (plan.goal === 'date' && plan.deadline)
     out.push({ kind: 'goal', at: plan.deadline, asc: n, te: plan.endTE, spareHours: plan.spareHours });
-  out.sort((a, b) => a.at - b.at || order(a.kind) - order(b.kind));
+  // The start prestige is first at its own instant: a shift due the same moment is after it (4 Dec 2026, a Kindness shift due at the start sorted
+  // before it and was marked done with it).
+  out.sort((a, b) => a.at - b.at || Number(!!b.starts) - Number(!!a.starts) || order(a.kind) - order(b.kind));
   // true: the save shows it done; false: it doesn't; null: the save can't say (the clock decides).
   // The TE each ascension's prestige is at (a time off's leave and back rows aren't the ascension's end).
   const prestigeTE = new Map<number, number>();
