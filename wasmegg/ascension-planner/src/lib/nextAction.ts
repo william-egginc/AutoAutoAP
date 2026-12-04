@@ -79,7 +79,8 @@ export type NextAction =
   | { kind: 'build'; until: number }
   /** The save's build carried on: what is left to buy, until the build phase ends. */
   | { kind: 'keepbuilding'; until: number; left: string[] }
-  | { kind: 'shift'; egg: string; at: number }
+  /** `due`: its time has passed and the save is not on its egg yet (the events list's "Not done yet"): it leads, said "now". */
+  | { kind: 'shift'; egg: string; at: number; due?: true }
   /** `inTimeOff`: it would fall in a time off (the estimate knows none): said in amber, never as a plain time. */
   | { kind: 'prestige'; at: number; te: number | null; inTimeOff?: { from: number; to: number }; due?: true }
   | { kind: 'goal'; at: number; te: number }
@@ -120,6 +121,8 @@ export function nextAction(o: {
   prestigeAt?: (t: number) => number;
   /** Time off as absolute stretches: a prestige inside one is flagged. */
   timeOff?: readonly { from: number; to: number }[] | null;
+  /** The egg the save's farm is on: a shift whose time has passed and whose egg this isn't is not made (`planEvents`' rule). Absent: unknown. */
+  saveEgg?: string | null;
 }): NextAction | null {
   const a = nextActionOf(o);
   if (a?.kind !== 'prestige') return a;
@@ -132,6 +135,7 @@ function nextActionOf(o: {
   leg: ActionLeg | null | undefined;
   last: boolean;
   prestigeAt?: (t: number) => number;
+  saveEgg?: string | null;
 }): NextAction | null {
   if (!o.leg || !ok(o.leg.start) || !ok(o.leg.end)) return null;
   const t = o.leg.timeOff;
@@ -147,6 +151,17 @@ function nextActionOf(o: {
   if (keep !== null) return { kind: 'keepbuilding', until: keep, left: [...leg.building!] };
   const until = buildUntil(leg);
   if (until !== null && o.now < until) return { kind: 'build', until };
+  // A shift whose time has passed and the save hasn't made leads (4 Dec 2026, the 5:40 PM save: "Buy research now, until Saturday 12:06 AM"
+  // over a C3 shift "Not done yet (due 5:45 PM)"). Made: the save is on its egg, or on a later due shift's.
+  if (o.saveEgg) {
+    const shifts = (leg.shifts ?? []).filter(s => ok(s.at));
+    let made = -1;
+    shifts.forEach((s, i) => {
+      if (s.at <= o.now && s.egg === o.saveEgg) made = i;
+    });
+    const due = shifts.find((s, i) => i > made && s.at <= o.now);
+    if (due) return { kind: 'shift', egg: due.egg, at: due.at, due: true };
+  }
   const next = (leg.shifts ?? []).find(s => ok(s.at) && s.at > o.now);
   if (next) return { kind: 'shift', egg: next.egg, at: next.at };
   const te = ok(leg.endTE) ? leg.endTE : leg.to;
@@ -203,6 +218,8 @@ export function nextBuyBefore(
   now?: number
 ): NextBuy | null {
   if (!a || !lines || !(a.kind === 'shift' || a.kind === 'prestige' || a.kind === 'goal')) return null;
+  // The shift that is due leads: no buy window in front of it.
+  if (a.kind === 'shift' && a.due) return null;
   const first = lines.find(l => l.kind === 'research' && l.tickable && !ticks.has(l.key) && ok(l.at) && l.at < a.at);
   if (!first) return null;
   // The sale this buy opens (a sale-start line at its time), or is inside: the buys run in it, so its end can come first.
@@ -218,6 +235,7 @@ export function nextBuyBefore(
 function nextActionWordsOf(a: NextAction, when: (t: number) => string): string {
   if (a.kind === 'build') return `Building up until about ${when(a.until)}`;
   if (a.kind === 'keepbuilding') return `Keep building: ${buildLeftWords(a.left)} until about ${when(a.until)}`;
+  if (a.kind === 'shift' && a.due) return `Shift to ${virtueEggName(a.egg)} now`;
   if (a.kind === 'shift') return `Shift to ${virtueEggName(a.egg)} on ${when(a.at)}`;
   if (a.kind === 'goal') return `Reach ${a.te} TE on ${when(a.at)}`;
   if (a.kind === 'timeoff') return `Your time off starts ${when(a.at)}: go to your home farm (this ascension ends at ${a.te} TE)`;

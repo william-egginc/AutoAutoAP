@@ -383,10 +383,18 @@ export function offPlan(o: {
   return out;
 }
 
-/** How far the save is behind the plan, seconds: its time minus the first line with items it has not all bought (lines
- *  the save can't tell are skipped); null when it has bought every line. */
+/** How far the save is behind the plan, seconds: its time minus the first line with items it has not all bought, among the lines
+ *  AFTER the last one it has bought (lines the save can't tell are skipped); null when it has bought every line there. A line before
+ *  a bought one was skipped, not waited for (4 Dec 2026, Willsalt: an unbought 11:18 PM cheap sweep, with every line after it bought up
+ *  to the 10:00 AM sale, read "11 h 5 min behind" beside a header saying on schedule). */
 export function behindSeconds(lines: readonly TrackerLine[], b: Pick<BoughtResult, 'lines'>, saveSeconds: number): number | null {
-  for (const l of lines) {
+  let from = 0;
+  lines.forEach((l, i) => {
+    if (b.lines.get(l.key)?.auto === true) from = i + 1;
+  });
+  for (const l of lines.slice(from)) {
+    // A line that is all cheap sweep is optional (research the earnings maths gives no value): never what the save waits on.
+    if (l.sweep?.length && l.sweep.every(Boolean)) continue;
     const lb = b.lines.get(l.key);
     if (lb && lb.auto === false) return saveSeconds - l.at;
   }

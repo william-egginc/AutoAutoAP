@@ -2044,6 +2044,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       last: actionLegs.value.length === 1 && !moreThanKnown.value,
       prestigeAt: prestigeAtFrom,
       timeOff: stepTimeOff.value,
+      saveEgg: hasSave.value ? currentEgg.value : null,
     });
   });
   /** The Humility stop of the ascension you are in, or the next to come, from its simulated shifts (My runs' rockets row). */

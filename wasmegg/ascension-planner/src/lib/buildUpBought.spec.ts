@@ -366,6 +366,38 @@ describe('off-plan and behind: when Re-plan shows', () => {
     expect(o.show).toBe(true);
     expect(o.behind).toBe(REPLAN_BEHIND + 60);
   });
+  // 4 Dec 2026, Willsalt's 10:22 AM save: "You are 11 h 5 min behind this plan" (Re-plan from this save) over a header pill saying
+  // "On schedule (within an hour)". The 11:18 PM line (a cheap sweep, Enlightened Chickens 34 to 45, Neural Linking 20 to 21) was never bought,
+  // yet every line after it was, the 10:00 AM sale's included. A line before the last one the save bought was skipped, not waited for.
+  it('a line skipped while later ones were bought is not "behind"', () => {
+    const S1: BuildUpStart = { ...START, researchLevels: { comfy_nests: 10, a: 0, b: 0 } };
+    const sweep = line('research', [{ kind: 'research', id: 'b', level: 11 }], T0, ['B 1-11 (cheap sweep)']);
+    const sale = line('research', [{ kind: 'research', id: 'a', level: 5 }], T0 + 3 * 3600, ['A 5']);
+    const later = line('research', [{ kind: 'research', id: 'a', level: 9 }], T0 + 4 * 3600, ['A 6-9']);
+    const save = farm({ researchLevels: { comfy_nests: 10, a: 5, b: 0 } });
+    const o = replanOffer({ lines: [sweep, sale, later], save, start: S1, startEgg: 'curiosity', saveSeconds: T0 + 11 * 3600, anchorSeconds: T0 - 600 });
+    // The sale is bought; the line after it (A 6-9, planned 1 h after the sale) is what the save waits on: 7 h.
+    expect(o.behind).toBe(7 * 3600);
+    const all = farm({ researchLevels: { comfy_nests: 10, a: 9, b: 0 } });
+    const done = replanOffer({ lines: [sweep, sale, later], save: all, start: S1, startEgg: 'curiosity', saveSeconds: T0 + 11 * 3600, anchorSeconds: T0 - 600 });
+    expect(done.behind).toBe(0);
+    expect(done.show).toBe(false);
+  });
+  // 4 Dec 2026 (after Re-plan at 10:55 AM): the first line is again a cheap sweep (Enlightened Chickens, Neural Linking: research the
+  // earnings maths gives no value, bought only because C3's opening sweep has no category limit). A line that is all cheap sweep
+  // is optional: it never counts toward "behind", whatever else the save has or has not bought.
+  it('an all-cheap-sweep line never counts toward "behind"', () => {
+    const S1: BuildUpStart = { ...START, researchLevels: { comfy_nests: 10, a: 0, b: 0 } };
+    const sweep = { ...line('research', [{ kind: 'research', id: 'b', level: 11 }], T0, ['B 1-11']), sweep: [true] };
+    const buy = line('research', [{ kind: 'research', id: 'a', level: 5 }], T0 + 3 * 3600, ['A 5']);
+    const save = farm({ researchLevels: { comfy_nests: 10, a: 0, b: 0 } });
+    const o = replanOffer({ lines: [sweep, buy], save, start: S1, startEgg: 'curiosity', saveSeconds: T0 + 3 * 3600 + 1800, anchorSeconds: T0 - 600 });
+    expect(o.behind).toBe(1800);
+    // A mixed line (a sweep name among real buys) still counts: the real buys are in it.
+    const mixed = { ...line('research', [{ kind: 'research', id: 'a', level: 5 }, { kind: 'research', id: 'b', level: 11 }], T0, ['A 5', 'B 1-11']), sweep: [false, true] };
+    const m = replanOffer({ lines: [mixed], save, start: S1, startEgg: 'curiosity', saveSeconds: T0 + 2 * 3600, anchorSeconds: T0 - 600 });
+    expect(m.behind).toBe(2 * 3600);
+  });
   it('the anchor save itself never offers it', () => {
     const save = farm({ researchLevels: { comfy_nests: 11 } });
     expect(replanOffer({ ...args(save, T0 - 600), saveSeconds: T0 - 600 }).show).toBe(false);
