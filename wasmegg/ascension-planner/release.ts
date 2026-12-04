@@ -33,6 +33,10 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-04T17:19:03Z', note: 'Right now and My Runs show “Prestige now” on a fresh start and follow your newest save, not the old run’s shift times' },
+  { at: '2026-12-04T17:19:02Z', note: 'A followed route plans to finish your current ascension. A fresh start is offered only if it is over an hour sooner' },
+  { at: '2026-12-04T17:19:01Z', note: 'Continue my build-up no longer adds Kindness or Integrity shifts you have already done, and a Humility farm past the opening keeps the gear it wears' },
+  { at: '2026-12-04T17:19:00Z', note: 'Odd lines like “73 billion days sooner” are gone, and the “best by Egg Day” box compares like with like' },
   { at: '2026-11-25T23:00:00Z', note: 'Release 10: instant answers for more gear sets, a mission optimizer that plans around your awake hours, and honest times for short ascensions', level: 'big' },
   { at: '2026-11-20T23:00:00Z', note: 'Simpler By Egg Day goal, clearer tour, Instant Answer and My Runs labels' },
   { at: '2026-11-17T22:00:15Z', note: 'Your calendar link is saved with your account, scrambled on your device first, so all your browsers show the same link. Reset link and Delete everything saved online remove it' },
@@ -48,10 +52,6 @@ const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
   { at: '2026-11-17T22:00:05Z', note: 'Instant Answers use the newest simulator (sim5) where rebuilt, with a yellow note where one still comes from an older simulator. Answers can differ by about a week on a 490 route' },
   { at: '2026-11-17T22:00:04Z', note: 'A fresh Safari start now uses fewer workers so the tab stays up, and Setup says how many started' },
   { at: '2026-11-17T22:00:03Z', note: 'A warning when your silo buys wait for your awake hours (1 silo overnight), and Monday’s 2x line says to check in during it. A close By a date answer offers Check this date with Fast' },
-  { at: '2026-11-17T22:00:02Z', note: 'The Privacy text says your code is a hash of your ID, stored under a secret salt, so a copy of the server’s database can’t be matched to an ID by its codes' },
-  { at: '2026-11-17T22:00:01Z', note: 'Searches expected to take 2 hours or more now always tell the planner’s server when they start and stop, so an update can wait. Only a random code and the search’s size and times; see About' },
-  { at: '2026-11-10T06:00:07Z', note: 'Release 8: a simpler page (the rest is under More), a first-visit tour, plans that use your real TE, and one Save online switch that now also keeps your starting TE and tracker ticks and plan', level: 'big' },
-  { at: '2026-11-04T18:00:07Z', note: 'Release 7: a Build-up tracker on My Runs (what to buy and when to go offline), Re-plan from this save, one save-age box, and downloaded saves without your player ID', level: 'big' },
 ];
 
 export default {
