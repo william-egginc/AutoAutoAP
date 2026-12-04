@@ -23,3 +23,25 @@ describe('no route makes the date (Words, 17 Nov 2026)', () => {
     expect(await import('./followMissWords')).not.toHaveProperty('FOLLOW_CANNOT_SEE');
   });
 });
+
+describe('followOldPlanLabel: which part is from which save (UI, 3 Dec 2026; DRAFT for Words)', () => {
+  it('the usual line without the flag; with it, Next step and the ascension\'s shifts are the newest save\'s and the prestige times the route\'s', () => {
+    expect(followOldPlanLabel('Dec 3 at 3:13 PM')).toBe('This is the route you follow, worked out on your save from Dec 3 at 3:13 PM. It was not checked against your newest save.');
+    const t = followOldPlanLabel('Dec 3 at 3:13 PM', true);
+    expect(t).toBe("This is the route you follow, worked out on your save from Dec 3 at 3:13 PM. Next step and this ascension's shifts are worked out on your newest save; the prestige times are the route's.");
+    expect(t).not.toContain('not checked');
+    expect(t.length).toBeLessThan(220);
+  });
+});
+
+describe('wiring: the header line and the diagnostic', () => {
+  it('Right now passes the flag; the page publishes window.__aaapNow', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const card = readFileSync(path.resolve(__dirname, '../components/myruns/RightNowCard.vue'), 'utf8');
+    const page = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
+    expect(card).toContain('followOldPlanLabel(dateAt(f.pricedSave, props.now, props.zone), !!p.simShifts)');
+        expect(page).toContain('(window as unknown as { __aaapNow?: unknown }).__aaapNow = { ...d, at: Date.now() };');
+  });
+});
+

@@ -1068,7 +1068,7 @@ const fromSaveLine = computed(() => {
   // The followed route's plan was worked out on an OLDER save than the loaded one: say so, never "Calculated from your <newer> save"
   // above the old plan (QA's live run, 17 Nov 2026; Words' followOldPlanLabel).
   const f = props.follow;
-  if (f?.source === 'older-save' && f.pricedSave && props.saveSeconds && f.pricedSave < props.saveSeconds) return followOldPlanLabel(dateAt(f.pricedSave, props.now, props.zone));
+  if (f?.source === 'older-save' && f.pricedSave && props.saveSeconds && f.pricedSave < props.saveSeconds) return followOldPlanLabel(dateAt(f.pricedSave, props.now, props.zone), !!p.simShifts);
   return calculatedFromLine({ saveSeconds: p.meta?.backupTime || props.saveSeconds, nowSeconds: p.calculatedAt / 1000, zone: props.zone });
 });
 const planSaveWhen = computed(() => dateAt(props.card?.plan.meta?.backupTime || props.saveSeconds, props.now, props.zone));

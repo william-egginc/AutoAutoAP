@@ -214,6 +214,7 @@ describe('withSimShifts: a route priced on an older save takes the newest save\'
     expect(p.legs![0].endTime).toBe(T0 + 20 * H);
     expect(p.legs![1]).toBe(run.legs![1]);
     expect(p.chain).toEqual([197, 221]);
+    expect(p.simShifts).toBe(true);
     // The run's own object is not touched.
     expect(run.legs![0].shifts![0].at).toBe(T0 + 0.5 * H);
   });

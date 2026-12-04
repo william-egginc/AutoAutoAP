@@ -139,6 +139,8 @@ export interface NowPlan {
   /** From an instant answer an older build worked out (its snapshot's `rc`, lib/resultCode.ts; Release 7): How sure
    *  says so (lib/howSure.ts). Absent: this build's (or not from a snapshot). */
   olderCode?: true;
+  /** The first ascension's shifts are the newest save's simulation, not the plan's own (lib/followSim.ts `withSimShifts`). */
+  simShifts?: true;
 }
 
 const key = (chain: readonly number[]) => chain.join(',');

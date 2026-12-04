@@ -73,7 +73,7 @@ vi.mock('./hold', () => ({
   holdForPlayer: (s: EngineState, _c: unknown, _t: number, e: number) => ({ heldSeconds: 0, actions: [], state: s, elapsedSeconds: e }),
 }));
 
-const { runBuildUpUntilC3, stillInC1, IN_PLACE_SECONDS } = await import('./buildUp');
+const { runBuildUpUntilC3, stillInC1, habsBought, vehiclesBought, IN_PLACE_SECONDS } = await import('./buildUp');
 
 const farm = (o: Partial<EngineState> = {}): EngineState =>
   ({
@@ -105,7 +105,7 @@ describe('continue my build-up, up to C3', () => {
 
   it('buys only on its own egg (Jordan): quick leftovers on another egg still shift there first', () => {
     inPlace = { I1: 30, R1: 10 };
-    const pre = runBuildUpUntilC3(farm({ habIds: [16, 16, null, null] }), {} as never);
+    const pre = runBuildUpUntilC3(farm({ habIds: [0, null, null, null] }), {} as never);
     expect(pre.shifted).toEqual(['I1', 'R1']);
     expect(ran).toContain('I1 shift');
     expect(ran).toContain('R1 shift');
@@ -125,11 +125,39 @@ describe('continue my build-up, up to C3', () => {
 
   it('runs a step as a fresh build does, shift and all, when its purchases take longer than the in-place limit', () => {
     inPlace = { I1: IN_PLACE_SECONDS + 1 };
-    const pre = runBuildUpUntilC3(farm({ habIds: [16, 16, null, null] }), {} as never);
+    const pre = runBuildUpUntilC3(farm({ habIds: [0, null, null, null] }), {} as never);
     expect(pre.shifted).toEqual(['I1']);
     expect(ran).toContain('I1 shift');
     expect(pre.state.currentEgg).toBe('integrity');
     expect(pre.stayOnCuriosity).toBe(false);
+  });
+
+  it('K1 and I1 are made once: a farm on C2 that has bought vehicles and habs goes on to C2, K2 and R1, not back to K1 and I1 (Willsalt, 3 Dec 2026)', () => {
+    // On Curiosity after K1 (five hyperloop trains and more) and I1 (habs), AV not maxed, silos to do: every step still has something to
+    // buy, as the target-driven walk sees it. The shifts it kept before were K1, I1, K2, R1.
+    inPlace = { K1: 3000, I1: 3000, C2: 10, K2: 3000, R1: 10 };
+    const pre = runBuildUpUntilC3(farm({ habIds: [16, 16, null, null], vehicles: [{ vehicleId: 11, trainLength: 5 }] }), {} as never);
+    expect(ran).not.toContain('K1 shift');
+    expect(ran).not.toContain('I1 shift');
+    expect(pre.shifted).toEqual(['K2', 'R1']);
+  });
+
+  it('a farm still on Kindness or Integrity carries on its step: K1 and I1 are skipped only from Curiosity', () => {
+    inPlace = { K1: 3000, I1: 3000 };
+    const onK = runBuildUpUntilC3(farm({ currentEgg: 'kindness', habIds: [0, null, null, null], vehicles: [{ vehicleId: 11, trainLength: 5 }] }), {} as never);
+    expect(onK.shifted).toContain('I1');
+    ran.length = 0;
+    const onI = runBuildUpUntilC3(farm({ currentEgg: 'integrity', habIds: [16, 16, null, null], vehicles: [{ vehicleId: 11, trainLength: 5 }] }), {} as never);
+    expect(ran).toContain('I1 in place');
+  });
+
+  it('what counts as bought: a vehicle or a hab beyond the starter one, never the starter alone', () => {
+    expect(vehiclesBought(farm({ vehicles: [{ vehicleId: 0, trainLength: 1 }] }))).toBe(false);
+    expect(vehiclesBought(farm({ vehicles: [{ vehicleId: 0, trainLength: 3 }] }))).toBe(true);
+    expect(vehiclesBought(farm({ vehicles: [{ vehicleId: 11, trainLength: 1 }] }))).toBe(true);
+    expect(habsBought(farm({ habIds: [0, null, null, null] }))).toBe(false);
+    expect(habsBought(farm({ habIds: [0, 0, null, null] }))).toBe(true);
+    expect(habsBought(farm({ habIds: [16, null, null, null] }))).toBe(true);
   });
 
   it('runs C1 only on a farm that has bought nothing but research', () => {

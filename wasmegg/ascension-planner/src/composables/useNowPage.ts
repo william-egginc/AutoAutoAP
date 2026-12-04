@@ -2366,6 +2366,27 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     return soulEggsAfter.value;
   });
 
+  // A DIAGNOSTIC FOR QA (3 Dec 2026): what the followed route's pricing is waiting on, readable from the page console as
+  // `window.__aaapNow` (no IDs, no setup values). "checking..." sits while `estimating` is one of working, waiting, instant, instantwait.
+  watch(
+    () => ({
+      price: followState.value?.card.price ?? null,
+      estimating: followState.value?.card.estimating ?? null,
+      estimate: estimate.value?.status ?? null,
+      instantCompute: instantCompute.value?.status ?? null,
+      sim: currentSim.value?.status ?? null,
+      simAsked: !!simRequest.value,
+      olderExact: olderExact.value,
+      searchBusy: searchBusy.value,
+      recordNeeds: recordNeeds.value.size,
+      held: !!followState.value?.card.staleAt,
+    }),
+    d => {
+      if (typeof window !== 'undefined') (window as unknown as { __aaapNow?: unknown }).__aaapNow = { ...d, at: Date.now() };
+    },
+    { immediate: true }
+  );
+
   return {
     now,
     zone,

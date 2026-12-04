@@ -104,7 +104,7 @@ export const SIM_SOURCES = [
  *  22 Nov 2026 (code review round 2, T2): re-pasted for precomputedLeg.ts kindnessAtK3 and its use in tailTo and
  *  sweepTails (K3's share from kindness at its shift, a stopgap). It moves how a cell's builds are PRICED, not the
  *  cells: the generator's builds and every table file are as they were. No SIM_VERSION bump. */
-export const SIM_SOURCE_HASH = '9d3c2d14925fe1373351ada518531de5a25d6c4909c741588d0eeec692bb692b';
+export const SIM_SOURCE_HASH = 'a4d9da86af5ef8c7e801cd29b7c1b0b39fe43903e386c5ba4765e8db0dd428c7';
 
 /**
  * Why a table's cells may not match this page's simulator, or null when they do. A table with no

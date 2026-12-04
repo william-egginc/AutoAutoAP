@@ -307,7 +307,7 @@ export function withSimShifts(plan: NowPlan, leg: SimLeg | null | undefined, sta
     prev = s.egg;
     return out;
   });
-  return { ...plan, legs: [{ ...first, shifts: shifts as LegSummary['shifts'] }, ...plan.legs.slice(1)] };
+  return { ...plan, simShifts: true, legs: [{ ...first, shifts: shifts as LegSummary['shifts'] }, ...plan.legs.slice(1)] };
 }
 
 /** A table leg moved `delta` seconds: its start, end, shifts and the times it carries. */

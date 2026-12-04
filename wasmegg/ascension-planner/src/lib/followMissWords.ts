@@ -42,9 +42,12 @@ export function followCannotLine(date: string, eggDay: boolean): string {
 export const FOLLOW_CANNOT_LATER = 'Choose a later date';
 export const FOLLOW_CANNOT_LATER_NOTE = 'Opens By Egg Day, where you can pick another date to search for.';
 /** The card shows the OLD followed route under a newer save. `when`: the save the route was worked out on, as the player
- *  reads it ("Nov 14, 2026 at 9:00 AM"). */
-export function followOldPlanLabel(when: string): string {
-  return `This is the route you follow, worked out on your save from ${when}. It was not checked against your newest save.`;
+ *  reads it ("Nov 14, 2026 at 9:00 AM"). `shiftsNewest`: Next step and the shifts of the ascension you are in are worked out on the
+ *  newest save (UI, 3 Dec 2026; DRAFT, Words to confirm): the route and the prestige times are the old save's. */
+export function followOldPlanLabel(when: string, shiftsNewest = false): string {
+  return shiftsNewest
+    ? `This is the route you follow, worked out on your save from ${when}. Next step and this ascension's shifts are worked out on your newest save; the prestige times are the route's.`
+    : `This is the route you follow, worked out on your save from ${when}. It was not checked against your newest save.`;
 }
 
 /**
