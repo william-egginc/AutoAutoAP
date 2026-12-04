@@ -125,7 +125,11 @@ describe('Compact: a day at a glance', () => {
   });
   it('a day partly done says how far in its header (a day all done is one green line: BuildUpTracker.done.spec)', async () => {
     const second = result.days[1].lines.filter(l => l.tickable)[1].key;
-    expect(textOf(block(await render(new Set([second])), '2026-10-31').match(/<h3[\s\S]*?<\/h3>/)![0])).toContain('1 of 3 lines done');
+    // The plan's last line is ticked too: no check-in is waited on (next skips check-ins before the last one with a ticked line, 4 Dec 2026),
+    // so no day's header says "next" and this one says how far in.
+    const all = result.days.flatMap(d => d.lines.filter(l => l.tickable));
+    const last = all[all.length - 1].key;
+    expect(textOf(block(await render(new Set([second, last])), '2026-10-31').match(/<h3[\s\S]*?<\/h3>/)![0])).toContain('1 of 3 lines done');
   });
 });
 

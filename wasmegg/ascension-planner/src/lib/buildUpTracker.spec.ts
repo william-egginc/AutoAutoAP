@@ -256,7 +256,32 @@ describe('ticks', () => {
     expect(readTicks('acct', 2000).size).toBe(0);
     const s = trackerSummary(r, readTicks('acct', 1000));
     expect(s.done).toBe(1);
-    expect(s.next).toBe(r.checkIns[1]);
+    // With the plan's lines: check-ins before the last one with a ticked line were skipped, so the half-ticked one is next (4 Dec 2026).
+    expect(s.next).toBe(multi);
+    expect(trackerSummary({ checkIns: r.checkIns }, readTicks('acct', 1000)).next).toBe(r.checkIns[1]);
+  });
+  // 4 Dec 2026, QA on Willsalt's 10:22 AM save: "26 of 55 check-ins done · next 11:22 PM (11 h 6 min ago)". The 11:22 PM check-in is one
+  // unbought all-cheap-sweep line, and every check-in after it was bought: it was skipped, or optional, not what the player is waiting on.
+  it('next skips an all-cheap-sweep check-in and check-ins before the last one with a bought line (the same rule as "behind")', () => {
+    const L = (key: string, sweep?: boolean[]) => ({ key, ...(sweep ? { sweep } : {}) });
+    const r = {
+      checkIns: [1, 2, 3, 4, 5].map(i => ({ at: i * 100, keys: [`k${i}`] })),
+      lines: [L('k1'), L('k2', [true]), L('k3'), L('k4'), L('k5', [true])],
+    } as unknown as Parameters<typeof trackerSummary>[0];
+    // k1 (a real buy) not bought, k2 (sweep) not bought, k3 bought, k4 not bought, k5 (sweep) not bought: waiting on k4.
+    expect(trackerSummary(r, new Set(['k3'])).next).toBe(r.checkIns[3]);
+    // Nothing bought: the first real check-in, the sweep one before it is optional... k1 is first anyway.
+    expect(trackerSummary(r, new Set()).next).toBe(r.checkIns[0]);
+    // The first check-in is a sweep: skipped even with nothing bought.
+    const first = { checkIns: r.checkIns, lines: [L('k1', [true]), L('k2'), L('k3'), L('k4'), L('k5')] } as unknown as typeof r;
+    expect(trackerSummary(first, new Set()).next).toBe(r.checkIns[1]);
+    // Only sweep check-ins left: nothing to wait on, null; the count of done check-ins is as it was.
+    const s = trackerSummary(r, new Set(['k1', 'k3', 'k4']));
+    expect(s.next).toBeNull();
+    expect(s.done).toBe(3);
+    // A mixed check-in (a real line among sweep ones) still counts.
+    const mixed = { checkIns: [{ at: 1, keys: ['m1', 'm2'] }], lines: [L('m1', [true]), L('m2', [false, true])] } as unknown as typeof r;
+    expect(trackerSummary(mixed, new Set()).next).toBe(mixed.checkIns[0]);
   });
   it('a broken record reads as none', () => {
     localStorage.setItem(ticksKey('acct', 1), '{nope');

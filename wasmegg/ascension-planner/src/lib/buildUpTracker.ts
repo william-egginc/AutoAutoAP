@@ -960,17 +960,20 @@ export interface TrackerSummary {
   /** Check-ins with every line ticked. */
   done: number;
   total: number;
-  /** The first check-in not fully ticked; null when all are. */
+  /** The first check-in not fully ticked that the player is waiting on; null when none. With the plan's lines (a result's), a check-in
+   *  whose unticked lines are all cheap sweep is optional, and one before the last check-in with a ticked line was skipped: neither is
+   *  "next" (4 Dec 2026, Willsalt: "next 11:22 PM (11 h 6 min ago)" over an unbought sweep with every later check-in bought; the same
+   *  rule as lib/buildUpBought.ts `behindSeconds`). Without lines: the first check-in not fully ticked. */
   next: CheckIn | null;
 }
 
-export function trackerSummary(r: Pick<TrackerResult, 'checkIns'>, ticks: ReadonlySet<string>): TrackerSummary {
+export function trackerSummary(r: Pick<TrackerResult, 'checkIns'> & { lines?: readonly Pick<TrackerLine, 'key' | 'sweep'>[] }, ticks: ReadonlySet<string>): TrackerSummary {
   let done = 0;
-  let next: CheckIn | null = null;
-  for (const c of r.checkIns) {
-    if (c.keys.every(k => ticks.has(k))) done++;
-    else if (!next) next = c;
-  }
+  for (const c of r.checkIns) if (c.keys.every(k => ticks.has(k))) done++;
+  const sweep = new Set((r.lines ?? []).filter(l => l.sweep?.length && l.sweep.every(Boolean)).map(l => l.key));
+  let from = 0;
+  if (r.lines) r.checkIns.forEach((c, i) => { if (c.keys.some(k => ticks.has(k))) from = i; });
+  const next = r.checkIns.slice(from).find(c => c.keys.some(k => !ticks.has(k) && !sweep.has(k))) ?? null;
   return { done, total: r.checkIns.length, next };
 }
 
