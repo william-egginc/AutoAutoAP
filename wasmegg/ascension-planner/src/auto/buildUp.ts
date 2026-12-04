@@ -13,9 +13,8 @@
  *   - when the farm is already on the step's egg and its purchases take no more than
  *     `IN_PLACE_SECONDS`, they are kept with no shift (no reset, no soul-egg cost);
  *   - otherwise the step runs exactly as the standard build runs it, shift and all.
- * K1 and I1, the build's first visits, are made once: a farm on Curiosity (the C2 stage) or Integrity (the I1 stage) that already owns a
- * vehicle beyond the starter one has had K1, a farm on Curiosity that already owns a hab beyond the starter has had I1 (they are bought
- * only on their own egg), and they are not run again. A farm still on Kindness carries on K1, one on Integrity carries on I1.
+ * The walk's fixed order is K1 I1 C2 K2 R1 then C3, and a farm already past a step does not go back to it (`stepsBehind`: what it owns
+ * and the egg it is on say which visits are behind it).
  * C1 (the opening research sweep) only runs on a farm that has not yet bought a hab or a vehicle;
  * past that the player has done it, and running it again would spend the farm's cash on research at
  * full price just before C3's sale-aware buying. C3 then starts as usual, but a farm already on
@@ -43,6 +42,7 @@ import { runBuyResearchLevelByLevel, runTierUnlockMilestone } from './shifts/hel
 import { getResearchById, isTierUnlocked } from '@/calculations/commonResearch';
 import { eggOfShift, holdForPlayer } from './hold';
 import { habsMaxed } from './shifts/i1';
+import { HYPERLOOP_ID } from 'lib/planners/calculations/plannerVehiclePurchasePlan';
 import { continueOpeningRounds, isPurchase, SKIP_WHEN_NO_PURCHASES, tagShiftName } from './ascension';
 
 /** A step whose purchases, made in place, take no longer than this keeps them and drops its shift. */
@@ -129,6 +129,49 @@ export function habsBought(state: EngineState): boolean {
   return habs.length > 1 || (habs[0] ?? 0) > 0;
 }
 
+/** All 17 vehicle slots hold a Hyperloop: K2's work is done. */
+export function vehiclesFull(state: EngineState): boolean {
+  return (state.vehicles ?? []).filter(v => !!v && v.vehicleId === HYPERLOOP_ID).length >= 17;
+}
+
+/** The farm owns a silo beyond the first: R1's visit has begun. */
+export function silosBought(state: EngineState): boolean {
+  return (state.siloCount ?? 1) > 1;
+}
+
+/**
+ * The steps of the walk (K1, I1, C2, K2, R1) the farm is already past, from what it owns and the egg it is on (3 Dec 2026, Willsalt: a farm on
+ * C2 went back to K1 and I1; one with K2 done, then one on Resilience with 8 silos, started the whole walk again). The order is fixed
+ * (K1 I1 C2 K2 R1, then C3); every purchase is made only on its own egg, so ownership says which visits happened:
+ *   vehicles beyond the starter: K1;  habs: I1;  17 Hyperloops: K2 (and C2 before it);  silos beyond one: R1 begun (K2, C2 before it).
+ * A step is skipped only when the farm has LEFT it or finished it, so a farm still on a step's own egg carries it on in place:
+ *   Curiosity: K1 (vehicles), I1 (habs), K2 (17 Hyperloops);  Integrity: K1 (vehicles);
+ *   Kindness with 17 Hyperloops: K1, I1, C2;  Resilience with silos or 17 Hyperloops: K1, I1, C2, K2.
+ * Humility and a farm with nothing bought: as before (the whole walk).
+ */
+export function stepsBehind(state: EngineState): Set<Step['name']> {
+  const out = new Set<Step['name']>();
+  const veh = vehiclesBought(state);
+  const full = vehiclesFull(state);
+  switch (state.currentEgg) {
+    case 'curiosity':
+      if (veh) out.add('K1');
+      if (habsBought(state)) out.add('I1');
+      if (full) out.add('K2');
+      break;
+    case 'integrity':
+      if (veh) out.add('K1');
+      break;
+    case 'kindness':
+      if (full) for (const n of ['K1', 'I1', 'C2'] as const) out.add(n);
+      break;
+    case 'resilience':
+      if (full || silosBought(state)) for (const n of ['K1', 'I1', 'C2', 'K2'] as const) out.add(n);
+      break;
+  }
+  return out;
+}
+
 export interface BuildUpPre {
   actions: Action[];
   state: EngineState;
@@ -164,11 +207,8 @@ export function runBuildUpUntilC3(start: EngineState, context: SimulationContext
     // K1 and I1 are the build's first visits, made once: a farm that already bought on their egg has had them (3 Dec 2026, Willsalt
     // on C2 after K1 and I1, was sent back to Kindness "to buy trucks" and Integrity again: two shifts, each costing soul eggs).
     // What they left to buy is K2's (vehicles) and C3's: it carries on from here.
-    // Only for a farm that has left them: K1 is behind a farm on Curiosity or Integrity (C2 or I1 stage) that owns a vehicle, I1 behind one on
-    // Curiosity that owns a hab. A farm still on Kindness carries on K1, one on Integrity carries on I1 (QA, 3 Dec 2026: the 4:07 PM save, on
-    // Integrity after K1, was sent back to Kindness).
-    const onC = state.currentEgg === 'curiosity';
-    if ((step.name === 'K1' && (onC || state.currentEgg === 'integrity') && vehiclesBought(state)) || (step.name === 'I1' && onC && habsBought(state))) continue;
+    // The steps the farm is already past (what it owns says which visits are behind it; the save has no shift count). See `stepsBehind`.
+    if (stepsBehind(state).has(step.name)) continue;
     state.lastStepTime = elapsedSeconds;
     const trial = step.inPlace(JSON.parse(JSON.stringify(state)) as EngineState, context);
     // Nothing left to buy (habs or vehicles already maxed; the uncapped probes): no shift, which

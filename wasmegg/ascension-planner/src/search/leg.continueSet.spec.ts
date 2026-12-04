@@ -37,9 +37,12 @@ import type { SearchInputs } from './types';
 // one on Humility no longer end the build-up at the same instant (sim3 check-ins: 0.04 s apart).
 // sim4 (9 Nov 2026, SIM_VERSION 2026-11-09-sim4): recorded again. Joo's 799a6502 (delivery research as a set) ends
 // both build-ups 5,047 s (1.4 h) later; the two farms still end 0.04 s apart, and Humility's continue is unchanged.
+// 3 Dec 2026: recorded again. A farm past K2 (17 Hyperloops, on Kindness or Resilience) no longer restarts the walk at K1 (auto/buildUp.ts
+// `stepsBehind`): the synthetic built farm skips the visits it already had and the build-up ends 771 s (13 min) later (not
+// traced further: which skipped step's purchases move); the two farms still end 0.04 s apart, and Humility's continue is unchanged.
 const BEFORE = {
-  buildUpEarnings: 1791558858.6412263,
-  buildUpHumility: 1791558858.6788359,
+  buildUpEarnings: 1791559629.3044808,
+  buildUpHumility: 1791559629.3420615,
   humilityContinue: 39027924345.62065,
 };
 

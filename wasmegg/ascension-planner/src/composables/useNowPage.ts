@@ -1021,6 +1021,17 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const backupTime = saveSeconds.value;
     return { key: `${acct}|${backupTime}|${setup}|${final}`, account: acct, backupTime, setup, final, useHours: useHoursFromStores() };
   });
+  /** Why no pricing record is asked for while a followed goal needs one (diagnostic, `window.__aaapNow`); '' when one is asked or none is needed. */
+  const instantNeedWhy = computed(() => {
+    if (instantNeed.value || !recordNeeds.value.size) return '';
+    if (overrideTE.value !== null) return 'typed starting TE';
+    if (!account.value) return 'no account';
+    if (!pricingSetup.value) return 'no pricing setup';
+    if (store.startWait) return 'start wait';
+    if (!store.setupLoaded) return 'setup not loaded';
+    if (!(Math.max(...recordNeeds.value.values()) > Math.floor(teSoFar.value))) return 'final TE not above the save';
+    return 'other';
+  });
   const { state: instantCompute } = useInstantCompute(instantNeed, searchBusy, () => recordsRead.value++);
   // A record is being worked out and nothing of the account's is kept here: the answer saved online, read once
   // (stores/answers.ts; quiet without one), prices the route meanwhile (`staleSources`).
@@ -1031,6 +1042,12 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     },
     { immediate: true }
   );
+  /** A pricing record for this save is being asked for or worked out here (`instantNeed`, `instantCompute`), or the answer saved online prices meanwhile. */
+  function pricingRecordPending(): boolean {
+    if (instantNeed.value) return true;
+    const st = instantCompute.value?.status;
+    return st === 'working' || st === 'waiting';
+  }
   /** A goal's state while its record is worked out here, or why it couldn't be. */
   function instantStateFor(goalKey: GoalKey): Pick<FollowCard, 'estimating' | 'instantFailure'> | null {
     // Not worked out under a starting-TE override (`overrideTE`): the card says why. Asked only where the card has no
@@ -1195,7 +1212,9 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         source: 'this-save',
         pricedSave: saveSeconds.value,
         ...(g.deadline && !finishesBefore(planFinish(p), g.deadline) ? { missesDate: true } : {}),
-        ...(pick.source.stale ? { staleAt: pick.source.at } : {}),
+        // "From <time>, checking...": only while this save's pricing record is really being worked out. With nothing asked for it (a pricing
+        // record is needed and no request is made: 3 Dec 2026, QA's 1425 stall), nothing is checking, so the estimate is not labelled so.
+        ...(pick.source.stale && pricingRecordPending() ? { staleAt: pick.source.at } : {}),
       };
       shownLast.set(heldKeyOf(sel.goal.key, p.chain), { at: pick.source.at, card, plan: null });
       return {
@@ -2380,6 +2399,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       searchBusy: searchBusy.value,
       recordNeeds: recordNeeds.value.size,
       instantNeed: !!instantNeed.value,
+      instantNeedWhy: instantNeedWhy.value,
       held: !!followState.value?.card.staleAt,
     }),
     d => {

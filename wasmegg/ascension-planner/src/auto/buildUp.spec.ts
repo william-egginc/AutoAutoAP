@@ -73,7 +73,7 @@ vi.mock('./hold', () => ({
   holdForPlayer: (s: EngineState, _c: unknown, _t: number, e: number) => ({ heldSeconds: 0, actions: [], state: s, elapsedSeconds: e }),
 }));
 
-const { runBuildUpUntilC3, stillInC1, habsBought, vehiclesBought, IN_PLACE_SECONDS } = await import('./buildUp');
+const { runBuildUpUntilC3, stillInC1, habsBought, vehiclesBought, vehiclesFull, silosBought, stepsBehind, IN_PLACE_SECONDS } = await import('./buildUp');
 
 const farm = (o: Partial<EngineState> = {}): EngineState =>
   ({
@@ -152,6 +152,36 @@ describe('continue my build-up, up to C3', () => {
     // On Integrity with the vehicles bought (the 4:07 PM save, I1 under way after K1): K1 is behind it, no shift back to Kindness.
     expect(ran).not.toContain('K1 shift');
     expect(onI.shifted).not.toContain('K1');
+  });
+
+  describe('a farm past K2 or into R1 does not restart the walk (QA, 3 Dec 2026: the 5:38 and 5:40 PM saves)', () => {
+    const hyper = (n: number) => Array.from({ length: n }, () => ({ vehicleId: 11, trainLength: 7 }));
+    it('5:38 PM: on Kindness, 17 Hyperloops, habs, 1 silo: R1 next, then C3 (no K1, I1, C2, K2)', () => {
+      inPlace = { K1: 3000, I1: 3000, C2: 3000, K2: 0, R1: 3000 };
+      const pre = runBuildUpUntilC3(farm({ currentEgg: 'kindness', vehicles: hyper(17), siloCount: 1 }), {} as never);
+      expect(pre.shifted).toEqual(['R1']);
+      expect(ran).not.toContain('K1 shift');
+      expect(ran).not.toContain('I1 shift');
+      expect(ran).not.toContain('C2 shift');
+    });
+    it('5:40 PM: on Resilience with 8 silos: R1 in place, nothing else; C3 next', () => {
+      inPlace = { K1: 3000, I1: 3000, C2: 3000, K2: 3000, R1: 10 };
+      const pre = runBuildUpUntilC3(farm({ currentEgg: 'resilience', vehicles: hyper(17), siloCount: 8 }), {} as never);
+      expect(pre.shifted).toEqual([]);
+      expect(ran).toEqual(['R1 in place']);
+    });
+    it('what is behind the farm, by egg', () => {
+      expect([...stepsBehind(farm({ currentEgg: 'curiosity', habIds: [0, null, null, null], vehicles: hyper(3) }))]).toEqual(['K1']);
+      expect([...stepsBehind(farm({ currentEgg: 'curiosity', vehicles: hyper(17) }))]).toEqual(['K1', 'I1', 'K2']);
+      expect([...stepsBehind(farm({ currentEgg: 'integrity', vehicles: hyper(5) }))]).toEqual(['K1']);
+      expect([...stepsBehind(farm({ currentEgg: 'kindness', vehicles: hyper(10) }))]).toEqual([]);
+      expect([...stepsBehind(farm({ currentEgg: 'kindness', vehicles: hyper(17) }))]).toEqual(['K1', 'I1', 'C2']);
+      expect([...stepsBehind(farm({ currentEgg: 'resilience', vehicles: hyper(5), siloCount: 1 }))]).toEqual([]);
+      expect([...stepsBehind(farm({ currentEgg: 'resilience', vehicles: hyper(5), siloCount: 3 }))]).toEqual(['K1', 'I1', 'C2', 'K2']);
+      expect([...stepsBehind(farm({ currentEgg: 'humility', vehicles: hyper(17), siloCount: 8 }))]).toEqual([]);
+      expect(vehiclesFull(farm({ vehicles: hyper(16) }))).toBe(false);
+      expect(silosBought(farm({ siloCount: 1 }))).toBe(false);
+    });
   });
 
   it('what counts as bought: a vehicle or a hab beyond the starter one, never the starter alone', () => {

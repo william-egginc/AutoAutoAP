@@ -45,3 +45,16 @@ describe('wiring: the header line and the diagnostic', () => {
   });
 });
 
+describe('wiring: "checking..." is said only while a pricing record is asked for or worked out (QA, 3 Dec 2026: record needed, nothing asking)', () => {
+  it('the stale-record label needs a request, and the diagnostic says why none is made', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const page = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
+    expect(page).toContain('...(pick.source.stale && pricingRecordPending() ? { staleAt: pick.source.at } : {}),');
+    expect(page).toContain("return st === 'working' || st === 'waiting';");
+    expect(page).toContain('instantNeedWhy: instantNeedWhy.value,');
+    for (const why of ['typed starting TE', 'no account', 'no pricing setup', 'start wait', 'setup not loaded', 'final TE not above the save'])
+      expect(page).toContain(`'${why}'`);
+  });
+});
+
