@@ -258,7 +258,8 @@ describe("Jordan's producing farm (28 Oct 2026): four Chicken Universes, habs fu
       commonResearch: SHIPPING_RESEARCH.map(id => ({ id, level: 999 })),
     });
     await vi.waitFor(() => expect(sims).toHaveLength(1), WAIT);
-    expect(sims[0].inputs.firstAscension).toBe('auto');
+    // 3 Dec 2026: the ascension you are in is finished, not restarted: under Your setup's 'auto' the page asks for 'buildup'.
+    expect(sims[0].inputs.firstAscension).toBe('buildup');
     expect(sims[0].inputs.continueMaxSeconds).toBeUndefined();
     // Even a build-up leg (Soonest may take one): the build isn't said.
     sims[0].resolve(buildupLeg(now, now + 17 * 24 * H, now + 16 * 24 * H));
@@ -350,7 +351,7 @@ describe("Jordan's producing farm with records kept under the old rule", () => {
     const sims = stubSims();
     const again = await setup(JORDAN);
     await vi.waitFor(() => expect(sims).toHaveLength(1), WAIT);
-    expect(sims[0].inputs.firstAscension).toBe('auto');
+    expect(sims[0].inputs.firstAscension).toBe('buildup');
     await noBuildLine(again.page);
     sims[0].resolve({ ...buildupLeg(now, now - H, now + 16 * 24 * H), key: 'continue' } as LegSummary);
     await vi.waitFor(() => expect(again.page.nextStep.value?.kind).toBe('shift'), WAIT);
@@ -471,7 +472,8 @@ describe("Jordan's producing farm with records kept under the old rule", () => {
     const again = await setup(JORDAN);
     await vi.waitFor(() => expect(again.page.follow.value?.staleAt).toBeGreaterThan(0), WAIT);
     await vi.waitFor(() => expect(sims).toHaveLength(1), WAIT);
-    expect(sims[0].inputs.firstAscension).toBe('auto');
+    // 3 Dec 2026: the ascension you are in is finished, not restarted: under Your setup's 'auto' the page asks for 'buildup'.
+    expect(sims[0].inputs.firstAscension).toBe('buildup');
     await noBuildLine(again.page);
     expect(await cardText(again.page)).toMatch(/From .+, checking\.\.\./);
     sims[0].resolve({ ...buildupLeg(now, now - H, now + 16 * 24 * H), key: 'continue' } as LegSummary);

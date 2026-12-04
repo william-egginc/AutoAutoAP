@@ -334,15 +334,15 @@ describe('no line', () => {
     scope.stop();
   });
 
-  it("Your setup's Fastest on a built farm: asked as 'auto', no line even if a leg carried a fresh end", async () => {
+  it("Your setup's Fastest on a built farm: asked as 'buildup' (finish the ascension, 3 Dec 2026), and a fresh start more than an hour sooner is offered", async () => {
     const sims = stubSims();
     const { page, scope, now } = await setup({ make: built });
     await vi.waitFor(() => expect(sims).toHaveLength(1), WAIT);
-    expect(sims[0].inputs.firstAscension).toBe('auto');
+    // Right now no longer lets 'auto' restart the ascension you are in; the sooner fresh start is said instead (Switch to Soonest).
+    expect(sims[0].inputs.firstAscension).toBe('buildup');
     sims[0].resolve(buildupWithFresh(now, 5.5 * D));
     await vi.waitFor(() => expect(page.nextShiftLines.value.find(l => l.kind === 'prestige')?.at).toBe(now + 12 * D), WAIT);
-    expect(page.freshLine.value).toBeNull();
-    expect(freshAsks).toHaveLength(0);
+    expect(page.freshLine.value?.line).toMatch(/^Starting fresh would end this ascension .* sooner/);
     scope.stop();
   });
 

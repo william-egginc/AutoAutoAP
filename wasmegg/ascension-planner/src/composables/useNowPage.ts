@@ -1488,8 +1488,15 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     // The followed route starts with a fresh start (Prestige now) the save hasn't made: simulated as that, whatever Your setup says
     // (lib/nowPlan.ts `freshStartUnmade`; 2 Dec 2026: the ascension "you are in" was a continue, Next step lost its prestige).
     const freshOpen = !!p && hasSave.value && freshStartUnmade(p, { egg: currentEgg.value, te: teSoFar.value, ...claimedOf() });
-    const firstSetting = freshOpen ? 'fresh' : store.firstAscension;
-    const fastest = firstSetting !== 'fresh' && fastestFor(acct, route[0]);
+    const fastest = !freshOpen && store.firstAscension !== 'fresh' && fastestFor(acct, route[0]);
+    // THE ASCENSION YOU ARE IN IS FINISHED, NOT RESTARTED (3 Dec 2026, Willsalt's 5:38 and 5:40 PM saves, run through runLeg on the real
+    // saves: under Your setup's 'auto' a fresh start beat carrying on by 26 minutes, so Right now planned the whole build again, K1 to
+    // R1, for a farm already past K2). A followed route that is not a fresh start the save hasn't made (also while its plan is not in yet,
+    // so the request does not change when it is) keeps going ('buildup': building on
+    // or just laying, whichever is sooner; a fresh start only if neither can be simulated). "Switch to Soonest" (`fastest`) and Your
+    // setup's own choices ('fresh', 'continue', 'buildup') are as they were.
+    const keepGoing = !freshOpen && !fastest && store.firstAscension === 'auto';
+    const firstSetting = freshOpen ? 'fresh' : keepGoing ? 'buildup' : store.firstAscension;
     const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';
     const setupFor = (firstAscension: string) =>
       simSetupKey({
@@ -1507,7 +1514,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const sideKeys = building
       ? { buildup: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.buildup) }), continue: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.continue) }) }
       : null;
-    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs && !olderExact.value };
+    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, keepGoing, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs && !olderExact.value };
   });
   /**
    * MY RUNS' A1 CHOICE (spec-a1choice, 1 Nov 2026, lib/a1Choice.ts). On the unfinished-build path a build-up that buys
@@ -1592,7 +1599,8 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         const fastest = b.fastest && i.firstAscension !== 'fresh' ? { firstAscension: 'auto' as const } : {};
         // One ascension, not the whole route: no dated milestones to meet; the hours only as the answers use them.
         const fresh = b.freshOpen ? { firstAscension: 'fresh' as const } : {};
-        return { ...i, ...carryOn, ...fastest, ...fresh, milestones: [], ...(useHours ? {} : { availability: null }) };
+        const keep = b.keepGoing && !side ? { firstAscension: 'buildup' as const } : {};
+        return { ...i, ...carryOn, ...fastest, ...fresh, ...keep, milestones: [], ...(useHours ? {} : { availability: null }) };
       },
     };
   }));

@@ -480,9 +480,11 @@ describe('the simulation is a fresh start while the followed route\'s Prestige n
   it('wiring: the simulation is asked as a fresh start (setup key, inputs, no forced build-up, no "fresh is sooner" card) while unmade', () => {
     const src = readFileSync(path.resolve(__dirname, '../composables/useNowPage.ts'), 'utf8');
     expect(src).toContain('const freshOpen = !!p && hasSave.value && freshStartUnmade(p, {');
-    expect(src).toContain("const firstSetting = freshOpen ? 'fresh' : store.firstAscension;");
-    expect(src).toContain("const fastest = firstSetting !== 'fresh' && fastestFor(acct, route[0]);");
+    expect(src).toContain("const fastest = !freshOpen && store.firstAscension !== 'fresh' && fastestFor(acct, route[0]);");
+    expect(src).toContain("const keepGoing = !freshOpen && !fastest && store.firstAscension === 'auto';");
+    expect(src).toContain("const firstSetting = freshOpen ? 'fresh' : keepGoing ? 'buildup' : store.firstAscension;");
     expect(src).toContain("const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';");
+    expect(src).toContain("const keep = b.keepGoing && !side ? { firstAscension: 'buildup' as const } : {};");
     expect(src).toContain("b.fastest ? FASTEST_SETUP : b.firstSetting);");
     expect(src).toContain("const fresh = b.freshOpen ? { firstAscension: 'fresh' as const } : {};");
     expect(src).toContain('setting: b.firstSetting,');

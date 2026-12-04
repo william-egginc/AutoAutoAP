@@ -323,7 +323,8 @@ describe('farms the page rightly calls built (delivery limited by laying): off t
       const r = page.fullHabRates.value!;
       expect(r.maxElr).toBeCloseTo(r.perChicken * r.maxHabs, -6);
       expect(page.saveBuildLeft.value).toEqual([]);
-      expect(asked[0].inputs.firstAscension).toBe('auto');
+      // 3 Dec 2026: Your setup's 'auto' is asked as 'buildup' on Right now (the ascension you are in is finished, not restarted).
+      expect(asked[0].inputs.firstAscension).toBe('buildup');
       expect(asked[0].inputs.continueMaxSeconds).toBeUndefined();
       expect(page.a1Choice.value).toBeNull();
       expect(page.nextShiftLines.value.some(l => l.kind === 'keepbuilding')).toBe(false);
