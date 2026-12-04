@@ -302,7 +302,9 @@ export function withSimShifts(plan: NowPlan, leg: SimLeg | null | undefined, sta
   const first = plan.legs?.[0];
   if (!leg || !plan.legs || !first || !(leg.endTE >= (plan.chain[0] ?? Infinity))) return plan;
   let prev = startEgg ?? '';
-  const shifts = leg.shifts.map(s => {
+  // Only the shifts of the ascension the run's prestige ends: the simulation can run on past it (its own end differs), and a shift after
+  // the prestige belongs to the next ascension (QA, 3 Dec 2026: "Shift to Curiosity Dec 22", "Integrity Dec 30" after the run's A1).
+  const shifts = leg.shifts.filter(s => !Number.isFinite(first.endTime) || s.at <= first.endTime).map(s => {
     const out = { at: s.at, egg: s.egg, fromEgg: prev, te: 0 };
     prev = s.egg;
     return out;

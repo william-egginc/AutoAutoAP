@@ -2379,6 +2379,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       olderExact: olderExact.value,
       searchBusy: searchBusy.value,
       recordNeeds: recordNeeds.value.size,
+      instantNeed: !!instantNeed.value,
       held: !!followState.value?.card.staleAt,
     }),
     d => {

@@ -219,6 +219,12 @@ describe('withSimShifts: a route priced on an older save takes the newest save\'
     expect(run.legs![0].shifts![0].at).toBe(T0 + 0.5 * H);
   });
 
+  it('a simulated shift after the run\'s prestige is the next ascension\'s: left out (QA, 3 Dec 2026)', () => {
+    const tail = { ...sim, shifts: [...sim.shifts, { at: T0 + 22 * H, egg: 'curiosity' }, { at: T0 + 30 * H, egg: 'integrity' }] };
+    const p = withSimShifts(run, tail, 'curiosity');
+    expect(p.legs![0].shifts!.map(s => s.at)).toEqual([T0 + 3 * H, T0 + 4 * H]);
+  });
+
   it('the plan as it was without a simulation, without exact legs, or for a stop the simulation does not reach', () => {
     expect(withSimShifts(run, null, 'curiosity')).toBe(run);
     expect(withSimShifts({ ...run, legs: null } as NowPlan, sim, 'curiosity').legs).toBeNull();

@@ -13,9 +13,9 @@
  *   - when the farm is already on the step's egg and its purchases take no more than
  *     `IN_PLACE_SECONDS`, they are kept with no shift (no reset, no soul-egg cost);
  *   - otherwise the step runs exactly as the standard build runs it, shift and all.
- * K1 and I1, the build's first visits, are made once: a farm on Curiosity (the C2 stage) that already owns a vehicle beyond the starter
- * one has had K1, one that already owns a hab beyond the starter has had I1 (they are bought only on their own egg), and they are not run
- * again. A farm still on Kindness or Integrity carries on its step as before.
+ * K1 and I1, the build's first visits, are made once: a farm on Curiosity (the C2 stage) or Integrity (the I1 stage) that already owns a
+ * vehicle beyond the starter one has had K1, a farm on Curiosity that already owns a hab beyond the starter has had I1 (they are bought
+ * only on their own egg), and they are not run again. A farm still on Kindness carries on K1, one on Integrity carries on I1.
  * C1 (the opening research sweep) only runs on a farm that has not yet bought a hab or a vehicle;
  * past that the player has done it, and running it again would spend the farm's cash on research at
  * full price just before C3's sale-aware buying. C3 then starts as usual, but a farm already on
@@ -164,8 +164,11 @@ export function runBuildUpUntilC3(start: EngineState, context: SimulationContext
     // K1 and I1 are the build's first visits, made once: a farm that already bought on their egg has had them (3 Dec 2026, Willsalt
     // on C2 after K1 and I1, was sent back to Kindness "to buy trucks" and Integrity again: two shifts, each costing soul eggs).
     // What they left to buy is K2's (vehicles) and C3's: it carries on from here.
-    // Only for a farm that has left them: on Curiosity (the build's C2 stage). A farm still on Kindness or Integrity carries on its step.
-    if (state.currentEgg === 'curiosity' && ((step.name === 'K1' && vehiclesBought(state)) || (step.name === 'I1' && habsBought(state)))) continue;
+    // Only for a farm that has left them: K1 is behind a farm on Curiosity or Integrity (C2 or I1 stage) that owns a vehicle, I1 behind one on
+    // Curiosity that owns a hab. A farm still on Kindness carries on K1, one on Integrity carries on I1 (QA, 3 Dec 2026: the 4:07 PM save, on
+    // Integrity after K1, was sent back to Kindness).
+    const onC = state.currentEgg === 'curiosity';
+    if ((step.name === 'K1' && (onC || state.currentEgg === 'integrity') && vehiclesBought(state)) || (step.name === 'I1' && onC && habsBought(state))) continue;
     state.lastStepTime = elapsedSeconds;
     const trial = step.inPlace(JSON.parse(JSON.stringify(state)) as EngineState, context);
     // Nothing left to buy (habs or vehicles already maxed; the uncapped probes): no shift, which

@@ -149,6 +149,9 @@ describe('continue my build-up, up to C3', () => {
     ran.length = 0;
     const onI = runBuildUpUntilC3(farm({ currentEgg: 'integrity', habIds: [16, 16, null, null], vehicles: [{ vehicleId: 11, trainLength: 5 }] }), {} as never);
     expect(ran).toContain('I1 in place');
+    // On Integrity with the vehicles bought (the 4:07 PM save, I1 under way after K1): K1 is behind it, no shift back to Kindness.
+    expect(ran).not.toContain('K1 shift');
+    expect(onI.shifted).not.toContain('K1');
   });
 
   it('what counts as bought: a vehicle or a hab beyond the starter one, never the starter alone', () => {
