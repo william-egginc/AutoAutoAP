@@ -69,6 +69,7 @@ import { getResearchById } from '@/calculations/commonResearch';
 import { resultCode, sameResultCode } from './resultCode';
 import { CHEAP_SWEEP_MARK, researchRangeWords } from './buildUpWords';
 import { SALE_END_WORDS, SALE_START_WORDS } from './trackerSaleWords';
+import { hideUnneededSweeps } from './buildUpSweepShown';
 
 export { CHEAP_SWEEP_MARK };
 
@@ -168,6 +169,9 @@ export interface TrackerInput {
   saleCount?: number | null;
   /** The plan's variant (BuildUpPlan.variantKey): the sale count when `saleCount` is not carried. */
   variantKey?: string | null;
+  /** The research levels at the plan's start (BuildUpPlan.start.researchLevels). With them the cheap-sweep buys the plan
+   *  does not need for a Tier 12 / Tier 13 unlock are left out (lib/buildUpSweepShown.ts); without, all are shown. */
+  startLevels?: Readonly<Record<string, number>> | null;
 }
 
 export interface TrackerResult {
@@ -491,6 +495,8 @@ interface Draft {
   items?: PlanItem[];
   parts?: string[];
   sweep?: boolean[];
+  /** How many hidden sweep drafts came before it in its check-in: added to the line key's number, so a hidden line leaves the keys of the rest as they were. */
+  slot?: number;
 }
 
 /** A check-in's lines, in the order to do them. `egg` is the egg the farm is on at its start (updated). */
@@ -719,13 +725,26 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
     tightEnd?: number;
     synthetic?: 'trick' | 'back';
   }
-  const cis: CI[] = groups.map(g => {
+  const allCis: CI[] = groups.map(g => {
     for (const a of g.items) if (a.kind === 'silo' && a.count) silos = Math.max(silos, a.count);
     const drafts = checkInLines(g.items, st);
     const end = isResearchSaleActive(g.at) ? getNextSaleEnd(g.at) : 0;
     const tight = end > 0 && end - g.at < TIGHT_SALE_SECONDS && g.items.some(a => a.kind === 'research');
     return { at: g.at, drafts, S: perSilo * silos, ...(g.nightSale ? { nightSale: true } : {}), ...(tight ? { tightEnd: end } : {}) };
   }).filter(c => c.drafts.length);
+  // Cheap-sweep buys the plan does not need for a Tier 12 / 13 unlock are not shown; each draft keeps its slot for the line key.
+  const gone = hideUnneededSweeps(input.startLevels, allCis.flatMap(c => c.drafts));
+  const cis: CI[] = gone.size
+    ? allCis.filter(c => {
+        let hidden = 0;
+        for (const d of [...c.drafts.filter(d => d.kind !== 'note'), ...c.drafts.filter(d => d.kind === 'note')]) {
+          if (gone.has(d)) hidden++;
+          else d.slot = hidden;
+        }
+        c.drafts = c.drafts.filter(d => !gone.has(d));
+        return c.drafts.length;
+      })
+    : allCis;
 
   // The silo trick, for each 2x event start between two check-ins.
   const extra: { at: number; line: Omit<TrackerLine, 'key' | 'checkIn' | 'tail' | 'granular' | 'tickable' | 'bold'> }[] = [];
@@ -824,7 +843,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
     const drafts = [...ci.drafts.filter(d => d.kind !== 'note'), ...ci.drafts.filter(d => d.kind === 'note')];
     const lastOwn = drafts.filter(d => d.kind !== 'note').length - 1;
     drafts.forEach((d, n) => {
-      const key = `${Math.floor(ci.at)}:${n}`;
+      const key = `${Math.floor(ci.at)}:${n + (d.slot ?? 0)}`;
       const lastLine = n === lastOwn;
       const saleNext = !!next && saleOpensBetween(ci.at, next.at);
       const tail =

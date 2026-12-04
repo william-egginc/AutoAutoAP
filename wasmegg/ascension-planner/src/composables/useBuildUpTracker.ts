@@ -376,6 +376,7 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
           startEgg: a.plan.start?.egg ?? null,
           saleCount: a.plan.saleCount ?? null,
           variantKey: a.plan.variantKey,
+          startLevels: a.plan.start?.researchLevels ?? null,
           now,
         })
       )
