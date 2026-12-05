@@ -21,27 +21,30 @@ afterEach(() => {
 
 const K = 'c'.repeat(64);
 const URL_OK = 'https://collector.example/cal/AbCdEfGhIjKlMnOpQrStUv.ics';
-const store = () => {
+const store = (sw?: string) => {
   const m = new Map<string, string>();
+  if (sw !== undefined) m.set('aap.calFeed.a1', sw);
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 const f: SyncFetch = async url => ({ ok: true, status: 200, json: async () => (url.endsWith('/cal/new') ? { ok: true, url: URL_OK } : { ok: true, updatedAt: 1 }), headers: { get: () => null } });
-const make = (target = true) =>
-  createCalendarFeed({ storage: store(), env: { account: 'a1', target: () => (target ? { url: 'https://collector.example/sync', k: K } : null) }, fetch: f });
+const make = (target = true, sw?: string) =>
+  createCalendarFeed({ storage: store(sw), env: { account: 'a1', target: () => (target ? { url: 'https://collector.example/sync', k: K } : null) }, fetch: f });
 const render = (feed: ReturnType<typeof make>) => renderHtml(CalendarCloudNod, { feed });
 
 describe('not set up', () => {
-  it('a line suggesting it, no button', async () => {
-    const html = await render(make());
+  it("unticked ('0'): the line asking to turn it on, no button", async () => {
+    const html = await render(make(true, '0'));
     expect(html).toContain('data-testid="cal-nod-suggest"');
     expect(textOf(html)).toContain(W.CAL_NOD_SUGGEST);
+    expect(textOf(html)).not.toContain(W.CAL_NOD_GET_LINK);
     expect(html).not.toContain('cal-nod-update');
   });
-  it('switched on but no link yet: still the suggestion (nothing to update)', async () => {
-    const feed = make();
-    feed.turnOn();
-    const html = await render(feed);
-    expect(html).toContain('cal-nod-suggest');
+  it('ticked (the default) with no link yet: "Press Get link ..." instead, nothing to update', async () => {
+    expect(W.CAL_NOD_GET_LINK).toBe('Press Get link under Put my plan in my calendar in Setup › Sharing.');
+    const html = await render(make());
+    expect(html).toContain('data-testid="cal-nod-suggest"');
+    expect(textOf(html)).toContain(W.CAL_NOD_GET_LINK);
+    expect(textOf(html)).not.toContain('Turn on');
     expect(html).not.toContain('cal-nod-update');
   });
 });

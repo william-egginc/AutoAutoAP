@@ -45,21 +45,28 @@ describe('the card', () => {
   it('hidden without a collector or with Save online off', async () => {
     expect(textOf(await render(make(false)))).toBe('');
   });
-  it('ticked by default, no link yet: the card says nothing is shared until Get link, and not once there is a link', async () => {
+  it('ticked, no link yet: ONLY the "Nothing is shared" line, in place of the plain line; with a link, the plain line; unticked, Off', async () => {
+    const SHARED = 'Nothing is shared until you press Get link. Then you get a private link your calendar can subscribe to, with the times of your planned shifts, buys and ascensions.';
+    expect(W.CAL_NOTHING_SHARED).toBe(SHARED);
     const feed = make();
-    const t = textOf(await render(feed));
-    expect(t).toContain(W.CAL_LINE);
-    expect(t).toContain(W.CAL_NOTHING_SHARED);
-    expect(t).not.toContain(W.CAL_OFF);
+    const html = await render(feed);
+    const line = textOf(html.match(/<p[^>]*data-testid="calendar-feed-line"[^>]*>[\s\S]*?<\/p>/)![0]);
+    expect(line).toBe(SHARED);
+    expect(textOf(html)).not.toContain(W.CAL_LINE);
+    expect(textOf(html)).not.toContain(W.CAL_OFF);
     await feed.getLink();
-    expect(textOf(await render(feed))).not.toContain(W.CAL_NOTHING_SHARED);
+    const withLink = await render(feed);
+    expect(textOf(withLink.match(/<p[^>]*data-testid="calendar-feed-line"[^>]*>[\s\S]*?<\/p>/)![0])).toBe(W.CAL_LINE);
+    expect(textOf(withLink)).not.toContain('Nothing is shared until');
+    const off = await render(make(true, '0'));
+    expect(textOf(off.match(/<p[^>]*data-testid="calendar-feed-line"[^>]*>[\s\S]*?<\/p>/)![0])).toBe(W.CAL_OFF);
   });
   it('on, no link: the line, the staleness note and Get link (44 px); no Reset yet', async () => {
     const feed = make();
     feed.turnOn();
     const html = await render(feed);
     const t = textOf(html);
-    expect(t).toContain(W.CAL_LINE);
+    expect(t).toContain(W.CAL_NOTHING_SHARED);
     expect(t).toContain(W.CAL_STALE);
     expect(t).toContain(W.CAL_GET);
     expect(html.match(/<button[^>]*data-testid="calendar-feed-get"[^>]*>/)?.[0]).toContain('min-h-[44px]');

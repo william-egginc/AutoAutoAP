@@ -6,8 +6,9 @@
 export const CAL_LABEL = 'Put my plan in my calendar';
 export const CAL_LINE = 'Makes a private link your calendar can subscribe to. It shows the times of your planned shifts, buys and ascensions.';
 export const CAL_OFF = 'Off. Nothing is shared.';
-/** The ticked switch with no link yet (it starts ticked since 4 Dec 2026). PLACEHOLDER words: Words' draft, not yet Jordan's OK. */
-export const CAL_NOTHING_SHARED = 'Nothing is shared until you press Get link.';
+/** The ticked switch with no link yet (it starts ticked since 4 Dec 2026): shown IN PLACE OF CAL_LINE. Jordan's words, line A, 4 Dec 2026. */
+export const CAL_NOTHING_SHARED =
+  'Nothing is shared until you press Get link. Then you get a private link your calendar can subscribe to, with the times of your planned shifts, buys and ascensions.';
 export const CAL_STALE = 'Your calendar may show times up to a day old. For a step that matters to the minute, open the planner.';
 
 export const CAL_GET = 'Get link';
@@ -45,6 +46,8 @@ export const CAL_WORKING = 'The plan is being worked out for your calendar. It g
 
 /** The nod under "Add all N upcoming to calendar" on My Runs' plan table (Jordan, 15 Nov 2026; Words' final text). "Sharing" is the card's real heading in Setup. */
 export const CAL_NOD_SUGGEST = 'Want it to update itself? Turn on Put my plan in my calendar in Setup › Sharing. Then there is nothing to add again.';
+/** The nod when the box is ticked and there is no link yet (Jordan, 4 Dec 2026); CAL_NOD_SUGGEST stays for a box turned off. */
+export const CAL_NOD_GET_LINK = 'Press Get link under Put my plan in my calendar in Setup › Sharing.';
 export const CAL_NOD_UPDATE = 'Update cloud calendar';
 export const CAL_NOD_SENT = 'Sent to your calendar.';
 export const CAL_NOD_SAME = 'Your calendar is already up to date.';

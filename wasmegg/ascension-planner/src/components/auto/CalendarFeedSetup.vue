@@ -23,7 +23,7 @@
       <span class="text-body text-slate-600"><span class="font-bold text-slate-800">{{ CAL_LABEL }}</span></span>
     </label>
     <p id="calendar-feed-line" class="ml-7 text-body text-slate-600 max-w-prose" data-testid="calendar-feed-line">
-      {{ feed.enabled.value ? CAL_LINE : CAL_OFF }}
+      {{ !feed.enabled.value ? CAL_OFF : !feed.linked.value && savedState === 'none' ? CAL_NOTHING_SHARED : CAL_LINE }}
     </p>
 
     <div v-if="feed.enabled.value" class="ml-7 space-y-2">
@@ -40,8 +40,6 @@
       >
         {{ CAL_GET }}
       </button>
-
-      <p v-if="!feed.linked.value && savedState === 'none'" class="text-body text-slate-600 max-w-prose" data-testid="calendar-feed-nothing-shared">{{ CAL_NOTHING_SHARED }}</p>
 
       <!-- The saved link is being fetched (callink): a quiet line, no Get link yet. -->
       <p v-if="savedState === 'checking'" class="text-body text-slate-600 max-w-prose" data-testid="calendar-feed-checking">{{ CAL_CHECKING }}</p>

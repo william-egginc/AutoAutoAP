@@ -23,13 +23,13 @@
       </p>
       <p v-if="feed.error.value === 'upload'" class="text-body text-rose-700 max-w-prose" role="alert" data-testid="cal-nod-error">{{ CAL_ERRORS.upload }}</p>
     </template>
-    <p v-else class="text-body text-slate-600 max-w-prose" data-testid="cal-nod-suggest">{{ CAL_NOD_SUGGEST }}</p>
+    <p v-else class="text-body text-slate-600 max-w-prose" data-testid="cal-nod-suggest">{{ feed.enabled.value ? CAL_NOD_GET_LINK : CAL_NOD_SUGGEST }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useCalendarFeed, type CalendarFeed } from '@/composables/useCalendarFeed';
-import { CAL_ERRORS, CAL_NOD_HINT, CAL_NOD_SAME, CAL_NOD_SENT, CAL_NOD_SUGGEST, CAL_NOD_UPDATE } from '@/lib/calendarFeedWords';
+import { CAL_ERRORS, CAL_NOD_GET_LINK, CAL_NOD_HINT, CAL_NOD_SAME, CAL_NOD_SENT, CAL_NOD_SUGGEST, CAL_NOD_UPDATE } from '@/lib/calendarFeedWords';
 
 const props = defineProps<{ /** Specs: a feed made with a fake collector. */ feed?: CalendarFeed }>();
 const feed = props.feed ?? useCalendarFeed();
