@@ -16,7 +16,7 @@ import {
   type NearestTable,
 } from './nearestTable';
 import type { TableEntry } from './tableBracket';
-import type { TableHeader } from './precomputedTable';
+import { formGBelowReach, type TableHeader } from './precomputedTable';
 
 const t = (file: string, from: number, to: number, geo: number, exact = false): NearestTable => ({
   file,
@@ -83,6 +83,66 @@ describe('pickNearest: TE ranges', () => {
   });
   it('none when nothing covers it', () => {
     expect(pickNearest([t('a', 75, 149, 1)], 200)).toBeNull();
+  });
+});
+
+describe('pickNearest: the form G reads row TE - g, so a table covers a TE when from <= TE - g (Jordan, 5 Dec 2026)', () => {
+  // A player at TE 80 with g 37 gets rows about TE 43: a delivery table starting at 75 is below its reach there.
+  const tg = (file: string, from: number, to: number, geo: number, g: number): NearestTable => ({
+    file,
+    from,
+    to,
+    shift: { geo, g, cap: 1, k: geo },
+    exact: false,
+  });
+  it('TE 80, g 37: a table starting at 75 is below reach, so the maxed one (from 55 is the last resort) answers', () => {
+    const c = [tg('low', 75, 339, 1, 37), maxed(0.7)];
+    expect(pickNearest(c, 80)?.maxed).toBe(true);
+  });
+  it('and the answer is none when only that table is left (the chain then reads the maxed one)', () => {
+    expect(pickNearest([tg('low', 75, 339, 1, 37)], 80)).toBeNull();
+  });
+  it('a table whose from is at or under TE - g still covers it', () => {
+    expect(pickNearest([tg('a', 43, 339, 1, 37), maxed(0.7)], 80)?.file).toBe('a');
+    expect(pickNearest([tg('a', 44, 339, 1, 37), maxed(0.7)], 80)?.maxed).toBe(true);
+  });
+  it('each table by its own g: the nearer one by score loses when its g puts the row below its start', () => {
+    const c = [tg('near', 75, 339, 0.99, 37), tg('far', 40, 339, 0.9, 5), maxed(0.7)];
+    expect(pickNearest(c, 80)?.file).toBe('far');
+  });
+  it('g 0 or unknown reads the TE itself, as before', () => {
+    expect(pickNearest([t('a', 75, 339, 1), maxed(0.7)], 75)?.file).toBe('a');
+    expect(pickNearest([{ ...t('a', 75, 339, 1), shift: null }, maxed(0.7)], 75)?.file).toBe('a');
+  });
+  it('a negative g (FORM G UPWARD) counts as 0: the table still has to start at or under the TE (startsAbove refuses it otherwise)', () => {
+    expect(pickNearest([tg('a', 90, 339, 1, -10), maxed(0.7)], 80)?.maxed).toBe(true);
+    expect(pickNearest([tg('a', 80, 339, 1, -10), maxed(0.7)], 80)?.file).toBe('a');
+  });
+  it('the maxed table is never refused by it (the last resort; formGBelowReach says it is optimistic)', () => {
+    expect(pickNearest([maxed(0.7)], 56)?.maxed).toBe(true);
+  });
+  it('the chain at TE 80, g 37: the maxed one alone, not a table below reach', () => {
+    expect(files(nearestChain([tg('low', 75, 149, 1, 37)], maxed(0.7), 80))).toEqual(['table-v2.bin']);
+  });
+  it('the chain moves on past a table’s last TE with the same rule', () => {
+    const c = [tg('low', 40, 99, 1, 37), tg('next', 75, 339, 1, 20)];
+    expect(files(nearestChain(c, maxed(0.7), 80))).toEqual(['low', 'next', 'table-v2.bin']);
+  });
+});
+
+describe('formGBelowReach: false at row >= the table’s first row', () => {
+  const h = (from: number, g: number) => ({ from, gearShift: { g } }) as Pick<TableHeader, 'from' | 'gearShift'>;
+  it('TE 80, g 37 on a table from 75 is below reach (row 43)', () => {
+    expect(formGBelowReach(h(75, 37), 80)).toBe(true);
+  });
+  it('row exactly at from, and above, is not', () => {
+    expect(formGBelowReach(h(75, 5), 80)).toBe(false);
+    expect(formGBelowReach(h(75, 4), 80)).toBe(false);
+    expect(formGBelowReach(h(43, 37), 80)).toBe(false);
+  });
+  it('g 0 or negative is never below reach', () => {
+    expect(formGBelowReach(h(75, 0), 75)).toBe(false);
+    expect(formGBelowReach(h(75, -10), 80)).toBe(false);
   });
 });
 

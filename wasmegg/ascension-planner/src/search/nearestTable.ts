@@ -46,7 +46,11 @@ export function nearestScore(t: Pick<NearestTable, 'shift'>): number {
 /** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the one
  *  reaching higher (fewer joins), then the file name. Null when none covers it. */
 export function pickNearest(tables: readonly NearestTable[], te: number): NearestTable | null {
-  const covering = tables.filter(t => t.from <= te && te <= t.to);
+  // The form G reads the table's row TE - g (precomputedTable.ts gearShiftTable), so a table covers a TE when its first
+  // row is at or under that: from <= TE - g (a TE 80 with g 37 reads about row 43, below a table starting at 75). A
+  // negative g (earnings above the table's set) reads rows above and counts as 0. The maxed table is the last resort
+  // and is never refused here: `formGBelowReach` tells the page when its answer is optimistic.
+  const covering = tables.filter(t => (t.maxed ? t.from <= te : t.from <= te - Math.max(0, t.shift?.g ?? 0)) && te <= t.to);
   if (!covering.length) return null;
   const best = Math.min(...covering.map(nearestScore));
   const tied = covering.filter(t => nearestScore(t) <= best + NEAREST_TIE);
