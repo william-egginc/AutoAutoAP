@@ -341,6 +341,7 @@
         :option="choiceForEffort(store.effort).option"
         :player-id="playerId"
         :share-shown-key="shareShownKey"
+        :unsent-line-key="unsentLineKey"
         :find-disabled="
           store.busy ||
           store.integrityBlocked ||
@@ -1362,12 +1363,22 @@ const shareShownKey = computed(() =>
   ownRun.value && store.bestDays > 0 && !store.isRunning ? store.safeResultKey() : null
 );
 
+/** The run on screen started with sharing off (it found only: nothing was sent, whatever the tick said). Set where a run
+ *  starts; a reload clears it, and the kept result's own card says so then (silent no-send fix, 5 Dec 2026). */
+const startedUnshared = ref(false);
+/** The kept result to show under Run as "wasn't sent, because sharing was off" (UnsentResults.vue `lineKey`): the result
+ *  on screen, only for a run that started with sharing off. */
+const unsentLineKey = computed(() =>
+  startedUnshared.value ? shareShownKey.value : null
+);
+
 /** Find (or carry on a run, `resume`); with `andSubmit`, the result is sent as Share this result
  *  would send it once the run finishes. */
 async function run(resume: boolean, andSubmit = false): Promise<void> {
   // A fresh run goes under the account's own choice, not the last carried-on run's name.
   if (!resume) dropCarried();
   const armed = andSubmit && optIn.value;
+  if (!resume) startedUnshared.value = !optIn.value;
   autoSubmitted.value = false;
   store.lastAutoSend = null;
   // For the progress bar on other tabs: this run sends itself when it finishes.

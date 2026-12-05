@@ -85,7 +85,8 @@
       :kind="kind === 'by-date' ? 'deadline' : 'fastest'"
       :player-id="playerId"
       :nickname="nickname"
-      :hide-key="shareShownKey"
+      :hide-key="unsentLineKey ? null : shareShownKey"
+      :line-key="unsentLineKey"
     />
 
     <!-- Stepping away? Carry on by itself, a watcher tab, fewer workers (StepAwayOptions.vue). -->
@@ -176,6 +177,9 @@ const props = withDefaults(
     estimateSeconds?: number | null;
     /** The kept result whose Share this result the screen shows (UnsentResults.vue `hideKey`); null: none. */
     shareShownKey?: string | null;
+    /** The kept result of a run that started with sharing off, while it is the one on screen: shown as one line
+     *  with Send it now (UnsentResults.vue `lineKey`); null: none. */
+    unsentLineKey?: string | null;
   }>(),
   {
     stopping: false,
@@ -189,6 +193,7 @@ const props = withDefaults(
     deadlineOffer: false,
     estimateSeconds: null,
     shareShownKey: null,
+    unsentLineKey: null,
   }
 );
 const emit = defineEmits<{

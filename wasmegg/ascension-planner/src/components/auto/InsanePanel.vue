@@ -694,6 +694,7 @@
           kind="full"
           :player-id="playerId"
           :share-shown-key="shareShownKey"
+        :unsent-line-key="unsentLineKey"
           :find-disabled="
             store.busy ||
             store.integrityBlocked ||
@@ -1973,6 +1974,15 @@ const shareShownKey = computed(() =>
   ownRun.value && store.bestDays > 0 && !store.isRunning ? store.safeResultKey() : null
 );
 
+/** The run on screen started with sharing off (it found only: nothing was sent, whatever the tick said). Set where a run
+ *  starts; a reload clears it, and the kept result's own card says so then (silent no-send fix, 5 Dec 2026). */
+const startedUnshared = ref(false);
+/** The kept result to show under Run as "wasn't sent, because sharing was off" (UnsentResults.vue `lineKey`): the result
+ *  on screen, only for a run that started with sharing off. */
+const unsentLineKey = computed(() =>
+  startedUnshared.value ? shareShownKey.value : null
+);
+
 /** Set for the length of a Find and submit click (one run or a whole queue). */
 const findAndSubmit = ref(false);
 
@@ -1982,6 +1992,7 @@ async function start(andSubmit = false): Promise<void> {
   // Cancel starts nothing and leaves nothing behind (search/bigBox.ts, BigBoxConfirm.vue).
   if (!(await confirmBigBox(bigBoxInputFor(totalChains.value)))) return;
   findAndSubmit.value = andSubmit && optIn.value;
+  startedUnshared.value = !optIn.value;
   // A fresh run goes under the account's own choice, not the last carried-on run's name.
   dropCarried();
   store.lastAutoSend = null;

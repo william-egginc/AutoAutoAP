@@ -33,13 +33,16 @@
       </div>
       <template v-else>
         <div class="flex flex-wrap items-center gap-3">
-          <span
+          <span v-if="lineKey && p.key === lineKey" class="font-bold" data-testid="unsent-line"
+            >This result wasn't sent to the Leaderboard, because sharing was off when you pressed Run.</span
+          >
+          <span v-else
             ><span class="font-bold">This result wasn't sent to the Leaderboard:</span> {{ p.label }}, from
             {{ ago(p.createdAt) }}.</span
           >
           <button
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-body font-bold hover:bg-amber-800 disabled:opacity-40"
+            class="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-amber-700 text-white text-body font-bold hover:bg-amber-800 disabled:opacity-40"
             :disabled="sendingId !== null || store.busy || !consentFor(p)"
             :data-testid="`send-unsent-${p.id}`"
             @click="send(p)"
@@ -47,6 +50,7 @@
             <SendingText v-if="sendingId === p.id" /><template v-else>Send it now</template>
           </button>
           <button
+            v-if="!(lineKey && p.key === lineKey)"
             type="button"
             class="text-body font-bold text-amber-700/70 hover:text-amber-900 disabled:opacity-40"
             :disabled="sendingId === p.id"
@@ -176,6 +180,10 @@ const props = defineProps<{
   /** The kept result whose own Share this result is on the page: left out here, as a second send path with a second
    *  copy of the consent for the same result (UX fluff review 2, 5 Nov 2026, item S3). Others still show. */
   hideKey?: string | null;
+  /** The kept result of the run on screen, when that run started with sharing off (the panels' `unsentLineKey`): shown as
+   *  one line, "This result wasn't sent to the Leaderboard, because sharing was off when you pressed Run." with Send it
+   *  now, in place of the hidden card (silent no-send fix, 5 Dec 2026). */
+  lineKey?: string | null;
 }>();
 const store = useChainSearchStore();
 

@@ -554,6 +554,7 @@
       :option="k === 'boxes' ? 'custom' : choiceForEffort(stronger.level).option"
       :player-id="playerId"
       :share-shown-key="shareShownKey"
+        :unsent-line-key="unsentLineKey"
       :find-disabled="
         store.busy ||
         !!instantWait ||
@@ -2513,6 +2514,15 @@ const sentByRun = computed(
   () => autoShared.value && !store.deadlineRunning && shareOk.value && (sharing.value || sentKey.value === resultKey.value)
 );
 
+/** The run on screen started with sharing off (it found only: nothing was sent, whatever the tick said). Set where a run
+ *  starts; a reload clears it, and the kept result's own card says so then (silent no-send fix, 5 Dec 2026). */
+const startedUnshared = ref(false);
+/** The kept result to show under Run as "wasn't sent, because sharing was off" (UnsentResults.vue `lineKey`): the result
+ *  on screen, only for a run that started with sharing off. */
+const unsentLineKey = computed(() =>
+  startedUnshared.value ? shareShownKey.value : null
+);
+
 /** Find, and with `andSubmit` share the best answer at the end (not when stopped early or failed). */
 /** Stop pressed, until the run ends: the store's stop flag for a date search isn't reactive. */
 const stopAsked = ref(false);
@@ -2542,6 +2552,7 @@ async function start(andSubmit: boolean, kind: ByDateKind, asked = false): Promi
   lastKind.value = kind;
   store.fitWorkersToRun(secondsAtDefault.value);
   autoShare.value = andSubmit && shareOptIn.value;
+  startedUnshared.value = !shareOptIn.value;
   autoShared.value = false;
   // A fresh run goes under the account's own choice, not the last carried-on run's name.
   dropCarriedName();

@@ -228,3 +228,11 @@ describe('review 29 Nov 2026: the last short ones', () => {
     expect(tagWith(app, 'data-testid="about-link"')).toContain('inline-flex items-center min-h-[44px] px-3');
   });
 });
+
+describe('the unsent result line under Run (silent no-send fix, 5 Dec 2026)', () => {
+  it('Send it now is 44 px tall below sm', () => {
+    const tag = tagWith(read('auto/UnsentResults.vue'), ':data-testid="`send-unsent-${p.id}`"');
+    expect(tag).toContain('min-h-[44px] sm:min-h-0');
+  });
+});
+

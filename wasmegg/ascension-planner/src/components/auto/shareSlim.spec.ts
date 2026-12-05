@@ -49,7 +49,8 @@ describe('the unsent box near Run (UnsentResults.vue, S3)', () => {
     expect(t.match(/I acknowledge the following/g)).toHaveLength(1);
   });
   it('every panel passes the key of the result its Share this result shows', () => {
-    expect(read('RunControls.vue')).toMatch(/<UnsentResults[^>]*:hide-key="shareShownKey"/);
+    // Still the hidden one, except for a run that started with sharing off: that result is the line instead (unsentLine.spec.ts).
+    expect(read('RunControls.vue')).toMatch(/<UnsentResults[^>]*:hide-key="unsentLineKey \? null : shareShownKey"/);
     for (const f of ['InsanePanel.vue', 'ChainSearchPanel.vue', 'DeadlinePanel.vue'])
       expect(read(f), f).toMatch(/:share-shown-key="shareShownKey"/);
   });
