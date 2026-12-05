@@ -148,7 +148,6 @@ describe('saving a new link', () => {
 describe('another browser', () => {
   async function firstBrowser(col: ReturnType<typeof collector>) {
     const a = createCalendarFeed({ storage: memStore().st, env: env(), fetch: col.f });
-    a.turnOn();
     await settle();
     await a.getLink();
     await waitFor(a, 'loaded');
@@ -158,6 +157,7 @@ describe('another browser', () => {
     const col = collector();
     await firstBrowser(col);
     const { m, st } = memStore();
+    m.set('aap.calFeed.acct1', '0');
     const b = createCalendarFeed({ storage: st, env: env(), fetch: col.f });
     expect(b.savedState.value).toBe('none');
     expect(b.linked.value).toBe(false);
@@ -186,7 +186,9 @@ describe('another browser', () => {
     const col = collector();
     await firstBrowser(col);
     const before = col.calls.length;
-    createCalendarFeed({ storage: memStore().st, env: env(), fetch: col.f });
+    const { m, st } = memStore();
+    m.set('aap.calFeed.acct1', '0');
+    createCalendarFeed({ storage: st, env: env(), fetch: col.f });
     await settle();
     expect(col.calls.length).toBe(before);
   });
@@ -237,7 +239,6 @@ describe('another browser', () => {
   it('offline on the check: none, nothing shown as an error, asked once (no loop)', async () => {
     const col = collector({ getCallink: 'offline' });
     const b = createCalendarFeed({ storage: memStore().st, env: env(), fetch: col.f });
-    b.turnOn();
     await settle();
     await sleep(150);
     expect(b.savedState.value).toBe('none');

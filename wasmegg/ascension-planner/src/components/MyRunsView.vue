@@ -569,7 +569,7 @@ const tracker = useBuildUpTracker({
   saveLoading: computed(() => props.loading || page.saveWaiting.value),
   finishChosen: page.a1Finish,
 });
-/** The calendar feed (Setup › Sharing, off by default): the plan goes up when the tracker's lines or ticks change, only while it is
+/** The calendar feed (Setup › Sharing, ticked by default): the plan goes up when the tracker's lines or ticks change, only while it is
  *  on and linked (composables/useCalendarFeed.ts). */
 useCalendarFeedPush({
   lines: computed(() => (tracker.state.value === 'ready' ? tracker.result.value?.lines : null)),

@@ -22,18 +22,19 @@ afterEach(() => {
 
 const K = 'c'.repeat(64);
 const URL_OK = 'https://collector.example/cal/AbCdEfGhIjKlMnOpQrStUv.ics';
-const store = () => {
+const store = (sw?: string) => {
   const m = new Map<string, string>();
+  if (sw !== undefined) m.set('aap.calFeed.a1', sw);
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 const f: SyncFetch = async url => ({ ok: true, status: 200, json: async () => (url.endsWith('/cal/new') ? { ok: true, url: URL_OK } : { ok: true, revoked: 1 }), headers: { get: () => null } });
-const make = (target = true) =>
-  createCalendarFeed({ storage: store(), env: { account: 'a1', target: () => (target ? { url: 'https://collector.example/sync', k: K } : null) }, fetch: f, clipboard: { writeText: async () => undefined } });
+const make = (target = true, sw?: string) =>
+  createCalendarFeed({ storage: store(sw), env: { account: 'a1', target: () => (target ? { url: 'https://collector.example/sync', k: K } : null) }, fetch: f, clipboard: { writeText: async () => undefined } });
 const render = (feed: ReturnType<typeof make>) => renderHtml(CalendarFeedSetup, { feed });
 
 describe('the card', () => {
-  it('off by default: its own switch, unticked, Words\' off line, no buttons', async () => {
-    const html = await render(make());
+  it('off (the player turned it off): its own switch, unticked, Words\' off line, no buttons', async () => {
+    const html = await render(make(true, '0'));
     const t = textOf(html);
     expect(t).toContain(W.CAL_LABEL);
     expect(t).toContain(W.CAL_OFF);
@@ -43,6 +44,15 @@ describe('the card', () => {
   });
   it('hidden without a collector or with Save online off', async () => {
     expect(textOf(await render(make(false)))).toBe('');
+  });
+  it('ticked by default, no link yet: the card says nothing is shared until Get link, and not once there is a link', async () => {
+    const feed = make();
+    const t = textOf(await render(feed));
+    expect(t).toContain(W.CAL_LINE);
+    expect(t).toContain(W.CAL_NOTHING_SHARED);
+    expect(t).not.toContain(W.CAL_OFF);
+    await feed.getLink();
+    expect(textOf(await render(feed))).not.toContain(W.CAL_NOTHING_SHARED);
   });
   it('on, no link: the line, the staleness note and Get link (44 px); no Reset yet', async () => {
     const feed = make();

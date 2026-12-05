@@ -1,9 +1,11 @@
 /**
- * THE CALENDAR FEED, client side (spec-calendar-ui, 14 Nov 2026; Jordan: option B, a secret-link feed, off by default
- * behind its own switch). The events are built by lib/calendarFeedEvents.ts, the calls are lib/calendarCloud.ts, the card is
+ * THE CALENDAR FEED, client side (spec-calendar-ui, 14 Nov 2026; Jordan: option B, a secret-link feed, behind its own
+ * switch; ticked by default since 4 Dec 2026). The events are built by lib/calendarFeedEvents.ts, the calls are lib/calendarCloud.ts, the card is
  * components/auto/CalendarFeedSetup.vue, its words lib/calendarFeedWords.ts.
  *
- *  - Its OWN switch, per account in this browser (`aap.calFeed.<account>`), OFF by default. It needs the same online
+ *  - Its OWN switch, per account in this browser (`aap.calFeed.<account>`): '1' on, '0' off (the player turned it off: stays off),
+ *    missing = ON (4 Dec 2026, Jordan), but only where it is available. On sends NOTHING by itself: the link is minted and the plan
+ *    goes up only after Get link. A page load with it on makes one read of the saved link (`checkSaved`). It needs the same online
  *    target as the other synced records (a collector, Save online on, the account's key): without one it is not available.
  *  - GET LINK mints a private link (POST /cal/new, the key in the body). The link is shown ONCE, held in memory only: this
  *    browser remembers just that a link exists (`.linked`). Nothing else holds it, nor does any log or address.
@@ -14,7 +16,7 @@
  *    that has the Build-up tracker (My Runs) calls `note` when its lines or ticks change.
  * Not a result code hash input.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { buildCalendarEvents, sameCalendar, type CalEventList, type CalendarInput } from '@/lib/calendarFeedEvents';
 import { CALENDAR_FEED, calBaseOf, getCalLink, isFeedUrl, mintCalendarLink, putCalendar, putCalLink, revokeCalendarLinks, type CalFail } from '@/lib/calendarCloud';
 import { decryptLink, deriveLinkKey, encryptLink, readLinkRecord } from '@/lib/calLinkCrypt';
@@ -77,7 +79,10 @@ export function createCalendarFeed(o: {
     }
   };
   const f = o.fetch === undefined ? undefined : o.fetch;
-  const enabled = ref(read(key()) === '1');
+  /** The stored switch: on unless the player turned it off ('0'); a missing key (never touched, or turned off before 4 Dec 2026) counts as on. */
+  const on = ref(read(key()) !== '0');
+  // The switch means something only where the feed is available (declared with `available` below).
+  const enabled = computed(() => on.value && available.value);
   const linked = ref(read(key('.linked')) === '1');
   /** The link, shown once. Memory only. */
   const link = ref<string | null>(null);
@@ -201,7 +206,7 @@ export function createCalendarFeed(o: {
 
   function turnOn(): void {
     if (!CALENDAR_FEED.enabled) return;
-    enabled.value = true;
+    on.value = true;
     write(key(), '1');
     error.value = '';
     void checkSaved();
@@ -231,8 +236,9 @@ export function createCalendarFeed(o: {
   }
   async function turnOff(): Promise<void> {
     if (!CALENDAR_FEED.enabled) return;
-    enabled.value = false;
-    write(key(), null);
+    on.value = false;
+    // '0', not a removed key: off has to survive a reload now that a missing key means on.
+    write(key(), '0');
     pending = null;
     if (timer) clearTimeout(timer);
     timer = null;
@@ -392,13 +398,18 @@ export function createCalendarFeed(o: {
 
   // A page load with the switch already on: read the saved link back (this browser may not have it in memory, another may have made it).
   if (enabled.value) void checkSaved();
+  // The collector or the account can become available after the feed was made (the page's target waits for the account's key):
+  // then the same one read, once.
+  watch(available, a => {
+    if (a && on.value) void checkSaved();
+  });
 
   return { linksGone, enabled, linked, link, savedState, linkFromSave, replaceLink, busy, error, phase, copied, needsMyRuns, onMyRuns, working, viewing, pushNow, pushed, pushCoolingDown, canReset, available, turnOn, turnOff, getLink, copy, askReset, keepIt, confirmReset, note };
 }
 export type CalendarFeed = ReturnType<typeof createCalendarFeed>;
 
 // ------------------------------------------------------------------------------------------------ the page's instance
-import { watch, type Ref } from 'vue';
+import type { Ref } from 'vue';
 import { useInitialStateStore } from '@/stores/initialState';
 import { accountOf } from '@/search/runSaves';
 import { syncTarget } from './useOverrideSync';

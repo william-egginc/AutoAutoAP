@@ -1,6 +1,6 @@
 <!--
   Setup › Sharing: "Put my plan in my calendar" (spec-calendar-ui, 14 Nov 2026; Jordan: option B, a private link a calendar
-  subscribes to, off by default behind its OWN switch). composables/useCalendarFeed.ts is what it does, lib/calendarCloud.ts
+  subscribes to, behind its OWN switch, ticked by default since 4 Dec 2026; being ticked sends nothing until Get link). composables/useCalendarFeed.ts is what it does, lib/calendarCloud.ts
   the calls, lib/calendarFeedWords.ts Words' text. The link is shown ONCE (in memory only, never stored here), with Copy,
   Add to Apple Calendar (webcal://) and Add to Google Calendar. Reset link asks first. Hidden without a collector or with
   Save online off (the same online target as the other synced records), and while the build flag is off (lib/calendarCloud.ts
@@ -40,6 +40,8 @@
       >
         {{ CAL_GET }}
       </button>
+
+      <p v-if="!feed.linked.value && savedState === 'none'" class="text-body text-slate-600 max-w-prose" data-testid="calendar-feed-nothing-shared">{{ CAL_NOTHING_SHARED }}</p>
 
       <!-- The saved link is being fetched (callink): a quiet line, no Get link yet. -->
       <p v-if="savedState === 'checking'" class="text-body text-slate-600 max-w-prose" data-testid="calendar-feed-checking">{{ CAL_CHECKING }}</p>
@@ -193,6 +195,7 @@ import {
   CAL_LABEL,
   CAL_LINE,
   CAL_LINKED,
+  CAL_NOTHING_SHARED,
   CAL_OFF,
   CAL_RESET,
   CAL_RESET_ASK,

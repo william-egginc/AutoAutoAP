@@ -49,20 +49,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('off by default; its own switch', () => {
-  it('a new account: off, no link, nothing sent', () => {
+describe('on by default (4 Dec 2026); its own switch', () => {
+  it('a new account: on, no link, nothing sent', () => {
     const { st } = memStore();
-    const c = createCalendarFeed({ storage: st, env: ENV, fetch: collector().f });
-    expect(c.enabled.value).toBe(false);
+    const col = collector();
+    const c = createCalendarFeed({ storage: st, env: ENV, fetch: col.f });
+    expect(c.enabled.value).toBe(true);
     expect(c.linked.value).toBe(false);
     expect(c.available.value).toBe(true);
+    expect(col.calls).toEqual([]);
   });
   it('the switch is remembered per account in this browser, and nothing but the flag is stored', () => {
     const { m, st } = memStore();
     const a = createCalendarFeed({ storage: st, env: ENV, fetch: collector().f });
-    a.turnOn();
-    expect(createCalendarFeed({ storage: st, env: ENV, fetch: collector().f }).enabled.value).toBe(true);
-    expect(createCalendarFeed({ storage: st, env: { ...ENV, account: 'other' }, fetch: collector().f }).enabled.value).toBe(false);
+    void a.turnOff();
+    expect(createCalendarFeed({ storage: st, env: ENV, fetch: collector().f }).enabled.value).toBe(false);
+    expect(createCalendarFeed({ storage: st, env: { ...ENV, account: 'other' }, fetch: collector().f }).enabled.value).toBe(true);
     for (const [k, v] of m) expect(`${k}=${v}`).not.toContain('collector.example');
   });
   it('no collector or Save online off: not available, and getLink says so', async () => {
@@ -229,7 +231,8 @@ describe('Reset and turning off revoke every link', () => {
     expect(col.calls.some(x => x.url.endsWith('/cal/revoke'))).toBe(true);
     expect(c.enabled.value).toBe(false);
     expect(c.linked.value).toBe(false);
-    expect([...m.keys()].filter(k => k.includes('acct1'))).toEqual([]);
+    // Only the switch stays, as '0': off has to survive a reload.
+    expect([...m.entries()].filter(([k]) => k.includes('acct1'))).toEqual([['aap.calFeed.acct1', '0']]);
   });
 });
 

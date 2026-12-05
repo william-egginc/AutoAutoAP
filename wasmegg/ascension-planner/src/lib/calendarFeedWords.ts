@@ -6,6 +6,8 @@
 export const CAL_LABEL = 'Put my plan in my calendar';
 export const CAL_LINE = 'Makes a private link your calendar can subscribe to. It shows the times of your planned shifts, buys and ascensions.';
 export const CAL_OFF = 'Off. Nothing is shared.';
+/** The ticked switch with no link yet (it starts ticked since 4 Dec 2026). PLACEHOLDER words: Words' draft, not yet Jordan's OK. */
+export const CAL_NOTHING_SHARED = 'Nothing is shared until you press Get link.';
 export const CAL_STALE = 'Your calendar may show times up to a day old. For a step that matters to the minute, open the planner.';
 
 export const CAL_GET = 'Get link';
