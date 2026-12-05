@@ -334,6 +334,14 @@ export async function deliveryTableFile(key: string): Promise<string> {
   return (await gearFile(`delivery ${key}`)).replace(/\.bin$/, '.v2.bin');
 }
 
+/** The name an earnings-set table is served under (Iron's low-artifact table, 5 Dec 2026): the table is built on one
+ *  earnings set (`earningsKey`, `T4C-T4E-T4C-T3R`) with a guessed delivery set, so it is found by the earnings key alone
+ *  and the form G moves delivery to the player's own. A version 2 gear name, as `deliveryTableFile`, listed as the
+ *  built table's alias. */
+export async function earningsTableFile(key: string): Promise<string> {
+  return (await gearFile(`earnings ${key}`)).replace(/\.bin$/, '.v2.bin');
+}
+
 /** `T4L-T4L-T4L-T4L` (necklace / totem / cube / ankh: tier and rarity, X for one not worn) for an earnings set as words,
  *  or null without a set. For the instant answer record (Jordan, 24 Nov 2026), not a table name. */
 export function earningsKey(slots: readonly LoadoutSlot[] | null | undefined): string | null {

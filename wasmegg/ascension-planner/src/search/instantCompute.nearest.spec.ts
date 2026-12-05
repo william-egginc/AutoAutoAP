@@ -20,10 +20,11 @@ const LEL: LoadoutSlot[] = [
   { artifact: 'T4L Lunar totem', stones: [] },
 ];
 
+let EARN: LoadoutSlot[] = [];
 vi.mock('./tableGear', async orig => ({
   ...(await orig<typeof import('./tableGear')>()),
   gearStamp: () => ({
-    earnings: [],
+    earnings: EARN,
     deliveryBare: LEL,
     deliveryFull: LEL,
     research: {},
@@ -44,7 +45,7 @@ vi.mock('./instantGear', async orig => ({
 }));
 
 const { chooseInstantTable } = await import('./instantCompute');
-const { deliveryTableFile } = await import('./tableGear');
+const { deliveryTableFile, earningsTableFile } = await import('./tableGear');
 
 const BASE = '/precompute/';
 const MAXED = `${BASE}table-v2.bin`;
@@ -89,6 +90,7 @@ const choose = (te: number) =>
   });
 
 beforeEach(async () => {
+  EARN = [];
   dFile = await deliveryTableFile('T4L-T4E-T4L');
   // The player's own set's table D (75-149, exact key), a 75-339 one N, and the maxed one (geo 0.666).
   headers = { [MAXED]: hdr(55, 489, 666), [`${BASE}${dFile}`]: hdr(75, 149, 1000), [`${BASE}${N_FILE}`]: hdr(75, 339, 968) };
@@ -173,5 +175,38 @@ describe('chooseInstantTable: the nearest table', () => {
     expect(p.split).toBe(150);
     expect(p.more).toBeUndefined();
     expect(c.deliveryKey).toBe('T4L-T4E-T4L');
+  });
+});
+
+describe('chooseInstantTable: a table built on their earnings set (Iron, 5 Dec 2026)', () => {
+  const IRON: LoadoutSlot[] = [
+    { artifact: 'T4C Demeters necklace', stones: [] },
+    { artifact: 'T4E Lunar totem', stones: [] },
+    { artifact: 'T4C Puzzle cube', stones: [] },
+    { artifact: 'T3R Tungsten ankh', stones: [] },
+  ];
+  let eFile = '';
+  beforeEach(async () => {
+    EARN = IRON;
+    eFile = await earningsTableFile('T4C-T4E-T4C-T3R');
+    headers[`${BASE}${eFile}`] = hdr(60, 103, 800);
+    entries.push(entry(eFile, 60, 103, 800));
+  });
+  it('is read first even where a delivery table is nearer by score, then the others above its last TE', async () => {
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).toBe(`${BASE}${eFile}`);
+    // From 104 the nearest by score again: their set's table D (75-149).
+    expect(p.high.url).toBe(`${BASE}${dFile}`);
+    expect(p.split).toBe(104);
+  });
+  it('another earnings set: not read', async () => {
+    EARN = IRON.map(s => (s.artifact.startsWith('T3R') ? { ...s, artifact: 'T4C Tungsten ankh' } : s));
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).not.toBe(`${BASE}${eFile}`);
+  });
+  it('not listed with its formGHeader (no peak yet): the delivery tables answer as before', async () => {
+    entries[entries.length - 1] = { ...entries[entries.length - 1], formGHeader: undefined };
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).toBe(`${BASE}${dFile}`);
   });
 });

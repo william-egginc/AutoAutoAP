@@ -5,7 +5,7 @@
  * the player's own gear (the form G, from that table instead of the maxed one).
  */
 import { describe, expect, it } from 'vitest';
-import { deliveryKey, deliveryTableFile } from './tableGear';
+import { deliveryKey, deliveryTableFile, earningsTableFile } from './tableGear';
 import {
   compositeTable,
   deliveryUrl,
@@ -111,6 +111,16 @@ describe('deliveryTableFile: the name a delivery table is served under (an alias
     expect(tableFileProblem(a, 2)).toBeNull();
     expect(await deliveryTableFile('T4L-T4E-T4L')).toBe(a);
     expect(await deliveryTableFile('T4E-T4L-T4L')).not.toBe(a);
+  });
+});
+
+describe('earningsTableFile: the name an earnings-set table is served under (Iron’s low-artifact table, 5 Dec 2026)', () => {
+  it('a version 2 gear name of "earnings <key>", as the delivery one is of "delivery <key>"', async () => {
+    const a = await earningsTableFile('T4C-T4E-T4C-T3R');
+    expect(a).toBe('gear-9e5c6ec8ba0af35c26affbb6.v2.bin');
+    expect(tableFileProblem(a, 2)).toBeNull();
+    expect(await earningsTableFile('T4C-T4E-T4C-T4C')).not.toBe(a);
+    expect(await deliveryTableFile('T4C-T4E-T4C')).not.toBe(await earningsTableFile('T4C-T4E-T4C'));
   });
 });
 

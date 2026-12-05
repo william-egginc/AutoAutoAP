@@ -146,6 +146,32 @@ describe('formGBelowReach: false at row >= the table’s first row', () => {
   });
 });
 
+describe('pickNearest: a table built on the player’s own earnings set (Iron, 5 Dec 2026)', () => {
+  const earn = (file: string, from: number, to: number, geo: number, g = 0): NearestTable => ({
+    file,
+    from,
+    to,
+    shift: { geo, g, cap: 1, k: geo },
+    exact: false,
+    earnings: true,
+  });
+  it('wins over a delivery table the form G moves less (its delivery set is a guess, the form G moves delivery)', () => {
+    const c = [t('n', 75, 339, 0.99), earn('iron', 60, 103, 0.7), maxed(0.7)];
+    expect(pickNearest(c, 90)?.file).toBe('iron');
+  });
+  it('only while it covers the TE at TE - g: below its reach the others answer', () => {
+    const c = [t('n', 40, 339, 0.99), earn('iron', 60, 103, 0.7, 48), maxed(0.7)];
+    expect(pickNearest(c, 74)?.file).toBe('n');
+  });
+  it('past its last TE the others answer again; the chain walks on', () => {
+    const c = [t('n', 60, 339, 0.99), earn('iron', 60, 103, 0.7), maxed(0.7)];
+    expect(files(nearestChain(c, maxed(0.7), 90))).toEqual(['iron', 'n', 'table-v2.bin']);
+  });
+  it('two earnings tables: the nearer by score', () => {
+    expect(pickNearest([earn('a', 60, 103, 0.7), earn('b', 60, 103, 0.9), maxed(0.7)], 90)?.file).toBe('b');
+  });
+});
+
 describe(`pickNearest: ties (scores within ${NEAREST_TIE})`, () => {
   it('the player’s own set’s table first', () => {
     expect(pickNearest([t('a', 75, 339, 0.999), t('b', 75, 149, 1.002, true)], 100)?.file).toBe('b');
@@ -206,6 +232,14 @@ describe('nearestCandidates: the tables.json entries that can be scored', () => 
       { ...opts, shiftOf: h => (h.k3!.peak ? opts.shiftOf(h) : null) }
     );
     expect(files(c)).toEqual(['gear-a.v2.bin']);
+  });
+  it('earnings when the player’s earnings-set table name is its file or one of its aliases', () => {
+    const c = nearestCandidates([entry('gear-x.v2.bin', { aliases: ['gear-earn.v2.bin'] }), entry('gear-y.v2.bin')], {
+      ...opts,
+      earningsFiles: new Set(['gear-earn.v2.bin']),
+    });
+    expect(c.map(x => [x.file, !!x.earnings])).toEqual([['gear-x.v2.bin', true], ['gear-y.v2.bin', false]]);
+    expect(nearestCandidates([entry('gear-x.v2.bin')], opts)[0].earnings).toBeFalsy();
   });
   it('exact when the player’s delivery table name is its file or one of its aliases', () => {
     const c = nearestCandidates([entry('gear-a.v2.bin', { aliases: ['gear-alias.v2.bin'] }), entry('gear-b.v2.bin')], opts);

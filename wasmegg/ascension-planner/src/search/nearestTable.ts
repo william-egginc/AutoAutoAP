@@ -33,6 +33,9 @@ export interface NearestTable {
   /** Their own delivery set's table (its file or an alias is their delivery key's name: tableGear.ts
    *  `deliveryTableFile`). */
   exact: boolean;
+  /** Built on the player's own earnings set (tableGear.ts `earningsTableFile`; Iron, 5 Dec 2026): its delivery set is a
+   *  guess the form G moves, so among the tables covering the TE it is read before any other. */
+  earnings?: boolean;
   /** The maxed table: the last a chain reads. */
   maxed?: boolean;
 }
@@ -50,7 +53,9 @@ export function pickNearest(tables: readonly NearestTable[], te: number): Neares
   // row is at or under that: from <= TE - g (a TE 80 with g 37 reads about row 43, below a table starting at 75). A
   // negative g (earnings above the table's set) reads rows above and counts as 0. The maxed table is the last resort
   // and is never refused here: `formGBelowReach` tells the page when its answer is optimistic.
-  const covering = tables.filter(t => (t.maxed ? t.from <= te : t.from <= te - Math.max(0, t.shift?.g ?? 0)) && te <= t.to);
+  const reach = tables.filter(t => (t.maxed ? t.from <= te : t.from <= te - Math.max(0, t.shift?.g ?? 0)) && te <= t.to);
+  // A table built on their own earnings set comes first when one covers (the nearest of those by the same rule).
+  const covering = reach.some(t => t.earnings) ? reach.filter(t => t.earnings) : reach;
   if (!covering.length) return null;
   const best = Math.min(...covering.map(nearestScore));
   const tied = covering.filter(t => nearestScore(t) <= best + NEAREST_TIE);
@@ -85,6 +90,8 @@ export function nearestCandidates(
     maxedFile: string;
     /** Their delivery key's table name (tableGear.ts `deliveryTableFile`), when they have a key. */
     playerFiles: ReadonlySet<string>;
+    /** Their earnings key's table name (tableGear.ts `earningsTableFile`), when they have a set. */
+    earningsFiles?: ReadonlySet<string>;
     simOk: (e: Partial<TableEntry>) => boolean;
     shiftOf: (header: TableHeader) => GearShift | null;
   }
@@ -96,7 +103,8 @@ export function nearestCandidates(
     const shift = o.shiftOf(formGHeaderOf(e as Partial<TableEntry> & Pick<TableEntry, 'formGHeader'>));
     if (!shift) continue;
     const exact = [e.file, ...(e.aliases ?? [])].some(n => o.playerFiles.has(n));
-    out.push({ file: e.file, from: e.from, to: e.to, shift, exact });
+    const earnings = [e.file, ...(e.aliases ?? [])].some(n => o.earningsFiles?.has(n));
+    out.push({ file: e.file, from: e.from, to: e.to, shift, exact, earnings });
   }
   return out;
 }
