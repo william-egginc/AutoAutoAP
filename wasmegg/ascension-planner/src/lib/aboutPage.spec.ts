@@ -440,7 +440,7 @@ describe('About and privacy page', () => {
   it('says what the calendar link shows, who can see it, how old it is, how to reset it and when it expires (14 Nov 2026, Jordan OK via the orchestrator)', () => {
     expect(text).toContain('Your calendar link');
     expect(text).toContain('Once you press Get link in Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID (see Your calendar link ).');
-    expect(text).toContain('With Put my plan in my calendar on, the planned times of your plan are also saved online whenever the plan changes (see Your calendar link ).');
+    expect(text).toContain('Once you press Get link in Put my plan in my calendar, the planned times of your plan are also saved online whenever the plan changes (see Your calendar link ).');
     expect(text).toContain('Put my plan in my calendar is ticked to start with, but nothing is shared until you press Get link. Then the planner makes a private link.');
     expect(text).toContain('It shows no player ID, name or save.');
     // 18 Nov 2026 (Jordan: "Yes that's ok", via the orchestrator): the link is also saved, scrambled, so any browser can show it.
@@ -453,6 +453,7 @@ describe('About and privacy page', () => {
     expect(text).toContain('anyone who knows your player ID can make a link for it, as with saved routes and Setup.');
     expect(text).toContain('your calendar may be up to a day behind the planner.');
     expect(text).toContain('Reset link stops every link you made at once.');
+    expect(text).toContain('Unticking Put my plan in my calendar stops every link you made, and it stays off.');
     expect(text).toContain('a link is removed after 90 days in which no calendar app has checked it. The 90 days count from the last check, so a calendar that is still subscribed never expires.');
     // The claim "not even the maintainer" is about the link only, never the planned times.
     expect(text).not.toMatch(/not even the maintainer can see (the|your) (planned|times|plan)/);
