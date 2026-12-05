@@ -33,6 +33,7 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-05T21:00:00Z', note: 'Instant answers now cover more gear at lower TE, including weaker earnings sets from TE 60. The build-up tracker re-times the buys you haven’t made from each newer save. Buys in each check-in are listed in the game’s research order. If a run finishes without being sent to the Leaderboard, it now says so, with Send it now.' },
   { at: '2026-12-05T03:00:00Z', note: 'Put my plan in my calendar now starts ticked in Setup. Nothing is shared and no link is made until you press Get link, and unticking it stops every link.' },
   { at: '2026-12-04T20:00:00Z', note: 'Next step leads with a shift that is due (“Shift to … now”). The build-up tracker no longer says you’re behind on skipped optional buys or check-ins. The first Curiosity stop keeps its Kindness time' },
   { at: '2026-12-04T17:19:03Z', note: 'Right now and My Runs show “Prestige now” on a fresh start and follow your newest save, not the old run’s shift times' },
