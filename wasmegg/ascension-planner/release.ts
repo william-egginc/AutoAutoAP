@@ -33,7 +33,7 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
-  { at: '2026-12-05T18:00:00Z', note: 'Put my plan in my calendar now starts ticked in Setup. Nothing is shared and no link is made until you press Get link, and unticking it stops every link.' },
+  { at: '2026-12-05T03:00:00Z', note: 'Put my plan in my calendar now starts ticked in Setup. Nothing is shared and no link is made until you press Get link, and unticking it stops every link.' },
   { at: '2026-12-04T20:00:00Z', note: 'Next step leads with a shift that is due (“Shift to … now”). The build-up tracker no longer says you’re behind on skipped optional buys or check-ins. The first Curiosity stop keeps its Kindness time' },
   { at: '2026-12-04T17:19:03Z', note: 'Right now and My Runs show “Prestige now” on a fresh start and follow your newest save, not the old run’s shift times' },
   { at: '2026-12-04T17:19:02Z', note: 'A followed route plans to finish your current ascension. A fresh start is offered only if it is over an hour sooner' },
