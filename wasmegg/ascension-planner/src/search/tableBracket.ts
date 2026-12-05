@@ -53,6 +53,10 @@ export interface TableEntry {
   /** On a delivery-set table's entry (R10, 25 Nov 2026): the header fields the form G reads (search/instantGear.ts
    *  `instantGearShift`), written by the set's assembly from the file's header, so the instant answer can score every
    *  such table for the player without downloading it (search/nearestTable.ts). Absent: the table is not scored. */
+  /** On an earnings-set table's entry (Iron's low-artifact table, 5 Dec 2026): the earnings key it is built on
+   *  (tableGear.ts `earningsKey`, `T4C-T4E-T4C-T3R`). Its delivery stamp is a guess, so the nearest-table choice reads
+   *  such an entry only for a player with that key, and never scores it by delivery (search/nearestTable.ts). */
+  earnings?: string;
   formGHeader?: Pick<TableHeader, 'cteBonus' | 'epicResearch' | 'colleggtibleEffects' | 'formG'> & {
     k3: { research: Record<string, number>; delivery: unknown[]; peak: number };
   };

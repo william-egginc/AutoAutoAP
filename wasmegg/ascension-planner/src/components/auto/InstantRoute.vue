@@ -1093,6 +1093,8 @@ import {
   GEAR_RULE,
   deliveryKey,
   deliveryTableFile,
+  earningsKey,
+  earningsTableFile,
   gearStamp,
   gearTableFiles,
   legacyGearTableName,
@@ -3436,6 +3438,9 @@ async function currentTables(): Promise<string | null> {
     // A delivery set's table (23 Nov 2026): a saved answer is worked out again when it comes or changes.
     const dKey = deliveryKey(stamp?.deliveryFull);
     if (dKey) names.push(await deliveryTableFile(dKey));
+    // The table built on their earnings set (5 Dec 2026): a saved answer is worked out again when it comes or changes.
+    const eKey = earningsKey(stamp?.earnings);
+    if (eKey) names.push(await earningsTableFile(eKey));
     names.push(MAXED_TABLE_FILE);
     return tablesIdentity(entries, names);
   } catch {

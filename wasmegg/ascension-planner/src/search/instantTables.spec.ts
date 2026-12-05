@@ -139,3 +139,22 @@ describe('InstantRoute wiring', () => {
     expect(fn).toContain('names.push(MAXED_TABLE_FILE)');
   });
 });
+
+describe('the earnings-set table (Iron, 5 Dec 2026) is part of the identity', () => {
+  const E = 'gear-9e5c6ec8ba0af35c26affbb6.v2.bin';
+  const iron: TableEntry = { file: 'gear-d0ffb081aaaaaaaaaaaaaaaa.bin', aliases: [E], bonus: 80.41, k: 0.9, from: 60, to: 103, simVersion: 'sim5', builtAt: '2026-12-05T01:00:00Z' };
+  const withE = [...names, E];
+  it('listed under its alias, rebuilt or restamped: a saved answer goes stale', () => {
+    const base = tablesIdentity([maxed, ownV1, iron], withE);
+    expect(base).toContain(`${E}=gear-d0ffb081aaaaaaaaaaaaaaaa.bin,`);
+    expect(tablesIdentity([maxed, ownV1], withE)).not.toBe(base);
+    expect(tablesIdentity([maxed, ownV1, { ...iron, builtAt: '2026-12-06T01:00:00Z' }], withE)).not.toBe(base);
+  });
+  it('InstantRoute adds earningsTableFile(earningsKey(stamp.earnings)) to the names it hands tablesIdentity', () => {
+    const s = fs.readFileSync(path.join(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');
+    expect(s).toMatch(/earningsTableFile\(/);
+    expect(s).toMatch(/earningsKey\(stamp\??\.earnings\)/);
+    expect(s).toMatch(/names\.push\([^)]*earningsTableFile/s);
+  });
+});
+

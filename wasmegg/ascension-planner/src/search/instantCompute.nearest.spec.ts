@@ -21,12 +21,13 @@ const LEL: LoadoutSlot[] = [
 ];
 
 let EARN: LoadoutSlot[] = [];
+let DELIV: LoadoutSlot[] = LEL;
 vi.mock('./tableGear', async orig => ({
   ...(await orig<typeof import('./tableGear')>()),
   gearStamp: () => ({
     earnings: EARN,
-    deliveryBare: LEL,
-    deliveryFull: LEL,
+    deliveryBare: DELIV,
+    deliveryFull: DELIV,
     research: {},
     epicResearch: {},
     colleggtibles: {},
@@ -40,7 +41,7 @@ vi.mock('./instantGear', async orig => ({
   ...(await orig<typeof import('./instantGear')>()),
   instantGearShift: (_i: unknown, h: TableHeader) => {
     const geo = h.k3!.peak! / 1000;
-    return { g: 0.5, geo, cap: 99, k: geo, kFull: geo, geoEr: 1, lambda: geo, sigma: geo, parts: { artifacts: 0.5, colleggtibles: 0, lab: 0 } };
+    return { g: (h as unknown as { testG?: number }).testG ?? 0.5, geo, cap: 99, k: geo, kFull: geo, geoEr: 1, lambda: geo, sigma: geo, parts: { artifacts: 0.5, colleggtibles: 0, lab: 0 } };
   },
 }));
 
@@ -91,6 +92,7 @@ const choose = (te: number) =>
 
 beforeEach(async () => {
   EARN = [];
+  DELIV = LEL;
   dFile = await deliveryTableFile('T4L-T4E-T4L');
   // The player's own set's table D (75-149, exact key), a 75-339 one N, and the maxed one (geo 0.666).
   headers = { [MAXED]: hdr(55, 489, 666), [`${BASE}${dFile}`]: hdr(75, 149, 1000), [`${BASE}${N_FILE}`]: hdr(75, 339, 968) };
@@ -209,4 +211,72 @@ describe('chooseInstantTable: a table built on their earnings set (Iron, 5 Dec 2
     const p = parseDeliveryUrl((await choose(90)).url)!;
     expect(p.low.url).toBe(`${BASE}${dFile}`);
   });
+  it('an entry carrying another earnings key is never read for this player, whatever its delivery score', async () => {
+    // Its delivery stamp would be the best match (geo 1, the others move more), so only the key keeps it out.
+    entries[entries.length - 1] = { ...entries[entries.length - 1], earnings: 'T4L-T4L-T4L-T4L', formGHeader: { cteBonus: 80.41, k3: k3(1000) } } as Partial<TableEntry>;
+    headers[`${BASE}${eFile}`] = hdr(60, 103, 1000);
+    EARN = IRON.map(s => (s.artifact.startsWith('T3R') ? { ...s, artifact: 'T4C Tungsten ankh' } : s));
+    entries[1] = entry(dFile, 75, 149, 900);
+    headers[`${BASE}${dFile}`] = hdr(75, 149, 900);
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+  });
+  it('an entry carrying their earnings key is read first, with no help from the file name', async () => {
+    entries[entries.length - 1] = { ...entries[entries.length - 1], file: 'gear-d0ffb081aaaaaaaaaaaaaaaa.bin', aliases: [eFile], earnings: 'T4C-T4E-T4C-T3R' } as Partial<TableEntry>;
+    headers[`${BASE}gear-d0ffb081aaaaaaaaaaaaaaaa.bin`] = headers[`${BASE}${eFile}`];
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).toBe(`${BASE}gear-d0ffb081aaaaaaaaaaaaaaaa.bin`);
+  });
 });
+
+describe('chooseInstantTable: Iron’s own inventory (Tables, 5 Dec 2026): the carpet table is served for his delivery key, but g is about 48 against it', () => {
+  const IRON: LoadoutSlot[] = [
+    { artifact: 'T4C Demeters necklace', stones: [] },
+    { artifact: 'T4E Lunar totem', stones: ['T3 Lunar', 'T3 Lunar'] },
+    { artifact: 'T4C Puzzle cube', stones: [] },
+    { artifact: 'T3R Tungsten ankh', stones: ['T2 Lunar'] },
+  ];
+  const IRON_DELIVERY: LoadoutSlot[] = [
+    { artifact: 'T3E Quantum metronome', stones: [] },
+    { artifact: 'T2E Gusset', stones: [] },
+  ];
+  const CANON = 'gear-d0ffb081aaaaaaaaaaaaaaaa.bin';
+  let eAlias = '';
+  let carpet = '';
+  const withG = (e: Partial<TableEntry>, testG: number): Partial<TableEntry> => ({
+    ...e,
+    formGHeader: { ...(e.formGHeader as object), testG } as never,
+  });
+  beforeEach(async () => {
+    EARN = IRON;
+    DELIV = IRON_DELIVERY;
+    expect(await deliveryTableFile('T3E-X-T2E')).toMatch(/\.v2\.bin$/);
+    carpet = await deliveryTableFile('T3E-X-T2E');
+    eAlias = await earningsTableFile('T4C-T4E-T4C-T3R');
+    // The carpet table (their exact delivery key, bonus 128.71, from 75: its row is TE - 48, below reach), the earnings table (aliased, from 60 to 103, g 2).
+    headers[`${BASE}${carpet}`] = hdr(75, 339, 1000);
+    headers[`${BASE}${CANON}`] = hdr(60, 103, 800);
+    entries.push(withG(entry(carpet, 75, 339, 1000), 48));
+    entries.push(withG({ ...entry(CANON, 60, 103, 800), aliases: [eAlias], earnings: 'T4C-T4E-T4C-T3R' } as Partial<TableEntry>, 2));
+  });
+  it('TE 74 and TE 90: the earnings table, not the carpet one', async () => {
+    for (const te of [74, 90]) {
+      const p = parseDeliveryUrl((await choose(te)).url)!;
+      expect(p.low.url, `TE ${te}`).toBe(`${BASE}${CANON}`);
+    }
+  });
+  it('above TE 103: the normal choice (never the earnings table, never the carpet one below its reach)', async () => {
+    const c = await choose(110);
+    const p = parseDeliveryUrl(c.url);
+    const first = p ? p.low.url : (parseGearShiftUrl(c.url)?.url ?? '');
+    expect(first).not.toBe(`${BASE}${CANON}`);
+    expect(first).not.toBe(`${BASE}${carpet}`);
+  });
+  it('the carpet table is still read for a player whose gear it fits (g small)', async () => {
+    entries[entries.length - 2] = withG(entry(carpet, 75, 339, 1000), 1);
+    entries.pop();
+    const p = parseDeliveryUrl((await choose(90)).url)!;
+    expect(p.low.url).toBe(`${BASE}${carpet}`);
+  });
+});
+

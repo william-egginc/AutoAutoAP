@@ -146,6 +146,50 @@ describe('formGBelowReach: false at row >= the table’s first row', () => {
   });
 });
 
+describe('nearestCandidates: Tables’ earnings entry for Iron (5 Dec 2026), the exact shape', () => {
+  // File = the canonical gear name, alias = the served earnings name (tableGear.ts earningsTableFile), from 60 to 103,
+  // bonus 80.41, formGHeader; `earnings` the earnings key it is built on. Its delivery stamp is a guess (weak board set).
+  const IRON: TableEntry = {
+    file: 'gear-d0ffb081aaaaaaaaaaaaaaaa.bin',
+    aliases: ['gear-9e5c6ec8ba0af35c26affbb6.v2.bin'],
+    bonus: 80.41,
+    k: 0.9,
+    from: 60,
+    to: 103,
+    version: 2,
+    simVersion: 'sim',
+    earnings: 'T4C-T4E-T4C-T3R',
+    formGHeader: { cteBonus: 80.41, k3: { research: { a: 1 }, delivery: [], peak: 1e12 }, epicResearch: {}, colleggtibleEffects: {} },
+  } as TableEntry;
+  const DEL: TableEntry = { ...IRON, file: 'gear-del.v2.bin', aliases: undefined, earnings: undefined, from: 75, to: 339, bonus: 128.7, formGHeader: { ...IRON.formGHeader, cteBonus: 128.7 } } as TableEntry;
+  const base = {
+    maxedFile: 'table-v2.bin',
+    playerFiles: new Set<string>(),
+    simOk: () => true,
+    // Strong earnings against Iron's guessed weak delivery set: it would score far from this player (geo 0.5).
+    shiftOf: (h: TableHeader) => ({ g: 0, geo: h.k3!.peak! === 1e12 && h.cteBonus === 80.41 ? 0.5 : 1, cap: 1, k: 1, kFull: 1, geoEr: 1, lambda: 1, sigma: 1, parts: { artifacts: 0, colleggtibles: 0, lab: 0 } }),
+  };
+  it('the player with that earnings key (by the file name Iron’s page derives): a candidate marked earnings', () => {
+    const c = nearestCandidates([IRON, DEL], { ...base, earningsFiles: new Set(['gear-9e5c6ec8ba0af35c26affbb6.v2.bin']), earningsKey: 'T4C-T4E-T4C-T3R' });
+    expect(c.map(x => [x.file, x.from, x.to, !!x.earnings])).toEqual([['gear-d0ffb081aaaaaaaaaaaaaaaa.bin', 60, 103, true], ['gear-del.v2.bin', 75, 339, false]]);
+  });
+  it('by the key alone (the field), or by the alias alone, too', () => {
+    expect(nearestCandidates([IRON], { ...base, earningsKey: 'T4C-T4E-T4C-T3R' }).map(x => !!x.earnings)).toEqual([true]);
+    expect(nearestCandidates([IRON], { ...base, earningsFiles: new Set(['gear-9e5c6ec8ba0af35c26affbb6.v2.bin']) }).map(x => !!x.earnings)).toEqual([true]);
+  });
+  it('another earnings key, or none: never a candidate, so never scored by delivery', () => {
+    expect(nearestCandidates([IRON, DEL], { ...base, earningsKey: 'T4L-T4L-T4L-T4L' }).map(x => x.file)).toEqual(['gear-del.v2.bin']);
+    expect(nearestCandidates([IRON, DEL], base).map(x => x.file)).toEqual(['gear-del.v2.bin']);
+    expect(nearestCandidates([IRON, DEL], { ...base, earningsKey: null, earningsFiles: new Set() }).map(x => x.file)).toEqual(['gear-del.v2.bin']);
+  });
+  it('then at TE 90 the pick is Iron’s table for him and the delivery table for anyone else', () => {
+    const mine = nearestCandidates([IRON, DEL], { ...base, earningsKey: 'T4C-T4E-T4C-T3R' });
+    expect(pickNearest([...mine, maxed(0.7)], 90)?.file).toBe('gear-d0ffb081aaaaaaaaaaaaaaaa.bin');
+    const other = nearestCandidates([IRON, DEL], { ...base, earningsKey: 'T4L-T4L-T4L-T4L' });
+    expect(pickNearest([...other, maxed(0.7)], 90)?.file).toBe('gear-del.v2.bin');
+  });
+});
+
 describe('pickNearest: a table built on the player’s own earnings set (Iron, 5 Dec 2026)', () => {
   const earn = (file: string, from: number, to: number, geo: number, g = 0): NearestTable => ({
     file,

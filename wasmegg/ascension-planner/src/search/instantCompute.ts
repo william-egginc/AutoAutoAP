@@ -208,6 +208,7 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
     const tables = nearestCandidates(entries, {
       maxedFile,
       playerFiles: new Set(playerFile ? [playerFile] : []),
+      earningsKey: earningsKey(stamp?.earnings),
       earningsFiles: new Set(stamp?.earnings?.length ? [await earningsTableFile(earningsKey(stamp.earnings) as string)] : []),
       simOk: e => !tableSimMismatch(e),
       shiftOf: th => instantGearShift(d.inputs(), th),

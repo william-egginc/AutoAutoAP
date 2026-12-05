@@ -92,6 +92,8 @@ export function nearestCandidates(
     playerFiles: ReadonlySet<string>;
     /** Their earnings key's table name (tableGear.ts `earningsTableFile`), when they have a set. */
     earningsFiles?: ReadonlySet<string>;
+    /** Their earnings key (tableGear.ts `earningsKey`), matched against an entry's `earnings` field. */
+    earningsKey?: string | null;
     simOk: (e: Partial<TableEntry>) => boolean;
     shiftOf: (header: TableHeader) => GearShift | null;
   }
@@ -100,10 +102,15 @@ export function nearestCandidates(
   for (const e of entries) {
     if (!e.file || e.file === o.maxedFile || !e.formGHeader || e.from === undefined || e.to === undefined) continue;
     if (!o.simOk(e)) continue;
+    // An earnings-set table (its delivery stamp is a guess) is a candidate only for the earnings set it is built on,
+    // by its key or by its served name; for anyone else it is never scored by delivery.
+    const earnings =
+      (!!e.earnings && !!o.earningsKey && e.earnings === o.earningsKey) ||
+      [e.file, ...(e.aliases ?? [])].some(n => o.earningsFiles?.has(n));
+    if (e.earnings && !earnings) continue;
     const shift = o.shiftOf(formGHeaderOf(e as Partial<TableEntry> & Pick<TableEntry, 'formGHeader'>));
     if (!shift) continue;
     const exact = [e.file, ...(e.aliases ?? [])].some(n => o.playerFiles.has(n));
-    const earnings = [e.file, ...(e.aliases ?? [])].some(n => o.earningsFiles?.has(n));
     out.push({ file: e.file, from: e.from, to: e.to, shift, exact, earnings });
   }
   return out;
