@@ -92,14 +92,14 @@ describe('BuildUpTracker: the list', () => {
   it('bold lines are bold, research is not', async () => {
     const html = await render('ready');
     expect(html).toMatch(/<span class="font-bold">shift to Kindness<\/span>/);
-    expect(html).toMatch(/<span class="">buy Grav Plating \(17 → 18\), Autonomous Vehicles \(1 → 2\), Crystalline Shelling \(58 → 67\)<\/span>/);
+    expect(html).toMatch(/<span class="">buy Grav Plating \(17 → 18\), Crystalline Shelling \(58 → 67\), Autonomous Vehicles \(1 → 2\)<\/span>/);
   });
   it('a checkbox per check-in line with its label; kept ticks show checked', async () => {
     const key = result.checkIns[1].keys[0];
     const html = await render('ready', { ticks: new Set([key]), summary: trackerSummary(result, new Set([key])) });
     const box = html.match(new RegExp(`<input[^>]*data-testid="buildup-tick-${key.replace(':', '\\:')}"[^>]*>`))?.[0] ?? '';
     expect(box).toContain('checked');
-    expect(box).toContain('aria-label="Done: 8:42 AM · buy Comfortable Nests (0 → 50)');
+    expect(box).toContain('aria-label="Done: 8:42 AM · buy Comfortable Nests (0 → max)');
     expect(html.match(/type="checkbox"/g)?.length).toBeGreaterThan(10);
     // Event and wait lines have no checkbox.
     expect(html).not.toMatch(/aria-label="Done: wait for the sale/);
@@ -187,17 +187,17 @@ describe('BuildUpTracker Phase 2: ticks from the save', () => {
     return props('ready', { ticks: e.ticked, summary: trackerSummary(result, e.ticked), bought: b.lines, tickSource: e.source, saveFit: b.fit, ...over });
   }
   const first = result.lines.find(l => l.kind === 'research')!;
-  const PART = { comfortable_nests: 50, excitable_chickens: 25, bigger_eggs: 1 };
+  const PART = { comfy_nests: 50, excitable_chickens: 25, bigger_eggs: 1 };
 
   it('a partly bought line: "3 of 5 bought" in amber, the bought names struck through (and said for screen readers)', async () => {
     const html = await renderHtml(BuildUpTracker, fromSave(save(PART)));
     const t = textOf(html);
     expect(t.replace(/ ,/g, ',')).toContain(
-      '8:42 AM · buy Comfortable Nests (0 → 50) (bought), Excitable Chickens (0 → max) (bought), Internal Hatchery Expansion (tier 5) (0 → max), Bigger Eggs (0 → 1) (bought), Internal Hatchery Expansion (tier 7) (0 → 5) · offline 5 min · 3 of 5 bought'
+      '8:42 AM · buy Comfortable Nests (0 → max) (bought), Excitable Chickens (0 → max) (bought), Bigger Eggs (0 → 1) (bought), Internal Hatchery Expansion (tier 5) (0 → max), Internal Hatchery Expansion (tier 7) (0 → 5) · offline 5 min · 3 of 5 bought'
     );
     expect(html).toMatch(/<span class="tabular-nums text-amber-800"[^>]*>3 of 5 bought<\/span>/);
     expect(html.match(/class="line-through decoration-slate-400"/g)?.length).toBe(3);
-    expect(html).toMatch(/<span class="line-through decoration-slate-400">Comfortable Nests \(0 → 50\)<span class="sr-only"> \(bought\)<\/span><\/span>/);
+    expect(html).toMatch(/<span class="line-through decoration-slate-400">Comfortable Nests \(0 → max\)<span class="sr-only"> \(bought\)<\/span><\/span>/);
     // Not ticked: the checkbox is empty.
     const box = html.match(new RegExp(`<input[^>]*data-testid="buildup-tick-${first.key.replace(':', '\\:')}"[^>]*>`))![0];
     expect(box).not.toContain('checked');
@@ -209,7 +209,7 @@ describe('BuildUpTracker Phase 2: ticks from the save', () => {
     const html = await renderOpened(fromSave(save({ ...PART, internal_hatchery3: 15, internal_hatchery4: 5 })), s => (s.toggleRun as (y: string) => void)('2026-10-30'));
     const box = html.match(new RegExp(`<input[^>]*data-testid="buildup-tick-${first.key.replace(':', '\\:')}"[^>]*>`))![0];
     expect(box).toContain('checked');
-    expect(box).toMatch(/aria-label="Done: 8:42 AM · buy Comfortable Nests \(0 → 50\), [^"]*, from your save"/);
+    expect(box).toMatch(/aria-label="Done: 8:42 AM · buy Comfortable Nests \(0 → max\), [^"]*, from your save"/);
     expect(html).toMatch(/<label[^>]*title="from your save"/);
     expect(html).toMatch(/<span class="text-green-700"[^>]*>bought<\/span>/);
     expect(textOf(html)).toContain('Build-up tracker 2 of ');
@@ -333,9 +333,9 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
     expect(await render('ready', { result: r })).not.toContain('buildup-buyrule');
   });
   it('a mixed line (sweep and non-sweep buys) marks the sweep names', async () => {
-    const acts = plan.actions.map(a => (a.kind === 'research' && a.id === 'comfortable_nests' ? { ...a, cheap: true as const } : a));
+    const acts = plan.actions.map(a => (a.kind === 'research' && a.id === 'comfy_nests' ? { ...a, cheap: true as const } : a));
     const r = buildUpTracker({ actions: acts, zone: ZONE, hours: HOURS, now: NOW, startEgg: 'curiosity' });
-    expect(textOf(await render('ready', { result: r }))).toContain('buy Comfortable Nests (0 → 50) (cheap sweep), Excitable Chickens (0 → max)');
+    expect(textOf(await render('ready', { result: r }))).toContain('buy Comfortable Nests (0 → max) (cheap sweep), Excitable Chickens (0 → max)');
   });
 
   // R7 (31 Oct 2026): the first check-in all sweep, as on a fresh ascension.
@@ -343,7 +343,7 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
   const sweepActs = plan.actions.map(a => (a.kind === 'research' && a.t <= firstAt ? { ...a, cheap: true as const } : a));
   const sweepResult = buildUpTracker({ actions: sweepActs, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
   const ALL_SWEEP =
-    '8:42 AM · buy Comfortable Nests (0 → 50), Bigger Eggs (0 → 1) (cheap sweep) · offline 5 min';
+    '8:42 AM · buy Comfortable Nests (0 → max), Bigger Eggs (0 → 1) (cheap sweep) · offline 5 min';
   // The fixture's other sweep buys here (Excitable Chickens, the two Internal Hatchery Expansions) are held to the 10:00 am sale: they
   // are research with no earnings value and the sale starts within 3 hours (buildUpTracker.holdsweep.spec.ts).
 
@@ -355,7 +355,7 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
 
   it('an all-sweep line partly bought (ticks from the save): bought names struck, the one mark still at the end', async () => {
     const START = plan.start!;
-    const f: SaveFarm = { ...farmOfStart(START), researchLevels: { comfortable_nests: 50 } };
+    const f: SaveFarm = { ...farmOfStart(START), researchLevels: { comfy_nests: 50 } };
     const b = boughtFromSave({ lines: sweepResult.lines, save: f, start: START, startEgg: 'curiosity' });
     const auto = new Map(sweepResult.lines.filter(l => l.tickable).map(l => [l.key, b.lines.get(l.key)?.auto ?? null] as const));
     const e = effectiveTicks(auto, new Set(), new Set());
@@ -365,10 +365,10 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
     );
     const t = textOf(html).replace(/ ,/g, ',');
     expect(t).toContain(
-      '8:42 AM · buy Comfortable Nests (0 → 50) (bought), Bigger Eggs (0 → 1) (cheap sweep) · offline 5 min · 1 of 2 bought'
+      '8:42 AM · buy Comfortable Nests (0 → max) (bought), Bigger Eggs (0 → 1) (cheap sweep) · offline 5 min · 1 of 2 bought'
     );
     expect(t.match(/cheap sweep/g)).toHaveLength(1);
     expect(html.match(/class="line-through decoration-slate-400"/g)?.length).toBe(1);
-    expect(html).toMatch(/<span class="line-through decoration-slate-400">Comfortable Nests \(0 → 50\)<span class="sr-only"> \(bought\)<\/span><\/span>/);
+    expect(html).toMatch(/<span class="line-through decoration-slate-400">Comfortable Nests \(0 → max\)<span class="sr-only"> \(bought\)<\/span><\/span>/);
   });
 });

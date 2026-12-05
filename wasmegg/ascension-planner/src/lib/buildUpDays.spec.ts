@@ -22,7 +22,7 @@ const none = new Set<string>();
 describe('researchRanges', () => {
   it("a day's research, one range per research, from the level before its first buy to the level after its last", () => {
     const words = researchRanges(fri.lines, none).map(r => r.words);
-    expect(words).toContain('Comfortable Nests (0 → 50)');
+    expect(words).toContain('Comfortable Nests (0 → max)');
     // 8:47 am (58 → 67), 9:01 am (83 → 84): one range.
     expect(words).toContain('Crystalline Shelling (58 → 84)');
     // 9:07 am (17 → 20), 9:35 am (23 → 24), 10:52 pm (35 → 36).
@@ -34,7 +34,7 @@ describe('researchRanges', () => {
     expect(words).toContain('Internal Hatchery Expansion (tier 7) (0 → 5)');
     // Once each, in order of first appearance.
     expect(new Set(words).size).toBe(words.length);
-    expect(words[0]).toBe('Comfortable Nests (0 → 50)');
+    expect(words[0]).toBe('Comfortable Nests (0 → max)');
   });
   it('"max" at the research\'s max level, as the lines say it (lib/buildUpWords.ts)', () => {
     const line = (key: string, part: string, level: number): TrackerLine => ({

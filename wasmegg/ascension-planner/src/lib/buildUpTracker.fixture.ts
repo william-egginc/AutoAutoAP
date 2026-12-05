@@ -18,11 +18,17 @@ export function mt(month: 10 | 11 | 12, day: number, h: number, m: number, s = 0
   return Date.UTC(2026, month - 1, day, h + (mdt ? 6 : 7), m, s) / 1000;
 }
 
+const ID_OF_NAME = new Map([
+  ['Comfortable Nests', 'comfy_nests'],
+  ['Crystalline Shelling', 'chrystal_shells'],
+]);
 const r = (t: number, label: string, from: number, to: number, id?: string): BuildUpAction => ({
   t,
   kind: 'research',
   label,
-  id: id ?? label.toLowerCase().replace(/[^a-z]+/g, '_'),
+  // The game's id for Comfortable Nests and Crystalline Shelling (lib/researches.json), so the first check-in reads in the game's order
+  // (buildUpTracker.ts `researchParts`: an id the data doesn't know goes last); the other names keep their slug.
+  id: id ?? ID_OF_NAME.get(label) ?? label.toLowerCase().replace(/[^a-z]+/g, '_'),
   fromLevel: from,
   level: to,
 });

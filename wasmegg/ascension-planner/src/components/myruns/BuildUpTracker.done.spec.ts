@@ -79,7 +79,7 @@ describe('a done day: one green line that says what was bought', () => {
     expect(b).toMatch(/min-h-\[44px\]/);
     expect(b).toContain('aria-expanded="false"');
     const t = textOf(b);
-    expect(t).toMatch(/^✓ Fri Oct 30 · bought Comfortable Nests \(0 → 50\), /);
+    expect(t).toMatch(/^✓ Fri Oct 30 · bought Comfortable Nests \(0 → max\), /);
     expect(t).toContain('Crystalline Shelling (58 → 84)');
     expect(t).toContain('Atomic Purification (17 → 36)');
     expect(t).toContain('; prestige: start the ascension on Curiosity (earnings set on), shift to Kindness, 14 Hyperloop Trains (slots 1-14), cars to 5');
@@ -139,7 +139,7 @@ describe('today: the done run in one line, the rest as it was, the cap on lines 
     expect(b).toMatch(/min-h-\[44px\]/);
     expect(b).toContain('aria-expanded="false"');
     expect(textOf(b)).toBe(
-      '✓ Bought 8:41 AM to 9:01 AM: Comfortable Nests (0 → 50), Excitable Chickens (0 → max), Internal Hatchery Expansion (tier 5) (0 → max), Bigger Eggs (0 → 1), Internal Hatchery Expansion (tier 7) (0 → 5), Grav Plating (17 → 18), Autonomous Vehicles (1 → 2), Crystalline Shelling (58 → 84), Telepathic Will (10 → 11); prestige: start the ascension on Curiosity (earnings set on), shift to Kindness ›'
+      '✓ Bought 8:41 AM to 9:01 AM: Comfortable Nests (0 → max), Excitable Chickens (0 → max), Bigger Eggs (0 → 1), Internal Hatchery Expansion (tier 5) (0 → max), Internal Hatchery Expansion (tier 7) (0 → 5), Grav Plating (17 → 18), Crystalline Shelling (58 → 84), Autonomous Vehicles (1 → 2), Telepathic Will (10 → 11); prestige: start the ascension on Curiosity (earnings set on), shift to Kindness ›'
     );
     const sec = section(html, '2026-10-30');
     for (const k of run) expect(sec).not.toContain(`data-testid="buildup-tick-${k}"`);
@@ -173,7 +173,7 @@ describe('Compact', () => {
   it('a done day: the same green line; a tap jumps to List with the day open', async () => {
     const all = new Set(boxedOf(0));
     const html = await render(all);
-    expect(textOf(button(html, 'buildup-doneday-2026-10-30'))).toMatch(/^✓ Fri Oct 30 · bought Comfortable Nests \(0 → 50\)/);
+    expect(textOf(button(html, 'buildup-doneday-2026-10-30'))).toMatch(/^✓ Fri Oct 30 · bought Comfortable Nests \(0 → max\)/);
     expect(html).not.toContain('data-testid="buildup-cday-2026-10-30"');
     const jumped = await render(all, call('openDoneDay', '2026-10-30'));
     expect(jumped).toMatch(/aria-pressed="true"[^>]*data-testid="buildup-view-list"/);
@@ -184,12 +184,12 @@ describe('Compact', () => {
     const run = new Set(boxed.slice(0, 5).map(l => l.key));
     const html = await render(run);
     const block = html.match(/<section[^>]*data-testid="buildup-cday-2026-10-30"[\s\S]*?<\/section>/)![0];
-    expect(textOf(button(block, 'buildup-crun-2026-10-30'))).toMatch(/^✓ Bought so far: Comfortable Nests \(0 → 50\), .*Crystalline Shelling \(58 → 84\), Telepathic Will \(10 → 11\); prestige: start the ascension on Curiosity \(earnings set on\), shift to Kindness ›$/);
+    expect(textOf(button(block, 'buildup-crun-2026-10-30'))).toMatch(/^✓ Bought so far: Comfortable Nests \(0 → max\), .*Crystalline Shelling \(58 → 84\), .*Telepathic Will \(10 → 11\); prestige: start the ascension on Curiosity \(earnings set on\), shift to Kindness ›$/);
     const t = textOf(block);
     expect(t).toContain('Still to buy');
     // What is left: the ranges after the run, and its chips not repeated.
     expect(t).toContain('Atomic Purification (17 → 36)');
-    expect(t).not.toMatch(/Comfortable Nests \(0 → 50\)(?![\s\S]*Bought so far)[\s\S]*Comfortable Nests/);
+    expect(t).not.toMatch(/Comfortable Nests \(0 → max\)(?![\s\S]*Bought so far)[\s\S]*Comfortable Nests/);
     expect([...block.matchAll(/data-testid="buildup-chip"[^>]*>([\s\S]*?)<\/li>/g)].map(m => textOf(m[1]))).not.toContain('✓ shift to Kindness (done)');
   });
 });

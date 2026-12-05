@@ -49,11 +49,13 @@ const manualRanges = (s: string) =>
 const oracle = (s: string) => manualRanges(s).replace(/\*\*/g, '');
 
 describe('buildUpTracker: the oracle format (section D)', () => {
+  // A research line reads in the game's order since 5 Dec 2026 (buildUpTracker.order.spec.ts): the oracle's 8:47 AM line is
+  // written here with Crystalline Shelling (tier 12) before Autonomous Vehicles; the buys, the times and the ranges are the oracle's.
   const r = run();
   const all = texts(r);
 
   it.each([
-    '8:47 AM · buy Grav Plating 18, Autonomous Vehicles 2, Crystalline Shelling 59-67 · offline 14 min',
+    '8:47 AM · buy Grav Plating 18, Crystalline Shelling 59-67, Autonomous Vehicles 2 · offline 14 min',
     '9:01 AM · buy Crystalline Shelling 84, Telepathic Will 11',
     '9:01 AM · **shift to Kindness** · offline 1 min',
     '9:02 AM · **buy 14 Hyperloop Trains (slots 1-14), cars to 5** · offline 1 min',
@@ -90,15 +92,15 @@ describe('buildUpTracker: the oracle format (section D)', () => {
   });
 
   it("the oracle's research ranges in the Manual Planner's form", () => {
-    expect(oracle('8:47 AM · buy Grav Plating 18, Autonomous Vehicles 2, Crystalline Shelling 59-67 · offline 14 min')).toBe(
-      '8:47 AM · buy Grav Plating (17 → 18), Autonomous Vehicles (1 → 2), Crystalline Shelling (58 → 67) · offline 14 min'
+    expect(oracle('8:47 AM · buy Grav Plating 18, Crystalline Shelling 59-67, Autonomous Vehicles 2 · offline 14 min')).toBe(
+      '8:47 AM · buy Grav Plating (17 → 18), Crystalline Shelling (58 → 67), Autonomous Vehicles (1 → 2) · offline 14 min'
     );
     expect(oracle('9:02 AM · **buy 14 Hyperloop Trains (slots 1-14), cars to 5** · offline 1 min')).toBe('9:02 AM · buy 14 Hyperloop Trains (slots 1-14), cars to 5 · offline 1 min');
   });
 
   it('merges research per check-in, tiers apart, plan order', () => {
     expect(all).toContain(
-      '8:42 AM · buy Comfortable Nests (0 → 50), Excitable Chickens (0 → max), Internal Hatchery Expansion (tier 5) (0 → max), Bigger Eggs (0 → 1), Internal Hatchery Expansion (tier 7) (0 → 5) · offline 5 min'
+      '8:42 AM · buy Comfortable Nests (0 → max), Excitable Chickens (0 → max), Bigger Eggs (0 → 1), Internal Hatchery Expansion (tier 5) (0 → max), Internal Hatchery Expansion (tier 7) (0 → 5) · offline 5 min'
     );
   });
 

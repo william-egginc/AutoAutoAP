@@ -271,16 +271,16 @@ describe('the fixture plan: a fresh save only ADDS ticks', () => {
   const start = plan.start!;
   // Saves through the build-up, each further on than the last.
   const saves: SaveFarm[] = [
-    { ...farmOfStart(start), researchLevels: { comfortable_nests: 50, excitable_chickens: 25 } },
+    { ...farmOfStart(start), researchLevels: { comfy_nests: 50, excitable_chickens: 25 } },
     {
       ...farmOfStart(start),
       egg: 'curiosity',
-      researchLevels: { comfortable_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1 },
+      researchLevels: { comfy_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1 },
     },
     {
       ...farmOfStart(start),
       egg: 'kindness',
-      researchLevels: { comfortable_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1, grav_plating: 18, autonomous_vehicles: 2, crystalline_shelling: 84, telepathic_will: 11 },
+      researchLevels: { comfy_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1, grav_plating: 18, autonomous_vehicles: 2, chrystal_shells: 84, telepathic_will: 11 },
       vehicles: Array.from({ length: 14 }, () => ({ vehicleId: 11, trainLength: 5 })),
     },
   ];

@@ -50,6 +50,7 @@
  */
 import type { BuildUpAction } from '@/search/buildUpActions';
 import type { PlanItem } from './buildUpBought';
+import { allResearches } from 'lib';
 import type { Availability } from '@/search/availability';
 import { isAvailable, nextAvailable } from '@/search/availability';
 import { isConstrained } from '@/search/availabilitySchedule';
@@ -262,6 +263,22 @@ const setName = (a: BuildUpAction): string => (a.id === 'elr' ? 'ELR' : a.id ===
 /** Two research items share the name "Internal Hatchery Expansion": they are told apart by their tier. */
 const RESEARCH_TIER: Record<string, number> = { internal_hatchery3: 5, internal_hatchery4: 7 };
 
+/** The game's order for a research id (lib/researches.json): the common research by tier, then serial_id (the in-game
+ *  screen reads Tier 5 as serial_id 20-24); the epic research (serial_id 57-78, no tier) after it by serial_id; null for an
+ *  id the data doesn't know (it goes last). Jordan, 5 Dec 2026, after Joo's grouping. */
+const GAME_ORDER: ReadonlyMap<string, [number, number, number]> = new Map(
+  (allResearches as readonly { id: string; type: string; tier?: number; serial_id: number }[]).map(r => [
+    r.id,
+    r.type === 'epic' ? [1, 0, r.serial_id] : [0, r.tier ?? 0, r.serial_id],
+  ])
+);
+function gameOrder(a: string, b: string): number {
+  const x = GAME_ORDER.get(a);
+  const y = GAME_ORDER.get(b);
+  if (!x || !y) return x ? -1 : y ? 1 : 0;
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
 /** '1-14', '1-3, 5', '17'. Sorted, de-duplicated. */
 export function rangeWords(ns: readonly number[]): string {
   const s = [...new Set(ns)].sort((a, b) => a - b);
@@ -307,6 +324,9 @@ export function researchParts(
       cur.cheap = cur.cheap && a.cheap === true;
     }
   }
+  // The game's order inside the line (display only: the same buys, the same time). `items`, `sweep` and `text` are all
+  // made from this list, so they move together; the sort is stable, so unknown ids keep the order they came in.
+  order.sort(gameOrder);
   return order.map(k => {
     const r = by.get(k)!;
     // From the level before the first buy (`lo` is the first level bought) to the last: the Manual Planner's range,

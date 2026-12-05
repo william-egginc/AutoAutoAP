@@ -241,7 +241,7 @@ const farmWith = (levels: Record<string, number>, over: Partial<SaveFarm> = {}):
   researchLevels: levels,
   ...over,
 });
-const FIRST_LINE = { comfortable_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1 };
+const FIRST_LINE = { comfy_nests: 50, excitable_chickens: 25, internal_hatchery3: 15, internal_hatchery4: 5, bigger_eggs: 1 };
 
 describe('useBuildUpTracker Phase 2: ticks from the save, the player\'s override', () => {
   async function ready(save: SaveFarm | null) {
@@ -266,7 +266,7 @@ describe('useBuildUpTracker Phase 2: ticks from the save, the player\'s override
     scope.stop();
   });
   it('a newer save only adds ticks', async () => {
-    const { r, t, scope } = await ready(farmWith({ comfortable_nests: 50 }));
+    const { r, t, scope } = await ready(farmWith({ comfy_nests: 50 }));
     const before = new Set(t.ticks.value);
     (r as unknown as { saveFarm: { value: SaveFarm } }).saveFarm.value = farmWith(FIRST_LINE);
     r.saveSeconds.value = mt(10, 30, 12, 30);

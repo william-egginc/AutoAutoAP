@@ -63,7 +63,7 @@ describe('research ranges: the Manual Planner form', () => {
 
   it('a merged line names each item once with its range, in order', () => {
     const items = [
-      ...Array.from({ length: 7 }, (_, i) => buy('comfortable_nests', 'Comfortable Nests', i, i + 1)),
+      ...Array.from({ length: 7 }, (_, i) => buy('comfy_nests', 'Comfortable Nests', i, i + 1)),
       buy('excitable_chickens', 'Excitable Chickens', 0, 1),
     ];
     expect(researchWords(items, none)).toBe('Comfortable Nests (0 → 7), Excitable Chickens (0 → 1)');
@@ -71,10 +71,10 @@ describe('research ranges: the Manual Planner form', () => {
 
   it('an all-sweep line: one "(cheap sweep)" at its end, after the last range', () => {
     const items = [
-      ...Array.from({ length: 50 }, (_, i) => buy('comfortable_nests', 'A', i, i + 1, true)),
+      ...Array.from({ length: 50 }, (_, i) => buy('comfy_nests', 'A', i, i + 1, true)),
       ...Array.from({ length: 25 }, (_, i) => buy('excitable_chickens', 'B', i, i + 1, true)),
     ];
-    expect(`buy ${researchWords(items, none)}`).toBe('buy A (0 → 50), B (0 → max) (cheap sweep)');
+    expect(`buy ${researchWords(items, none)}`).toBe('buy A (0 → max), B (0 → max) (cheap sweep)');
     expect(CHEAP_SWEEP_MARK).toBe(' (cheap sweep)');
   });
 
@@ -191,19 +191,19 @@ describe('the max level reads "max"', () => {
       [
         buy('enlightened_chickens', 'Enlightened Chickens', 102, 103),
         ...Array.from({ length: 47 }, (_, i) => buy('enlightened_chickens', 'Enlightened Chickens', 103 + i, 104 + i)),
-        buy('comfortable_nests', 'Comfortable Nests', 40, 41),
+        buy('comfy_nests', 'Comfortable Nests', 40, 41),
         buy('internal_hatchery3', 'Internal Hatchery Expansion', 14, 15),
         buy('bigger_eggs', 'Bigger Eggs', 0, 1),
       ],
       none
     );
     expect(ps.map(p => p.text)).toEqual([
-      'Enlightened Chickens (102 → max)',
       'Comfortable Nests (40 → 41)',
-      'Internal Hatchery Expansion (14 → max)',
       'Bigger Eggs (0 → 1)',
+      'Internal Hatchery Expansion (14 → max)',
+      'Enlightened Chickens (102 → max)',
     ]);
-    expect(ps.map(p => p.level)).toEqual([150, 41, 15, 1]);
+    expect(ps.map(p => p.level)).toEqual([41, 1, 15, 150]);
     // The tier names of the two Internal Hatchery Expansions in one line: each its own max.
     const both = researchParts(
       [

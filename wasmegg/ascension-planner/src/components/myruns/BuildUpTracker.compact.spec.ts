@@ -119,7 +119,7 @@ describe('Compact: a day at a glance', () => {
     expect(ranges(b)).toContain('✓ Crystalline Shelling (58 → 84) (bought)');
     // Grav Plating shares the ticked 8:47 am line: done too. Comfortable Nests' line isn't ticked.
     expect(ranges(b)).toContain('✓ Grav Plating (17 → 18) (bought)');
-    expect(ranges(b)).toContain('Comfortable Nests (0 → 50)');
+    expect(ranges(b)).toContain('Comfortable Nests (0 → max)');
     expect(chips(b)).toContain('✓ shift to Kindness (done)');
     expect(b).toMatch(/<li[^>]*class="[^"]*text-slate-600[^"]*"[^>]*data-testid="buildup-range"[^>]*>\s*<span aria-hidden="true"[^>]*>✓<\/span>/);
   });
