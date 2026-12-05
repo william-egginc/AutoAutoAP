@@ -74,7 +74,7 @@ describe('privacy words', () => {
 describe('calendar tip line (shown only while the calendar feed is on)', () => {
   it('is its own line, not in the always-on tip', () => {
     expect(PRIVACY_TIP_CALENDAR_LINE).toBe(
-      'If you turn on Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID.'
+      'Once you press Get link in Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID.'
     );
     expect(PRIVACY_TIP_LINES).not.toContain(PRIVACY_TIP_CALENDAR_LINE);
   });

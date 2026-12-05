@@ -439,9 +439,9 @@ describe('About and privacy page', () => {
   });
   it('says what the calendar link shows, who can see it, how old it is, how to reset it and when it expires (14 Nov 2026, Jordan OK via the orchestrator)', () => {
     expect(text).toContain('Your calendar link');
-    expect(text).toContain('If you turn on Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID (see Your calendar link ).');
+    expect(text).toContain('Once you press Get link in Put my plan in my calendar, the planned times and short titles of your shifts, buys and ascensions are also saved online, under a scrambled key that is not your player ID (see Your calendar link ).');
     expect(text).toContain('With Put my plan in my calendar on, the planned times of your plan are also saved online whenever the plan changes (see Your calendar link ).');
-    expect(text).toContain('If you turn on Put my plan in my calendar, the planner makes a private link.');
+    expect(text).toContain('Put my plan in my calendar is ticked to start with, but nothing is shared until you press Get link. Then the planner makes a private link.');
     expect(text).toContain('It shows no player ID, name or save.');
     // 18 Nov 2026 (Jordan: "Yes that's ok", via the orchestrator): the link is also saved, scrambled, so any browser can show it.
     expect(text).toContain('anyone who has the link, so treat it like a password. We also keep a scrambled copy of it (see Where the link is saved).');
