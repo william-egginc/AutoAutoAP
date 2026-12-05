@@ -8,7 +8,8 @@
  *     the closed fold's hint is the plan's, spec-buildup-storage): `buildUpWanted`
  *     below is the switch useNowPage hands to useCurrentSim. The first plan of an ascension is kept per account
  *     (lib/buildUpTracker.ts `writeAnchoredPlan`): tied to the save it was worked out from, so a newer save never
- *     re-plans (Re-plan is Phase 2).
+ *     re-plans (Re-plan is Phase 2). Its TIMES are re-timed on every newer save (4 Dec 2026, lib/buildUpRetime.ts): the
+ *     plan is asked for once more per save, and its unbought buys take that save's times; buys, order and anchor stay.
  *   - THE FOLD. Closed by default, open while building: once per account and ascension, then the player's close holds
  *     (lib/buildUpTracker.ts `trackerFoldOpen`).
  *   - TICKS. Phase 2: from the SAVE (lib/buildUpBought.ts): a line whose items the save holds is ticked by itself, so a
@@ -66,6 +67,7 @@ import {
 } from '@/lib/buildUpBought';
 import { notePlanKept, noteTicksChange, syncedSlots, trackerSyncVersion } from './useTrackerSync';
 import { pruneTrackerKeys } from '@/lib/trackerPrune';
+import { carryTicksByItem, retimePlan } from '@/lib/buildUpRetime';
 
 /**
  * The switch useNowPage hands to useCurrentSim as `wantBuildUp`: on while a tracker on screen wants a plan. One for
@@ -327,11 +329,29 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       (!plan.value || replanning.value) &&
       !(freshBuysNothing.value && !replanning.value)
   );
+  /**
+   * A KEPT PLAN DUE FOR A RE-TIME (4 Dec 2026): the save on screen is newer than the one the kept plan's times were last
+   * worked from (its anchor save, or `retimedFrom`). The plan is asked for again, for the leg's run that is going to be made
+   * for this save anyway (useNowPage `simRequest`: one run, with the plan kept in it when this switch is on). Best effort:
+   * no 'working', no 'failed', no stall bound; the kept plan stays as it is on screen and a failed run leaves it so.
+   */
+  const retimeDue = computed(() => {
+    const a = plan.value;
+    return (
+      !!a &&
+      !replanning.value &&
+      !finishChosen.value &&
+      i.building.value &&
+      i.hasSave.value &&
+      i.followed.value &&
+      i.saveSeconds.value > (a.plan.retimedFrom ?? a.saveSeconds)
+    );
+  });
   const me = {};
   watch(
-    wanted,
+    () => wanted.value || retimeDue.value,
     w => {
-      buildUpLog(`tracker wants the plan: ${w ? 'yes' : 'no'}`);
+      buildUpLog(`tracker wants the plan: ${w ? (wanted.value ? 'yes' : 'yes, to re-time the kept one') : 'no'}`);
       if (w) wanting.add(me);
       else wanting.delete(me);
       buildUpWanted.value = wanting.size > 0;
@@ -365,23 +385,23 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
     const zone = i.zone.value;
     const hours = JSON.parse(hoursKey.value) as Availability | null;
     const now = today.value.at;
-    return markRaw(
-      perfStep('buildUpTracker', () =>
-        buildUpTracker({
-          actions: a.plan.actions,
-          zone,
-          hours,
-          siloSeconds: a.plan.siloSeconds,
-          startSilos: a.plan.start?.siloCount ?? null,
-          startEgg: a.plan.start?.egg ?? null,
-          saleCount: a.plan.saleCount ?? null,
-          variantKey: a.plan.variantKey,
-          startLevels: a.plan.start?.researchLevels ?? null,
-          now,
-        })
-      )
-    );
+    return markRaw(perfStep('buildUpTracker', () => listFor(a.plan, zone, hours, now)));
   });
+  /** A plan's list with this page's zone, hours and day: what `result` shows, and what a re-time compares. */
+  function listFor(p: BuildUpPlan, zone: string, hours: Availability | null, now: number): TrackerResult {
+    return buildUpTracker({
+      actions: p.actions,
+      zone,
+      hours,
+      siloSeconds: p.siloSeconds,
+      startSilos: p.start?.siloCount ?? null,
+      startEgg: p.start?.egg ?? null,
+      saleCount: p.saleCount ?? null,
+      variantKey: p.variantKey,
+      startLevels: p.start?.researchLevels ?? null,
+      now,
+    });
+  }
 
   /** Where a research tier unlocks in this plan (lib/buildUpTiers.ts; spec-tierunlock): from the plan's start levels and the
    *  list's research lines. Empty for a plan kept without its start. */
@@ -549,6 +569,38 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
     replanning.value = false;
     replanError.value = '';
   }
+  /**
+   * RE-TIMED ON EVERY NEWER SAVE (4 Dec 2026, Jordan): the plan the simulator made for the newest save (`i.fresh`, asked
+   * for by `retimeDue`) gives the kept plan's unbought buys their times (lib/buildUpRetime.ts); the buys,
+   * their order, the anchor and the bought lines stay. Once per save (`retimedFrom`), written once; the player's ticks move
+   * with their buys. Not synced: another device re-times from its own newest save. The Re-plan button is as before.
+   */
+  watch(
+    [i.fresh, ascKey],
+    ([p]) => {
+      const old = plan.value;
+      const acct = i.account.value;
+      const k = ascKey.value;
+      if (replanning.value || !p || !old || !acct || k === null || p === old.plan) return;
+      const from = p.from?.backupTime ?? i.saveSeconds.value;
+      if (!(from > (old.plan.retimedFrom ?? old.saveSeconds))) return;
+      // Stamped with the save even when nothing moves (on plan, or nothing in common): the plan is not asked for again for it.
+      const timed = perfStep('retimePlan', () => retimePlan(old.plan, p.from ? p : { ...p, from: { backupTime: from } }));
+      const zone = i.zone.value;
+      const hours = JSON.parse(hoursKey.value) as Availability | null;
+      const day = today.value.at;
+      const was = result.value?.lines.filter(l => l.tickable) ?? listFor(old.plan, zone, hours, day).lines.filter(l => l.tickable);
+      const a: KeptPlan = { ...old, plan: timed.plan };
+      const now = listFor(a.plan, zone, hours, day).lines.filter(l => l.tickable);
+      const kept = carryTicksByItem(overrides.value, was, now);
+      const stored = perfStep('writeAnchoredPlan', () => writeAnchoredPlan(acct, a));
+      if (!stored) dropAnchoredPlan(acct);
+      buildUpLog(`tracker plan re-timed from the save at ${from} (${timed.moved} of ${timed.matched} buys moved, ${stored ? 'stored' : 'not stored'})`);
+      anchored.value = keep(a);
+      if (timed.moved > 0 && overrides.value.on.size + overrides.value.off.size > 0) saveOverrides(kept.on, kept.off);
+    },
+    { immediate: true }
+  );
   /** Off-plan buys in words for the strip ('Comfortable Nests 51'): research by name, the rest by kind. */
   const offPlanWords = computed(() => (offer.value?.offPlan ?? []).map(offPlanWord));
 

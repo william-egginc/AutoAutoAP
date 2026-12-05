@@ -119,6 +119,9 @@ export interface BuildUpPlan {
    *  simulation's own inputs held them, so the tracker anchors on them rather than on whatever save the page holds
    *  when it keeps the plan (composables/useCurrentSim.ts sets it). Absent on plans worked out before. */
   from?: { backupTime: number; farm?: import('@/lib/buildUpBought').SaveFarm };
+  /** The newest save the plan's unbought lines were last re-timed from (lib/buildUpRetime.ts, 4 Dec 2026): its backup time.
+   *  A save no newer than this (or than `from`) is not used again. Absent on a plan never re-timed. */
+  retimedFrom?: number;
 }
 
 /** What search/leg.ts `LegResult.buildUp` (and search/types.ts `LegSummary.buildUp`) carries for one
