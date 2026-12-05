@@ -234,6 +234,33 @@ describe('.v2 names (an own or gear table of version 2 beside the version 1 one 
   });
 });
 
+describe('prefetchPlan: a table built on their earnings set (Iron, 5 Dec 2026)', () => {
+  const withEarnings: TableEntry[] = [
+    ...entries,
+    { file: 'gear-iron.v2.bin', bonus: 80.41, k: 0.9, from: 60, to: 303, aliases: ['gear-eiron.v2.bin'], simVersion: SIM_VERSION },
+    { file: 'gear-lel.v2.bin', bonus: 128.71, k: 0.9437, from: 60, aliases: ['gear-dlel.v2.bin'], simVersion: SIM_VERSION },
+  ];
+  const player = { bonus: 80, k: 0.95 };
+  it('the earnings table under its alias and the maxed one, before the delivery table: what the instant answer reads first', () => {
+    expect(
+      prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 80 })
+    ).toEqual(['gear-eiron.v2.bin', 'table-v2.bin']);
+  });
+  it('an own or exact gear table still comes first', () => {
+    expect(
+      prefetchPlan({ entries: withEarnings, own: null, gear: 'gear-mine.bin', earnings: 'gear-eiron.v2.bin', player, te: 130 })
+    ).toEqual(['gear-mine.bin', 'table-v2.bin']);
+  });
+  it('above its last TE, or not listed: the delivery table, as before', () => {
+    expect(
+      prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 350 })
+    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+    expect(
+      prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-ezzz.v2.bin', player, te: 80 })
+    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+  });
+});
+
 describe('the composables pass the save\'s delivery-set table (QA batch 11, 24 Nov 2026)', () => {
   const src = (f: string) => readFileSync(join(__dirname, '../composables', f), 'utf8');
   it('useTablePrefetch: the delivery table file from the stamp, into prefetchPlan', () => {
@@ -247,5 +274,11 @@ describe('the composables pass the save\'s delivery-set table (QA batch 11, 24 N
     expect(s).toMatch(/deliveryTableFile\(/);
     expect(s).toMatch(/deliveryKey\(stamp\??\.deliveryFull\)/);
     expect(s).toMatch(/gearCoverage\(entries, own, gear, delivery\)/);
+  });
+  it('useTablePrefetch: the earnings table file from the stamp, into prefetchPlan', () => {
+    const s = src('useTablePrefetch.ts');
+    expect(s).toMatch(/earningsTableFile\(/);
+    expect(s).toMatch(/earningsKey\(stamp\??\.earnings\)/);
+    expect(s).toMatch(/prefetchPlan\(\{[^}]*\bearnings\b/);
   });
 });

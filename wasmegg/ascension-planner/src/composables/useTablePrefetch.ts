@@ -10,7 +10,7 @@ import { useInitialStateStore } from '@/stores/initialState';
 import { cteFromArtifacts } from 'lib/virtue';
 import { equippedArtifactsToLibArtifacts } from 'lib/planners/artifacts/utils';
 import { instantDeliveryScale } from '@/search/leg';
-import { deliveryKey, deliveryTableFile, gearStamp, gearTableFiles, ownTableNames } from '@/search/tableGear';
+import { deliveryKey, deliveryTableFile, earningsKey, earningsTableFile, gearStamp, gearTableFiles, ownTableNames } from '@/search/tableGear';
 import { prefetchAllowed, prefetchFiles, prefetchPlan } from '@/search/tablePrefetch';
 import { MAXED_TABLE_FILE, type TableEntry } from '@/search/tableBracket';
 import type { TableHeader } from '@/search/precomputedTable';
@@ -60,15 +60,18 @@ export function useTablePrefetch(): void {
       // The table built on their delivery set, under its alias: what the answer reads when no gear table is listed.
       const dKey = deliveryKey(stamp?.deliveryFull);
       const delivery = dKey ? await deliveryTableFile(dKey) : null;
+      // The table built on their earnings set, read before it (Iron, 5 Dec 2026).
+      const eKey = earningsKey(stamp?.earnings);
+      const earningsFile = eKey ? await earningsTableFile(eKey) : null;
       const own = await ownTableNames(id);
-      const key = `${own[0]}|${gear?.[0] ?? ''}|${delivery ?? ''}`;
+      const key = `${own[0]}|${gear?.[0] ?? ''}|${delivery ?? ''}|${earningsFile ?? ''}`;
       if (done().includes(key)) return;
       markDone(key);
       const player = {
         bonus: earnings ? cteFromArtifacts(equippedArtifactsToLibArtifacts(earnings)) : 0,
         k: instantDeliveryScale(inputs, k3),
       };
-      await prefetchFiles(base, prefetchPlan({ entries, own, gear, delivery, player, te }));
+      await prefetchFiles(base, prefetchPlan({ entries, own, gear, delivery, earnings: earningsFile, player, te }));
     } catch {
       // A prefetch that fails changes nothing: the panel fetches what it needs when it opens.
     } finally {

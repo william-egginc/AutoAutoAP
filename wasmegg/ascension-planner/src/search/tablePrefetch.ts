@@ -23,6 +23,9 @@ export function prefetchPlan(o: {
    *  have a delivery key: what the instant answer reads when no own or gear table is listed (QA batch 11, 24 Nov 2026:
    *  without it the neighbours below were fetched for nothing, as the answer then skips them). */
   delivery?: string | null;
+  /** The file of the table built on their earnings set, under its alias (tableGear.ts `earningsTableFile`; Iron, 5 Dec
+   *  2026): read before the delivery-set ones, so it is fetched first. */
+  earnings?: string | null;
   /** Their earnings bonus and delivery k, for the nearest tables; null when unknown. */
   player: Gear | null;
   te: number;
@@ -37,6 +40,7 @@ export function prefetchPlan(o: {
   const listed = (f: string) => usable.some(e => e.file === f || e.aliases?.includes(f));
   const gear = list(o.gear).find(listed);
   if (gear) return [gear, MAXED_TABLE_FILE];
+  if (o.earnings && listed(o.earnings)) return [o.earnings, MAXED_TABLE_FILE];
   if (o.delivery && listed(o.delivery)) return [o.delivery, MAXED_TABLE_FILE];
   const out = [MAXED_TABLE_FILE];
   if (o.player && !isMaxed(o.player)) {
