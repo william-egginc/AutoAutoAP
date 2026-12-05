@@ -29,7 +29,7 @@ import type { BuildUpPlan } from '@/search/buildUpActions';
 import { getResearchById } from '@/calculations/commonResearch';
 import type { Availability } from '@/search/availability';
 import { BUILDUP_PLAN_KEY } from '@/lib/followSim';
-import { buildUpLog, perfStep } from '@/lib/buildUpDebug';
+import { buildUpLog, maskIds, perfStep } from '@/lib/buildUpDebug';
 import { trackerCapReason } from '@/lib/buildUpWords';
 import {
   anchoredPlanCurrent,
@@ -131,6 +131,10 @@ export interface BuildUpTrackerInputs {
   /** A1 CHOICE (spec-a1choice, useNowPage `a1Finish`): Right now follows finishing without buying while a build-up
    *  exists, picked by the player ('picked') or as the sooner ('default'); null or absent: not. */
   finishChosen?: Ref<'picked' | 'default' | null>;
+  /** The simulation request's key on screen (useNowPage `simKey`: account, save, route and setup), null when none is asked.
+   *  The kept plan is re-timed again when it differs from the one its times were worked out under (4 Dec 2026, a Setup change
+   *  on the same save). Absent: only a newer save re-times. */
+  simKey?: Ref<string | null>;
 }
 
 /**
@@ -344,9 +348,20 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       i.building.value &&
       i.hasSave.value &&
       i.followed.value &&
-      i.saveSeconds.value > (a.plan.retimedFrom ?? a.saveSeconds)
+      (i.saveSeconds.value > (a.plan.retimedFrom ?? a.saveSeconds) || keyDue(a.plan))
     );
   });
+  /**
+   * THE SAME SAVE UNDER ANOTHER SETUP (4 Dec 2026): the request key holds the setup the plan is simulated under (hours, time off,
+   * no-prestige days), so a key unlike the one the kept plan's times were worked out under is a plan for a Setup the times
+   * were not made for. A plan stamped by the first build (its save, no key) counts as due once the key is known; one never
+   * re-timed (no `retimedFrom`) is the anchor's own plan and is not asked for.
+   */
+  function keyDue(p: BuildUpPlan): boolean {
+    const k = i.simKey?.value;
+    if (!k) return false;
+    return p.retimedKey !== undefined ? p.retimedKey !== k : p.retimedFrom !== undefined;
+  }
   const me = {};
   watch(
     () => wanted.value || retimeDue.value,
@@ -583,9 +598,12 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       const k = ascKey.value;
       if (replanning.value || !p || !old || !acct || k === null || p === old.plan) return;
       const from = p.from?.backupTime ?? i.saveSeconds.value;
-      if (!(from > (old.plan.retimedFrom ?? old.saveSeconds))) return;
-      // Stamped with the save even when nothing moves (on plan, or nothing in common): the plan is not asked for again for it.
-      const timed = perfStep('retimePlan', () => retimePlan(old.plan, p.from ? p : { ...p, from: { backupTime: from } }));
+      const stamp = old.plan.retimedFrom ?? old.saveSeconds;
+      // A save newer than the one it was timed from, or the same save (never an older one) under another request key.
+      if (!(from > stamp || (from === stamp && keyDue(old.plan)))) return;
+      // Stamped with the save and the key even when nothing moves (on plan, or nothing in common): not asked for again for them.
+      const key = i.simKey?.value ?? undefined;
+      const timed = perfStep('retimePlan', () => retimePlan(old.plan, p.from ? p : { ...p, from: { backupTime: from } }, key));
       const zone = i.zone.value;
       const hours = JSON.parse(hoursKey.value) as Availability | null;
       const day = today.value.at;
@@ -595,7 +613,7 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       const kept = carryTicksByItem(overrides.value, was, now);
       const stored = perfStep('writeAnchoredPlan', () => writeAnchoredPlan(acct, a));
       if (!stored) dropAnchoredPlan(acct);
-      buildUpLog(`tracker plan re-timed from the save at ${from} (${timed.moved} of ${timed.matched} buys moved, ${stored ? 'stored' : 'not stored'})`);
+      buildUpLog(`tracker plan re-timed from the save at ${from} under key ${maskIds(key ?? 'none')} with live hours ${hoursKey.value} (${timed.moved} of ${timed.matched} buys moved, ${stored ? 'stored' : 'not stored'})`);
       anchored.value = keep(a);
       if (timed.moved > 0 && overrides.value.on.size + overrides.value.off.size > 0) saveOverrides(kept.on, kept.off);
     },

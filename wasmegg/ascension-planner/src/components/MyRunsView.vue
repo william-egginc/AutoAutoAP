@@ -559,6 +559,7 @@ const tracker = useBuildUpTracker({
   hours: computed(() => (isConstrained(store.availability) ? store.availability : null)),
   now: page.now,
   fresh: page.buildUpPlan,
+  simKey: page.simKey,
   sim: page.buildUpSim,
   simWorker: page.buildUpSimWorker,
   // A search really running here (spec-stuck3), or its result being sent: the busy useCurrentSim waits on (QA review

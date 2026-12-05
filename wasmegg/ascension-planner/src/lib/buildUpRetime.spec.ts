@@ -129,6 +129,11 @@ describe('retimePlan', () => {
     expect(r.plan.retimedFrom).toBe(at(19, 48));
   });
 
+  it('records the request key it was timed under when given one', () => {
+    expect(retimePlan(plan(), freshPlan(), 'acct|123|197|setup-8-1').plan.retimedKey).toBe('acct|123|197|setup-8-1');
+    expect(retimePlan(plan(), freshPlan()).plan.retimedKey).toBeUndefined();
+  });
+
   it('nothing would move: the same times, still stamped with the save (so it is not asked for again)', () => {
     const r = retimePlan({ ...plan(), actions: fresh() }, freshPlan());
     expect(r.moved).toBe(0);

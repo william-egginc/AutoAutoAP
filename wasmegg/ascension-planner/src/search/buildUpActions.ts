@@ -122,6 +122,10 @@ export interface BuildUpPlan {
   /** The newest save the plan's unbought lines were last re-timed from (lib/buildUpRetime.ts, 4 Dec 2026): its backup time.
    *  A save no newer than this (or than `from`) is not used again. Absent on a plan never re-timed. */
   retimedFrom?: number;
+  /** The simulation request's key (account, save, route and setup: hours, time off, no-prestige days) the plan's times were
+   *  last worked out under. A key that differs from the page's (the same save under another setup) is re-timed once
+   *  (composables/useBuildUpTracker.ts). Absent on a plan stamped before 4 Dec 2026 10:45 PM: re-timed once when known. */
+  retimedKey?: string;
 }
 
 /** What search/leg.ts `LegResult.buildUp` (and search/types.ts `LegSummary.buildUp`) carries for one

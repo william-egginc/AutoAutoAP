@@ -87,6 +87,7 @@ function setup() {
     sim: ref<{ status: 'working' | 'waiting' | 'failed' | 'done'; reason?: string } | null>({ status: 'working' }),
     saveFarm: ref<SaveFarm | null>(farm(93, 29, 13)),
     saveLoading: ref(false),
+    simKey: ref<string | null>(null),
   };
   const scope = effectScope();
   const t = scope.run(() => useBuildUpTracker(r))!;
@@ -278,5 +279,95 @@ describe('the plan is asked for again, once per newer save', () => {
     expect(s.t.state.value).toBe('ready');
     expect(s.t.replanError.value).toBe('');
     s.scope.stop();
+  });
+});
+
+describe('a Setup change on the same save re-times once (hours, time off, no-prestige days: the simulation\'s request key holds them)', () => {
+  /** The 1:51 PM plan kept, the 2:50 PM save on screen under request key B1 with its plan in: re-timed and stamped. */
+  async function stampedAtB1() {
+    const s = setup();
+    s.r.simKey.value = 'A1';
+    s.r.fresh.value = planA();
+    await nextTick();
+    s.r.sim.value = { status: 'done' };
+    s.r.saveSeconds.value = SAVE_B;
+    s.r.saveFarm.value = farm(101, 30, 14);
+    s.r.now.value = SAVE_B + 60;
+    s.r.simKey.value = 'B1';
+    s.r.fresh.value = planB();
+    await nextTick();
+    return s;
+  }
+
+  it('the plan is stamped with the request key its times were worked out under', async () => {
+    const { t, scope } = await stampedAtB1();
+    expect(t.plan.value!.plan.retimedKey).toBe('B1');
+    expect(readAnchoredPlan('acct-hash')!.plan.retimedKey).toBe('B1');
+    scope.stop();
+  });
+
+  it('the same save under another setup (another key): asked for, then re-timed from that plan, once', async () => {
+    const { t, r, scope } = await stampedAtB1();
+    expect(buildUpWanted.value).toBe(false);
+    // Hours changed: the page asks for the same save under the new setup; the plan for it is not in yet.
+    r.simKey.value = 'B2';
+    r.fresh.value = null;
+    r.sim.value = { status: 'working' };
+    await nextTick();
+    expect(buildUpWanted.value).toBe(true);
+    expect(t.state.value).toBe('ready');
+    r.sim.value = { status: 'done' };
+    r.fresh.value = planB(40 * 60);
+    await nextTick();
+    expect(timesOf(t)).toEqual([mt(11, 6, 13, 59), mt(11, 6, 13, 59), mt(11, 6, 14, 2), mt(11, 6, 15, 7), mt(11, 6, 18, 10)]);
+    expect(t.plan.value!.plan.retimedKey).toBe('B2');
+    expect(t.plan.value!.plan.retimedFrom).toBe(SAVE_B);
+    expect(buildUpWanted.value).toBe(false);
+    expect(readAnchoredPlan('acct-hash')!.plan.retimedKey).toBe('B2');
+    // The same key again (another plan object): nothing more.
+    const before = timesOf(t);
+    r.fresh.value = planB(55 * 60);
+    await nextTick();
+    expect(timesOf(t)).toEqual(before);
+    scope.stop();
+  });
+
+  it('a plan stamped with its save but no key (kept by the build before the key) is re-timed once when the key is known', async () => {
+    const first = await keptThenNewer();
+    expect(first.t.plan.value!.plan.retimedFrom).toBe(SAVE_B);
+    expect(first.t.plan.value!.plan.retimedKey).toBeUndefined();
+    first.scope.stop();
+    const again = setup();
+    again.r.saveSeconds.value = SAVE_B;
+    again.r.saveFarm.value = farm(101, 30, 14);
+    again.r.simKey.value = 'B1';
+    again.r.sim.value = { status: 'working' };
+    await nextTick();
+    expect(buildUpWanted.value).toBe(true);
+    again.r.sim.value = { status: 'done' };
+    again.r.fresh.value = planB(25 * 60);
+    await nextTick();
+    expect(timesOf(again.t)[3]).toBe(mt(11, 6, 14, 52));
+    expect(again.t.plan.value!.plan.retimedKey).toBe('B1');
+    expect(buildUpWanted.value).toBe(false);
+    again.scope.stop();
+  });
+
+  it('an older save under another key changes nothing', async () => {
+    const { t, r, scope } = await stampedAtB1();
+    const before = timesOf(t);
+    r.simKey.value = 'A2';
+    r.fresh.value = planB(30 * 60, SAVE_A);
+    await nextTick();
+    expect(timesOf(t)).toEqual(before);
+    expect(t.plan.value!.plan.retimedKey).toBe('B1');
+    scope.stop();
+  });
+
+  it('a page that gives no key behaves as before: stamped with the save only, no ask for a key', async () => {
+    const { t, scope } = await keptThenNewer();
+    expect(buildUpWanted.value).toBe(false);
+    expect(t.plan.value!.plan.retimedKey).toBeUndefined();
+    scope.stop();
   });
 });

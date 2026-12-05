@@ -162,7 +162,8 @@ import { useCurrentSim, type SimRequest } from './useCurrentSim';
 import { simKeyChange } from '@/lib/simKeyChange';
 import type { BuildUpPlan } from '@/search/buildUpActions';
 import { buildUpWanted } from './useBuildUpTracker';
-import { buildUpLog, perfStep } from '@/lib/buildUpDebug';
+import { buildUpLog, maskIds, perfStep } from '@/lib/buildUpDebug';
+import { setupSummary } from '@/lib/nowWords';
 import { saveFarmFor } from '@/lib/buildUpBought';
 import { findSimRecord, readSimRecords, simKey, simSetupKey, withCurrentSim, withSimShifts } from '@/lib/followSim';
 import {
@@ -1600,10 +1601,26 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         // One ascension, not the whole route: no dated milestones to meet; the hours only as the answers use them.
         const fresh = b.freshOpen ? { firstAscension: 'fresh' as const } : {};
         const keep = b.keepGoing && !side ? { firstAscension: 'buildup' as const } : {};
-        return { ...i, ...carryOn, ...fastest, ...fresh, ...keep, milestones: [], ...(useHours ? {} : { availability: null }) };
+        const out = { ...i, ...carryOn, ...fastest, ...fresh, ...keep, milestones: [], ...(useHours ? {} : { availability: null }) };
+        // 4 Dec 2026 (a plan priced with 10 AM-12 AM under a Setup that read 8 AM-1 AM): the hours the run really holds.
+        buildUpLog(`run inputs: hours ${JSON.stringify(out.availability)} no-prestige ${JSON.stringify(out.noPrestige)} time off ${JSON.stringify(out.timeOff)} deferShifts ${out.deferShifts}`);
+        return out;
       },
     };
   }));
+  // The Setup the request is made under, once per request key, as the Setup pill reads it (App.vue: the store's own `availability`).
+  watch(
+    () => simRequest.value?.key ?? null,
+    k => {
+      if (!k) return;
+      const a = store.availability;
+      buildUpLog(
+        `sim request ${maskIds(k)}: store hours ${JSON.stringify(a)} (schedule ${store.scheduleEnabled}, from ${store.availableFrom}, to ${store.availableTo}, days ${JSON.stringify(store.availableDays)}, weekly mask ${store.blockedHours ? 'yes' : 'no'}), ` +
+          `used ${useHoursFromStores()}, plan zone ${zone.value}, planner zone ${useAutoPlannerStore().timezone || 'none'}, pill "${setupSummary(a, store.timeOff, store.noPrestige)}"`
+      );
+    },
+    { immediate: true }
+  );
   const { state: currentSim, slow: simSlow, retry: retrySim, worker: simWorker } = useCurrentSim(simRequest, searchBusy, buildUpWanted);
   /**
    * REQUEST CHURN (spec-stuck3, 7 Nov 2026): useCurrentSim starts a run only once its request has been unchanged for
@@ -2452,6 +2469,8 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     simSlow,
     account,
     buildUpPlan,
+    /** The simulation request's key on screen (account, save, route, setup), null when none: the tracker re-times a kept plan when it changes. */
+    simKey: computed(() => simRequest.value?.key ?? null),
     buildUpSim,
     buildUpSimWorker,
     buildUpSave,

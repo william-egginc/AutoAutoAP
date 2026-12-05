@@ -94,12 +94,17 @@ export function retimeActions(kept: readonly BuildUpAction[], fresh: readonly Bu
 
 /**
  * The kept plan timed from the newer save's plan, stamped with that save (`retimedFrom`: its backup time, so a save is used
- * once and the plan is not asked for again for it) even when nothing moved. `moved` says how many did.
+ * once and the plan is not asked for again for it) even when nothing moved, and with the request key it was timed under
+ * (`retimedKey`: the save under another setup is timed again). `moved` says how many did.
  */
-export function retimePlan(kept: BuildUpPlan, fresh: BuildUpPlan): { plan: BuildUpPlan; matched: number; moved: number } {
+export function retimePlan(kept: BuildUpPlan, fresh: BuildUpPlan, key?: string): { plan: BuildUpPlan; matched: number; moved: number } {
   const r = retimeActions(kept.actions, fresh.actions);
   const from = fresh.from?.backupTime;
-  return { plan: { ...kept, actions: r.actions, ...(from !== undefined ? { retimedFrom: from } : {}) }, matched: r.matched, moved: r.moved };
+  return {
+    plan: { ...kept, actions: r.actions, ...(from !== undefined ? { retimedFrom: from } : {}), ...(key ? { retimedKey: key } : {}) },
+    matched: r.matched,
+    moved: r.moved,
+  };
 }
 
 const itemId = (i: PlanItem): string => JSON.stringify(i);
