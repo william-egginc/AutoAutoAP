@@ -22,6 +22,7 @@ import { answerNo, answerYes, defaultCredit, resetStudy, setStudyTick, studyStat
 import { useShareIdentity } from '@/composables/useShareResult';
 import { useEidsStore } from 'lib';
 import { settle } from '@/watch/specSettle';
+import { pageLeft } from '@/lib/pageLeave';
 
 const ID = 'EI0000000000000000';
 /** sha256("aaap-follow-v1:EI0000000000000000") (node crypto). */
@@ -35,7 +36,7 @@ const AT = Date.UTC(2026, 9, 26, 18);
 const ID_SHAPED = /EI\d{16}/i;
 
 let mem: Map<string, string>;
-let calls: { url: string; method: string; body?: string }[];
+let calls: { url: string; method: string; body?: string; keepalive?: boolean }[];
 let answer: (url: string, method: string, body?: string) => { status: number; body: unknown } | 'offline';
 let muted = 0;
 const logged: string[] = [];
@@ -102,9 +103,9 @@ beforeEach(() => {
   logged.length = 0;
   answer = cloudPrefs({});
   extraSearch = {};
-  vi.stubGlobal('fetch', async (url: string, init?: { method?: string; body?: string }) => {
+  vi.stubGlobal('fetch', async (url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
     const method = init?.method ?? 'GET';
-    calls.push({ url, method, body: init?.body });
+    calls.push({ url, method, body: init?.body, ...(init?.keepalive ? { keepalive: true } : {}) });
     const a = answer(url, method, init?.body);
     if (a === 'offline') throw new TypeError('Failed to fetch');
     return { ok: a.status >= 200 && a.status < 300, status: a.status, json: async () => a.body };
@@ -285,6 +286,28 @@ describe('loading an account', () => {
 });
 
 describe('writing', () => {
+  it('a change made inside the 2 s debounce is sent at once, with keepalive, when the page is left (QA finding d, 6 Dec 2026)', async () => {
+    const { search } = await loadAccount();
+    calls = [];
+    search.finalTE = 350;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(puts()).toEqual([]);
+    pageLeft();
+    await settle();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].keepalive).toBe(true);
+    expect(body().kind).toBe('setup');
+    // The timer's own send does not come again.
+    await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 2);
+    expect(puts()).toHaveLength(1);
+  });
+  it('nothing waiting: leaving the page sends nothing', async () => {
+    await loadAccount();
+    calls = [];
+    pageLeft();
+    await settle();
+    expect(puts()).toEqual([]);
+  });
   it('a Setup change is PUT once, 2 s after the last edit, in the contract\'s shape', async () => {
     const { search, planner } = await loadAccount();
     calls = [];

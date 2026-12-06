@@ -25,7 +25,8 @@
  *    keeps it (lib/prefsCloud.ts `SYNC_PROGRESS_SENDS`).
  */
 import { defineStore, getActivePinia } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
+import { onPageLeave } from '@/lib/pageLeave';
 import { useInitialStateStore } from '@/stores/initialState';
 import { useChainSearchStore } from '@/stores/chainSearch';
 import { useAutoPlannerStore } from '@/stores/autoPlanner';
@@ -562,7 +563,8 @@ export const usePrefsStore = defineStore('prefs', () => {
     }
   }
 
-  async function flush(kind: PrefsKind): Promise<void> {
+  /** `keepalive`: the page is being left, so the request must outlive it (lib/pageLeave.ts). */
+  async function flush(kind: PrefsKind, keepalive = false): Promise<void> {
     if (timers[kind]) clearTimeout(timers[kind]);
     timers[kind] = undefined;
     const p = pending[kind];
@@ -584,7 +586,9 @@ export const usePrefsStore = defineStore('prefs', () => {
         return;
       }
       // Through the switch: Save online turned off during this PUT, its "ahead" resend never goes.
-      const r = await putPrefs(p.url, p.key, kind, p.value, onlineFetch<PrefsFetch>());
+      const base = onlineFetch<PrefsFetch>();
+      const f: PrefsFetch | null = keepalive && base ? (u, init) => base(u, { ...init, keepalive: true }) : base;
+      const r = await putPrefs(p.url, p.key, kind, p.value, f);
       // Sent again stamped now (the collector refused an `at` over 10 minutes ahead of its clock): kept here with it.
       let at = p.value.at;
       if (r.resentAt !== undefined) {
@@ -671,5 +675,12 @@ export const usePrefsStore = defineStore('prefs', () => {
   /** The kinds whose saved value is read and applied for the account on screen. */
   const following = computed(() => ready.value.consent && ready.value.setup);
 
+  // What waits inside its 2 s debounce goes at once, with keepalive, when the page is left (QA finding d, 6 Dec 2026): a reload
+  // right after a remembered Yes used to drop the write, and nothing sent it later.
+  onScopeDispose(
+    onPageLeave(() => {
+      for (const kind of ['consent', 'setup'] as const) void flush(kind, true);
+    })
+  );
   return { partition, cloudKey, cloudStatus, saves, ready, following, flush };
 });

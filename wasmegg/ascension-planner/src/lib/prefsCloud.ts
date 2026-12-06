@@ -458,7 +458,7 @@ export function prefsUrlOf(submitUrl: string | null | undefined): string {
 
 export type PrefsFetch = (
   url: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
+  init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal; keepalive?: boolean }
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** Why a call didn't work: followCloud's, plus 'missing' (404: a collector without /prefs). */

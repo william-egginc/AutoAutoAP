@@ -14,6 +14,7 @@
  *  - Save online off, or SYNC_RECORDS off: nothing read or written. No payload holds an ID.
  * Placeholder ID only.
  */
+import { pageLeft } from '@/lib/pageLeave';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -142,6 +143,16 @@ describe('the local value', () => {
 });
 
 describe('writing', () => {
+  it('a typed starting TE inside the 2 s debounce goes at once when the page is left (QA finding d, 6 Dec 2026)', async () => {
+    const A = browser(mode);
+    await A.load();
+    A.type(TE197);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(syncPuts()).toEqual([]);
+    pageLeft();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncPuts()).toHaveLength(1);
+  });
   it('one PUT 2 s after the last edit, stamped with the edit; removing writes the tombstone', async () => {
     const A = browser(mode);
     await A.load();
