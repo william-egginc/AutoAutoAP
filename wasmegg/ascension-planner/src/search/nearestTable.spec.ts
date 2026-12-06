@@ -283,6 +283,47 @@ describe('nearestChain: the nearest at the TE, then the nearest covering the nex
   });
 });
 
+describe('nearestChain: the guarded walk (6 Dec 2026): inside a link, only an EXACT table that is clearly nearer takes over', () => {
+  // The audit's finding 3 (T4L-T4E-T4L at TE 100 read 17afaedb to 339, never its own c62371b5 from 120) with Tables' guard: a
+  // non-exact table that merely scores nearer never takes over (4f2e425d for T4C-X-T2E was 5-6% too early at |ln geo| 0.019).
+  const ex = (file: string, from: number, to: number, geo: number): NearestTable => ({ ...t(file, from, to, geo), exact: true });
+  const cuts = (c: NearestTable[]) => c.map(x => [x.file, x.cutAt] as const);
+  it('LLLL: 17afaedb (score 0.023) from TE 100, its own c62371b5 (exact, score 0) from 120, the maxed one from 340', () => {
+    const c = [t('17afaedb', 75, 339, 0.977), ex('c62371b5', 120, 339, 1)];
+    expect(cuts(nearestChain(c, maxed(0.7), 100))).toEqual([['17afaedb', 120], ['c62371b5', undefined], ['table-v2.bin', undefined]]);
+  });
+  it('from 120 on it is simply the own table (no link before it)', () => {
+    const c = [t('17afaedb', 75, 339, 0.977), ex('c62371b5', 120, 339, 1)];
+    expect(files(nearestChain(c, maxed(0.7), 130))).toEqual(['c62371b5', 'table-v2.bin']);
+  });
+  it('T4C-X-T2E: a nearer table that is NOT exact never takes over inside a link (no 4f2e425d)', () => {
+    const c = [t('cur', 75, 339, 0.98), t('nearer', 120, 339, 1)];
+    expect(cuts(nearestChain(c, maxed(0.7), 100))).toEqual([['cur', undefined], ['table-v2.bin', undefined]]);
+  });
+  it('T4C-X-T2E: its own 75-149 table has no cut: the walk adds nothing to the join at 150 (that join is as before)', () => {
+    const c = [ex('4f7f8f89', 75, 149, 1), t('4f2e425d', 75, 339, 0.981)];
+    expect(cuts(nearestChain(c, maxed(0.4), 90)).map(x => x[1])).toEqual([undefined, undefined, undefined]);
+  });
+  it('an exact table only a little nearer (within NEAREST_TIE) adds a download for nothing: no switch', () => {
+    const c = [t('cur', 75, 339, 0.999), ex('own', 120, 339, 1)];
+    expect(cuts(nearestChain(c, maxed(0.7), 100))).toEqual([['cur', undefined], ['table-v2.bin', undefined]]);
+  });
+  it('an exact table that is not itself near (score over the tie) is not a target', () => {
+    const c = [t('cur', 75, 339, 0.7), ex('own', 120, 339, 0.9)];
+    expect(cuts(nearestChain(c, maxed(0.3), 100))).toEqual([['cur', undefined], ['table-v2.bin', undefined]]);
+  });
+  it('the table takes over from the first TE it reaches: a row TE - g under its first row waits (g 30: from 150)', () => {
+    const own: NearestTable = { ...ex('own', 120, 339, 1), shift: { geo: 1, g: 30, cap: 1, k: 1 } };
+    const c = [t('cur', 75, 339, 0.977), own];
+    expect(cuts(nearestChain(c, maxed(0.7), 100))[0]).toEqual(['cur', 150]);
+  });
+  it('the maxed table is never a switch target, and nothing changes without an exact table', () => {
+    const c = [t('cur', 75, 339, 0.977)];
+    expect(cuts(nearestChain(c, maxed(0.99), 100))).toEqual([['table-v2.bin', undefined]]);
+    expect(cuts(nearestChain(c, maxed(0.7), 100))).toEqual([['cur', undefined], ['table-v2.bin', undefined]]);
+  });
+});
+
 describe('nearestCandidates: the tables.json entries that can be scored', () => {
   const formGHeader = {
     cteBonus: 128.7,

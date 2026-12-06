@@ -4,6 +4,8 @@
  * listed table the form G moves least for this player at their TE, then the nearest past its last TE, to the maxed one,
  * all as one delivery url. Without those fields (an older tables.json) it is the delivery key's table, as before.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TableHeader } from './precomputedTable';
 import { parseDeliveryUrl, parseGearShiftUrl } from './precomputedTable';
@@ -154,16 +156,19 @@ describe('chooseInstantTable: the nearest table', () => {
     expect(parseDeliveryUrl(c.url)).toBeNull();
     expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
   });
-  it('scored from tables.json: no table file is fetched to choose, only the joined url', async () => {
+  it('scored from tables.json: nothing is fetched to choose but the joined url; the chosen links\' headers are then read (already loaded with it) to check them against their entries', async () => {
     await choose(110);
-    expect(asked.filter(u => u === `${BASE}${N_FILE}` || u === `${BASE}${dFile}`)).toEqual([]);
     expect(asked.filter(u => u.startsWith('delivery:'))).toHaveLength(1);
+    // Only the chain's own links (D, N), checked after the joined url: nothing else of the list is read.
+    const links = asked.filter(u => u === `${BASE}${N_FILE}` || u === `${BASE}${dFile}`);
+    expect(asked.indexOf(links[0])).toBeGreaterThan(asked.findIndex(u => u.startsWith('delivery:')));
+    expect(new Set(links)).toEqual(new Set([`${BASE}${N_FILE}`, `${BASE}${dFile}`]));
   });
-  it('the joined table not reaching the TE after all (its file ends lower than listed): the form G from the maxed one', async () => {
+  it('a listed table whose file ends lower than its entry says (it would not reach the TE): dropped, the next nearest answers (it used to fall to the maxed one)', async () => {
     headers[`${BASE}${dFile}`] = hdr(75, 100, 1000);
-    const c = await choose(110);
-    expect(parseDeliveryUrl(c.url)).toBeNull();
-    expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
+    const p = parseDeliveryUrl((await choose(110)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.high.url).toBe(MAXED);
   });
   it('a table by another simulator is never a candidate', async () => {
     entries[2] = { ...entry(N_FILE, 75, 339, 968), simVersion: 'older' };
@@ -210,6 +215,75 @@ describe('chooseInstantTable: a listed chain file that is not there (review 6 De
     const c = await choose(110);
     expect(parseDeliveryUrl(c.url)).toBeNull();
     expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
+  });
+});
+
+describe('chooseInstantTable: a loaded file that is not the one its entry describes (stale cache, 6 Dec 2026)', () => {
+  it('a link whose header starts higher than its entry says (an old file under a new entry) is dropped; the choice goes on without it', async () => {
+    headers[`${BASE}${N_FILE}`] = hdr(120, 339, 968); // the entry says 75-339
+    const p = parseDeliveryUrl((await choose(110)).url)!;
+    expect(p.low.url).toBe(`${BASE}${dFile}`);
+    expect(p.high.url).toBe(MAXED); // N is gone from the chain, so the maxed one follows D at 150
+    expect(p.split).toBe(150);
+  });
+  it('a link whose header ends where its entry does not is dropped too', async () => {
+    headers[`${BASE}${dFile}`] = hdr(75, 119, 1000); // the entry says 75-149
+    const p = parseDeliveryUrl((await choose(110)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+  });
+  it('a different build time (both present) is a mismatch', async () => {
+    entries[2] = { ...entries[2], builtAt: '2026-12-05T01:00:00.000Z' };
+    headers[`${BASE}${N_FILE}`] = { ...headers[`${BASE}${N_FILE}`], builtAt: '2026-11-10T01:00:00.000Z' } as TableHeader;
+    const p = parseDeliveryUrl((await choose(200)).url);
+    expect(p).toBeNull(); // N was the only table at 200: the form G from the maxed one
+  });
+  it('the same build time, or one side without it, is not', async () => {
+    entries[2] = { ...entries[2], builtAt: '2026-12-05T01:00:00.000Z' };
+    headers[`${BASE}${N_FILE}`] = { ...headers[`${BASE}${N_FILE}`], builtAt: '2026-12-05T01:00:00.000Z' } as TableHeader;
+    expect(parseDeliveryUrl((await choose(200)).url)!.low.url).toBe(`${BASE}${N_FILE}`);
+    headers[`${BASE}${N_FILE}`] = hdr(75, 339, 968);
+    expect(parseDeliveryUrl((await choose(200)).url)!.low.url).toBe(`${BASE}${N_FILE}`);
+  });
+  it('the maxed table loaded from another range than its entry: the answer is marked stale (not saved)', async () => {
+    entries[0] = { ...entries[0], from: 0 }; // the entry says from 0, the cached file starts at 55
+    const c = await choose(110);
+    expect(c.stale).toBe(true);
+  });
+  it('InstantRoute keeps a stale answer on screen but does not save it (the next visit works it out again)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');
+    expect(src).toMatch(/answerStaleTable\.value = !!choice\.stale/);
+    expect(src).toMatch(/if \(answerStaleTable\.value\) return;/);
+  });
+  it('a file that matches its entry: not stale', async () => {
+    expect((await choose(110)).stale).toBeFalsy();
+  });
+});
+
+describe('chooseInstantTable: the guarded walk (6 Dec 2026)', () => {
+  // Their own set's table D reaches from TE 120 here (exact), under N (75-339, not exact): at TE 100 N answers, D takes over at 120.
+  beforeEach(() => {
+    headers[`${BASE}${dFile}`] = hdr(120, 339, 1000);
+    // g about 0 against its own gear (the rounded cteBonus reads a hair over 0): it covers from its first TE.
+    const own = entry(dFile, 120, 339, 1000);
+    entries[1] = { ...own, formGHeader: { ...(own.formGHeader as object), testG: 0.01 } as never };
+  });
+  it('N from TE 100, cut at 120, their own table D from there, the maxed one from 340, in one url', async () => {
+    const p = parseDeliveryUrl((await choose(100)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.split).toBe(120);
+    expect(p.high.url).toBe(`${BASE}${dFile}`);
+    expect(p.more).toEqual([expect.objectContaining({ url: MAXED, split: 340 })]);
+  });
+  it('the extra link is checked against its entry like the others: a stale D (its file starts at 150) is dropped, N answers alone', async () => {
+    headers[`${BASE}${dFile}`] = hdr(150, 339, 1000);
+    const p = parseDeliveryUrl((await choose(100)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.split).toBe(340);
+    expect(p.high.url).toBe(MAXED);
+  });
+  it('from TE 130 it is D, as it already was', async () => {
+    const p = parseDeliveryUrl((await choose(130)).url)!;
+    expect(p.low.url).toBe(`${BASE}${dFile}`);
   });
 });
 

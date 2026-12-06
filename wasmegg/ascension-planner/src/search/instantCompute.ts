@@ -32,7 +32,7 @@ import {
   type TableGear,
 } from './tableGear';
 import { tableSimMismatch } from './simVersion';
-import { nearestCandidates, nearestChain, type NearestTable } from './nearestTable';
+import { matchesEntry, nearestCandidates, nearestChain, type NearestTable } from './nearestTable';
 import type { TableEntry } from './tableBracket';
 import { coversTe } from './tableBracket';
 import { instantDeliveryScale, saveSiloSeconds } from './leg';
@@ -85,6 +85,9 @@ export interface InstantTableChoice {
   /** The maxed table moved to the player's gear (the form G), or a delivery set's table moved to it: already at their
    *  delivery. */
   gearShifted: boolean;
+  /** The maxed table was loaded from another range or build than its tables.json entry says (a stale cached file): the
+   *  answer is shown but not saved. */
+  stale?: boolean;
   /** The delivery set whose table answered (search/tableGear.ts `deliveryKey`, e.g. `T4L-T4E-T4L`), for the record
    *  code to read; absent otherwise. Not sent yet: the live collector takes only own / gear / maxed (worker.js). */
   deliveryKey?: string;
@@ -227,10 +230,24 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
         const keyOf = (t: NearestTable) =>
           t.maxed ? (maxedShift && !nearMaxedGear(maxedShift) ? gearShiftKey(maxedShift) : '') : gearShiftKey(t.shift as Parameters<typeof gearShiftKey>[0]);
         const urlOf = (t: NearestTable) => (t.maxed ? TABLE_URL : `${d.base}${t.file}`);
-        const more = parts.slice(2).map((t, i) => ({ url: urlOf(t), key: keyOf(t), split: parts[i + 1].to + 1 }));
-        const joined = deliveryUrl(urlOf(parts[0]), keyOf(parts[0]), urlOf(parts[1]), keyOf(parts[1]), parts[0].to + 1, more);
+        // A link's last TE: its own, or one before the exact table that takes over inside it (nearestTable.ts `cutAt`).
+        const endOf = (t: NearestTable) => (t.cutAt !== undefined ? t.cutAt - 1 : t.to);
+        const more = parts.slice(2).map((t, i) => ({ url: urlOf(t), key: keyOf(t), split: endOf(parts[i + 1]) + 1 }));
+        const joined = deliveryUrl(urlOf(parts[0]), keyOf(parts[0]), urlOf(parts[1]), keyOf(parts[1]), endOf(parts[0]) + 1, more);
         try {
           const jh = await p.header(joined);
+          // Each link is the file its entry describes (a stale cached copy of a table replaced in place is not): else it is
+          // dropped and the choice made again, and the answer is never made from it (6 Dec 2026).
+          const stale = new Set<string>();
+          for (const t of chain) {
+            if (t.maxed) continue;
+            const lh = await p.header(urlOf(t));
+            if (!matchesEntry(lh, t)) stale.add(t.file);
+          }
+          if (stale.size) {
+            candidates = candidates.filter(t => !stale.has(t.file));
+            continue;
+          }
           // As listed: read from the files themselves, by this simulator and reaching the save's TE.
           if (!tableSimMismatch(jh) && !startsAbove(jh) && d.te <= (jh.gearTo ?? jh.to)) {
             h = jh;
@@ -293,12 +310,27 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
       gearShifted = true;
     }
   }
+  // The maxed table loaded from another range or build than its entry says (a cache holding the old file): the answer is
+  // made from it all the same (it is all there is), but it is marked, and not saved (6 Dec 2026).
+  let stale = false;
+  const maxedEntry = entries?.find(e => e.file === TABLE_URL.slice(TABLE_URL.lastIndexOf('/') + 1));
+  if (maxedEntry) {
+    try {
+      const mh = await p.header(TABLE_URL);
+      stale =
+        (maxedEntry.from !== undefined && mh.from !== maxedEntry.from) ||
+        (!!maxedEntry.builtAt && !!mh.builtAt && mh.builtAt !== maxedEntry.builtAt);
+    } catch {
+      // Not read: nothing to say.
+    }
+  }
   return {
     url,
     header: h,
     mismatch,
     stampHash,
     gearShifted,
+    ...(stale ? { stale: true } : {}),
     ...(delivery ? { deliveryKey: delivery } : {}),
     ...(playerKey ? { playerDeliveryKey: playerKey } : {}),
     ...(stamp ? { playerGear: playerGearOf(stamp, playerKey, playerFile && listed ? !listed.has(playerFile) : null) } : {}),
