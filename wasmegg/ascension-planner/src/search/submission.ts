@@ -663,6 +663,13 @@ export function scrubIdentifiers(text: string): string {
   return text.replace(/EI\d{16}/gi, 'EI[redacted]');
 }
 
+/**
+ * Characters a nickname may not hold (control, line separators, invisible and direction-changing). A pinned copy of
+ * collector/textclean.js NAME_STRIP_CHARS: collector/textclean.spec.js fails if the two differ.
+ */
+const NAME_STRIP_CHARS = '\u0000-\u001f\u007f-\u009f\u2028\u2029\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff';
+const NAME_STRIP = new RegExp(`[${NAME_STRIP_CHARS}]`, 'g');
+
 /** Longest run note the collector stores. */
 export const MAX_NOTE = 500;
 
@@ -1037,7 +1044,8 @@ export function buildSubmission(input: SubmissionInputs): Submission {
     ? i.legs.reduce((n, l) => n + (l.sleepDelaySeconds ?? 0) + (l.shiftDelaySeconds ?? 0), 0) / 3600
     : null;
 
-  const nickname = i.nickname?.trim() ? scrubIdentifiers(i.nickname.trim()).slice(0, 40) : undefined;
+  const cleanNick = i.nickname?.replace(NAME_STRIP, '').trim();
+  const nickname = cleanNick ? scrubIdentifiers(cleanNick).slice(0, 40) : undefined;
   const note = cleanNote(i.note);
   const searched = cleanSearched(i.searched);
 

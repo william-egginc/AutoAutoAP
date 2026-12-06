@@ -5,6 +5,7 @@
  * this project sends a player's data somewhere else, so the failure worth catching is not "the
  * number is wrong" but "something got included that nobody agreed to share".
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from './simVersion';
 import {
@@ -183,6 +184,22 @@ describe('buildSubmission', () => {
     const s = buildSubmission(inputs({ nickname: 'me EI1234567890123456 here' }));
     expect(JSON.stringify(s)).not.toMatch(/EI\d{16}/);
     expect(s.nickname).toBe('me EI[redacted] here');
+  });
+
+  it('drops line separators, C1 and invisible direction characters from the nickname (red team 6 Dec, finding 3)', () => {
+    const s = buildSubmission(inputs({ nickname: 'Reach\u2028 1\u0085\u202e2\u200b0' }));
+    expect(s.nickname).toBe('Reach 120');
+    expect(buildSubmission(inputs({ nickname: '\u200b\u202e' })).nickname).toBeUndefined();
+  });
+
+  it('keeps a pinned copy of collector/textclean.js NAME_STRIP_CHARS (the collector spec compares the two)', () => {
+    const src = readFileSync(new URL('./submission.ts', import.meta.url), 'utf8');
+    const m = src.match(/const NAME_STRIP_CHARS = '([^']*)';/);
+    expect(m).toBeTruthy();
+    const literal = JSON.parse(`"${m![1].replace(/"/g, '\\"')}"`);
+    expect(literal).toBe(
+      '\u0000-\u001f\u007f-\u009f\u2028\u2029\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
+    );
   });
 
   it('omits the nickname entirely rather than sending an empty one', () => {
