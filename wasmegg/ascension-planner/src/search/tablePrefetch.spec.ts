@@ -300,6 +300,10 @@ describe('prefetchPlan: a table built on their earnings set (Iron, 5 Dec 2026)',
       prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 80 })
     ).toEqual(['gear-eiron.v2.bin', 'table-v2.bin']);
   });
+  it('another player is not given it as the bracket neighbour below (review 6 Dec 2026, finding 5)', () => {
+    const ironWeak = { file: 'gear-ironw.v2.bin', bonus: 80.41, k: 0.5, from: 60, to: 103, earnings: 'T4C-T4E-T4C-T3R', simVersion: SIM_VERSION } as TableEntry;
+    expect(prefetchPlan({ entries: [...entries, ironWeak], own: null, gear: null, earnings: 'gear-ezzz.v2.bin', player: { bonus: 100, k: 0.6 }, te: 80 })).not.toContain('gear-ironw.v2.bin');
+  });
   it('an own or exact gear table still comes first', () => {
     expect(
       prefetchPlan({ entries: withEarnings, own: null, gear: 'gear-mine.bin', earnings: 'gear-eiron.v2.bin', player, te: 130 })

@@ -34,6 +34,14 @@ describe('pickBracket', () => {
     expect(pickBracket([maxed], { bonus: 127.5, k: 0.99 })).toEqual({ above: maxed, below: null });
   });
 
+  it('never an earnings-set table (review 6 Dec 2026, finding 5): it is read by the nearest choice for its own earnings set only', () => {
+    const iron = { file: 'gear-iron.bin', bonus: 80.41, k: 0.53, from: 60, to: 103, earnings: 'T4C-T4E-T4C-T3R' } as TableEntry;
+    // A player at bonus 100 / k 0.6 would have it as the nearest weaker table: not any more.
+    expect(pickBracket([...all, iron], { bonus: 100, k: 0.6 }).below).toBeNull();
+    expect(pickBracket([...all, iron], { bonus: 124, k: 0.9 })).toEqual({ above: mid, below: zen });
+    expect(pickBracket([iron, maxed], { bonus: 90, k: 0.7 })).toEqual({ above: maxed, below: null });
+  });
+
   it('never the version 1 maxed table (table.bin, kept for older pages), and table-v2.bin is the maxed one', () => {
     expect(MAXED_TABLE_FILE).toBe('table-v2.bin');
     const v1: TableEntry = { file: 'table.bin', bonus: 128.71, k: 1, from: 120 };

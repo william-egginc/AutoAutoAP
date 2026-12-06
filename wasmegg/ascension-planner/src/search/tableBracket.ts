@@ -162,7 +162,9 @@ export function pickBracket(
   tables: TableEntry[],
   player: Gear
 ): { above: TableEntry | null; below: TableEntry | null } {
-  tables = preferV2(tables).filter(t => t.file !== LEGACY_MAXED_TABLE_FILE);
+  // Not an earnings-set table either (Iron's, 5 Dec 2026): its delivery stamp is a guess, so it is read by the nearest
+  // choice for its own earnings set only, never as another player's neighbour (review 6 Dec 2026, finding 5).
+  tables = preferV2(tables).filter(t => t.file !== LEGACY_MAXED_TABLE_FILE && !t.earnings);
   const stronger = tables.filter(t => t.bonus >= player.bonus - EPS_BONUS && t.k >= player.k - EPS_K);
   const weaker = tables.filter(
     t => t.bonus <= player.bonus + EPS_BONUS && t.k <= player.k + EPS_K && !stronger.includes(t)
