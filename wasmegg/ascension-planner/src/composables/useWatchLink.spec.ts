@@ -206,6 +206,42 @@ describe('the heartbeat scheduler', () => {
     for (const p of posts()) expect(JSON.stringify(p.body)).not.toContain(secret);
   });
 
+  it('a fresh link is marked as minted with a proof, and the checkpoint carries the mark', async () => {
+    watchLinkRunStarted('smart');
+    await settle();
+    expect(currentWatchLink()!.withProof).toBe(true);
+  });
+
+  it('carrying on a link minted before the proof (a checkpoint from an old page) starts a fresh id and secret, keeping the start time', async () => {
+    watchLinkRunStarted('smart');
+    await settle();
+    const { withProof: _drop, ...old } = currentWatchLink()!;
+    resetWatchLink();
+    calls = [];
+    watchLinkRunStarted('smart', old);
+    await settle();
+    const now = currentWatchLink()!;
+    expect(now.id).not.toBe(old.id);
+    expect(now.secret).not.toBe(old.secret);
+    expect(now.startedAt).toBe(old.startedAt);
+    expect(now.withProof).toBe(true);
+    expect(posts()[0].body.id).toBe(now.id);
+    expect(posts()[0].body.proof).toBe(await watchProof(now.secret));
+  });
+
+  it('a 401 (the collector wants a proof this link cannot give) moves the run to a fresh link once, and does not loop', async () => {
+    answer = () => new Response('{}', { status: 401 });
+    watchLinkRunStarted('smart');
+    await settle();
+    const first = posts()[0].body.id;
+    // The refused post starts one fresh link and posts under it; its own refusal ends the matter.
+    expect(posts().length).toBeGreaterThanOrEqual(2);
+    expect(posts().length).toBeLessThanOrEqual(2);
+    expect(posts()[1].body.id).not.toBe(first);
+    expect(activeWatch.value!.link.id).toBe(posts()[1].body.id);
+    expect(activeWatch.value!.link.withProof).toBe(true);
+  });
+
   it('a carried-on run proves with the same secret, so its row (minted with a proof) still accepts it', async () => {
     watchLinkRunStarted('smart');
     await settle();

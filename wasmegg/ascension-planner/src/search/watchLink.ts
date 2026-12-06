@@ -54,6 +54,9 @@ export interface WatchLinkState {
   /** The ntfy topic, when the player opted in to notifications. */
   topic?: string;
   label?: string;
+  /** True for a link minted by a page that sends the proof (collector/watch.js stores it with the row). A link without it (a checkpoint
+   *  from an older page) is never carried on: its row has no proof and could be forged, so the run starts a fresh link instead. */
+  withProof?: true;
 }
 
 /** One heartbeat, as posted to the collector and read back by the watch page. */
@@ -229,6 +232,7 @@ export function readWatchLinkState(v: unknown): WatchLinkState | null {
     startedAt: o.startedAt,
     ...(isNtfyTopic(o.topic) ? { topic: o.topic } : {}),
     ...(label ? { label } : {}),
+    ...(o.withProof === true ? { withProof: true as const } : {}),
   };
 }
 

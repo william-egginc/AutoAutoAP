@@ -327,3 +327,13 @@ describe('the proof of the secret (red team 6 Dec 2026)', () => {
     expect(await watchProof(secret)).not.toContain(secret.slice(0, 12));
   });
 });
+
+describe('the checkpoint field keeps the proof mark only when it is true', () => {
+  const base = { id: newWatchId(), secret: newWatchSecret(), startedAt: 1 };
+  it('keeps true, drops anything else', () => {
+    expect(readWatchLinkState({ ...base, withProof: true })?.withProof).toBe(true);
+    expect(readWatchLinkState({ ...base })?.withProof).toBeUndefined();
+    expect(readWatchLinkState({ ...base, withProof: 'yes' })?.withProof).toBeUndefined();
+    expect(readWatchLinkState({ ...base, withProof: false })?.withProof).toBeUndefined();
+  });
+});
