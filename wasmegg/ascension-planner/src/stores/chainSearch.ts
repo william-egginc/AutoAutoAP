@@ -142,6 +142,8 @@ import {
   keepVirtueArtifacts,
   levelOf,
   scrubIdentifiers,
+  isNamed,
+  cleanNickname,
   submissionFilename,
   validateSubmission,
   summariseProof,
@@ -4458,7 +4460,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       // worked them out for THIS result. Until then the preview simply has none, and the send adds
       // them if they arrive in time (see `sendSubmission`). Named plans for a named send, anonymous
       // ones for an anonymous send: see `rechecksFor`.
-      rechecks: rechecksFor(safeResultKey(), !!nickname?.trim()),
+      rechecks: rechecksFor(safeResultKey(), isNamed(nickname)),
       flags: submissionFlags(),
       integrityWaitSeconds: integrityWait.value,
       timeOff: usableTimeOff(usedSettings().timeOff),
@@ -4854,7 +4856,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   }
   /** A name as the collector would store it: trimmed, any player id redacted, at most 40 characters. */
   function cleanName(name: string): string {
-    const t = name.trim();
+    const t = cleanNickname(name).trim();
     return t ? scrubIdentifiers(t).slice(0, 40) : '';
   }
   /**
@@ -5337,7 +5339,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     }
     if (thisRun && !provisional && !payload.rechecks?.length) {
       // Only the set that matches this send's name, or lack of one (see `RecheckSets`).
-      const set = payload.nickname?.trim() ? 'named' : 'anonymous';
+      const set = isNamed(payload.nickname) ? 'named' : 'anonymous';
       const rechecks = rechecksFor(sentKey, set === 'named') ?? (await computeRechecks(RECHECK_BUDGET_MS))[set];
       if (rechecks.length) payload = { ...payload, rechecks };
     }
@@ -6130,7 +6132,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    */
   async function withRechecks(payload: Submission): Promise<Submission> {
     if (payload.rechecks?.length || payload.provisional) return payload;
-    const named = !!payload.nickname?.trim();
+    const named = isNamed(payload.nickname);
     const rechecks =
       rechecksFor(safeResultKey(), named) ?? (await computeRechecks(RECHECK_BUDGET_MS))[named ? 'named' : 'anonymous'];
     return rechecks.length ? { ...payload, rechecks } : payload;

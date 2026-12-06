@@ -675,7 +675,7 @@ const NAME_STRIP = new RegExp(`[${NAME_STRIP_CHARS}]`, 'g');
  * emoji, flags and skin tones are whole; a joiner is kept only between two real characters (a leading, trailing, repeated one, or one next
  * to a space or a selector, is removed). The same behaviour as collector/textclean.js cleanName: both specs check one shared table.
  */
-function cleanNickname(s: string): string {
+export function cleanNickname(s: string): string {
   const chars = Array.from(s.replace(NAME_STRIP, ''));
   const out: string[] = [];
   const space = (c: string) => /\s/u.test(c);
@@ -694,6 +694,11 @@ function cleanNickname(s: string): string {
     i = end;
   }
   return out.join('');
+}
+
+/** Whether a nickname is a name once cleaned: a nickname of only invisible characters is stored as no name, so it is an anonymous send. */
+export function isNamed(nickname: string | undefined | null): boolean {
+  return !!nickname && !!cleanNickname(nickname).trim();
 }
 
 /** Longest run note the collector stores. */

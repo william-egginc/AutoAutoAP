@@ -534,6 +534,36 @@ describe('rechecks', () => {
     ]);
   });
 
+  // Review of 186cb2e98 (6 Dec): a nickname made only of invisible characters is stored as no name, so it is an ANONYMOUS send and must
+  // carry the anonymous re-checks, not the named ones.
+  it('treats a nickname of only invisible characters as anonymous when choosing the re-checks', async () => {
+    memoryStorage();
+    const s = await openedRun();
+    const start = new Date(Date.now() - 2 * 86_400_000);
+    const plan = (over: Record<string, unknown>) => ({
+      finalTE: 490,
+      durationDays: 772,
+      startLocal: start.toISOString().slice(0, 16).replace('T', ' '),
+      timezone: 'UTC',
+      currentTE: 0,
+      window: null,
+      holdShifts: true,
+      forceContinue: true,
+      submittedAt: start.toISOString(),
+      ...over,
+    });
+    routes({ '/submit': () => json({ ok: true, id: 'aaaa1111' }) });
+    await s.sendSubmission({ ...PAYLOAD, chain: BEST, finalTE: 490 } as Submission); // mints the code
+    const anonymous = plan({ id: 'a1', chain: EARLIER });
+    s.bestDays = 760.3;
+    const sent = routes({
+      '/mine': () => json({ count: 1, rows: [anonymous] }),
+      '/submit': () => json({ ok: true, id: 'aaaa5555' }),
+    });
+    await s.sendSubmission({ ...PAYLOAD, nickname: '\u200b\u202e', chain: BEST, finalTE: 490 } as Submission);
+    expect((sent.find(c => c.path === '/submit')!.body as Submission).rechecks).toEqual([{ chain: EARLIER, days: 771.25 }]);
+  });
+
   it('never holds the send up for long, or fails it, when the board does not answer', async () => {
     memoryStorage();
     const s = await openedRun();
