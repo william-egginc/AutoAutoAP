@@ -29,6 +29,17 @@ describe('About and privacy page', () => {
     expect(read('collector/worker.js')).not.toMatch(/set-cookie/i);
   });
 
+  it('says an online save is removed after 180 days without use, what counts, what stays, and what is kept for it (6 Dec 2026, Jordan OK option B)', () => {
+    expect(text).toContain('What is removed: your followed routes and your starting TE, tracker ticks and plan, after 180 days without use.');
+    expect(text).toContain('What counts as use: the planner reading or saving your online data, in any browser. One day is enough to start the 180 days again.');
+    const tight = text.replace(/ ([,.)])/g, '$1');
+    expect(tight).toContain('What is not removed: Setup and sharing choices, saved instant answers, and everything for an account with a calendar link in use. A link is in use until a calendar app has gone 90 days without checking it (7 days if it never did).');
+    expect(text).toContain('Your own copy in a browser is never touched. After a removal you start fresh the next time you save.');
+    expect(text).toContain('For this the planner keeps only your scrambled account code and the time you last used it, never your player ID.');
+    // Held until the live date is known (orchestrator, 6 Dec 2026).
+    expect(text).not.toContain('Nothing is removed in the first 180 days');
+  });
+
   it('gives the retention the collector uses', () => {
     const worker = read('collector/worker.js');
     expect(worker).toMatch(/EXTRA_TTL_SECONDS = 180 \* 24 \* 60 \* 60/);
@@ -196,7 +207,7 @@ describe('About and privacy page', () => {
       'What is stored: the route (the stops), the goal, when you set it, where it came from (the instant answer, a Fast, Exact or Custom run, or picked by hand), when the plan starts and when it finishes, its TE and time to spare, the awake hours window you used, the time of your save, and the simulator and planner version. Never your player ID or a name. Your days, time off and no prestige days are not stored.'
     );
     expect(text).toContain('The last 5 versions for each goal are kept. To put an earlier one back, open Earlier versions');
-    expect(text).toContain('The routes you follow No time limit. The last 5 versions of each goal, for up to 8 goals.');
+    expect(text).toContain('The routes you follow Removed after 180 days in which you have not used it (see below). The last 5 versions of each goal, for up to 8 goals.');
     expect(text).toContain('Last updated Nov 29, 2026.');
     // What it says must stay true: the key made in the browser from the ID, the value's fields, Follow the only write.
     const cloud = read('src/lib/followCloud.ts');
@@ -421,7 +432,7 @@ describe('About and privacy page', () => {
     expect(text).toContain('No switch: this is on for every long search for as long as the maintainer is updating the site. Nothing about you or your account is sent.');
   });
   it('the storage table lists synced records, the calendar link and long-search records, and its IP row agrees with the long-search section (review W3, 15 Nov 2026)', () => {
-    expect(text).toContain('Your starting TE, tracker ticks and plan No time limit. They stay until you delete them (see Delete it above).');
+    expect(text).toContain('Your starting TE, tracker ticks and plan Removed after 180 days in which you have not used it (see below). You can also delete them any time (see Delete it above).');
     expect(text).toContain('Your calendar link Removed after 90 days in which no calendar app has checked it, or when you reset or delete. A link that no calendar app has ever fetched is removed after 7 days.');
     expect(text).toContain('Long-search records Deleted about 3 days after the search ends.');
     expect(text).toContain(

@@ -35,9 +35,9 @@ describe('About: the calendar blocks go with the flag', () => {
     const at = h.indexOf('<nav class="contents" aria-label="Contents">');
     return [...h.slice(at, h.indexOf('</nav>', at)).matchAll(/<a href="#([^"]+)">([^<]+)<\/a>/g)].map(m => ({ id: m[1], title: m[2] }));
   };
-  it('the source has eight marked blocks (the section, its contents link, a sentence in What is sent, a bullet in What goes online, a row in the storage table, two parts of the PIN section, the word in the list of limits in the IP row: R10.4), each begin matched by an end', () => {
-    expect(about.match(/<!-- calendar-feed:begin -->/g)).toHaveLength(8);
-    expect(about.match(/<!-- calendar-feed:end -->/g)).toHaveLength(8);
+  it('the source has nine marked blocks (the section, its contents link, a sentence in What is sent, a bullet in What goes online, a row in the storage table, two parts of the PIN section, the word in the list of limits in the IP row: R10.4; a clause in the 180-day list), each begin matched by an end', () => {
+    expect(about.match(/<!-- calendar-feed:begin -->/g)).toHaveLength(9);
+    expect(about.match(/<!-- calendar-feed:end -->/g)).toHaveLength(9);
   });
   it('off: no calendar anywhere, 19 sections and a link for each, no marker left', () => {
     const off = applyCalendarFeed(about, false);
