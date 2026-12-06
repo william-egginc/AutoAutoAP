@@ -132,6 +132,8 @@ export interface TrackerLine {
    *  so a bought one can be struck through. On a mixed line a sweep name carries its "(cheap sweep)"; on an all-sweep line
    *  the names are plain and the one mark follows the last (`sweepTail`). */
   parts?: string[];
+  /** Which parts were the cheap sweep (part i, item i); absent when none was. */
+  sweep?: boolean[];
   /** Which parts have to be bought before the sale ends (part i, item i): the sale-priced names of a tight check-in; absent
    *  when none. All true: the one tag follows the last part (`tightTail`), else each tight part carries it. */
   tight?: boolean[];
