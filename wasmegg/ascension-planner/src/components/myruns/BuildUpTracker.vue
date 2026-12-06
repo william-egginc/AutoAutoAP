@@ -498,7 +498,7 @@
             </template>
           </template>
           <p class="text-small text-slate-600" data-testid="buildup-foot">
-            Times are in your time zone ({{ zone }}), rounded down to the minute. Every sale buy must be done before the sale ends
+            Times are in your time zone ({{ zone }}), rounded down to the minute. {{ BUY_TIME_NOTE }} Every sale buy must be done before the sale ends
             ({{ saleEndWords }}).
           </p>
         </template>
@@ -517,6 +517,7 @@ import { boost2xLine, sleepBeforeR1Tracker } from '@/lib/sleepBeforeR1Words';
 import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
+import { BUY_TIME_NOTE } from '@/lib/buildUpWords';
 import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
