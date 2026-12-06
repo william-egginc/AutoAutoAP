@@ -20,6 +20,7 @@ import {
   DEFAULT_WATCH_OPTIONS,
   openHeartbeat,
   parseWatchFragment,
+  watchProof,
   WATCH_EVERY_MS,
   type ProgressLike,
   type WatchHeartbeat,
@@ -100,7 +101,7 @@ describe('the heartbeat scheduler', () => {
     const first = posts()[0].body;
     const id = activeWatch.value!.link.id;
     // The collector gets the id, the IV, the ciphertext and the status. Nothing else, and no secret.
-    expect(Object.keys(first).sort()).toEqual(['ct', 'id', 'iv', 'status']);
+    expect(Object.keys(first).sort()).toEqual(['ct', 'id', 'iv', 'proof', 'status']);
     expect(first).toMatchObject({ id, status: 'running' });
     expect(JSON.stringify(first)).not.toContain(activeWatch.value!.link.secret);
     expect(JSON.stringify(first)).not.toMatch(/247|fastest|bestSoFar/);
@@ -178,7 +179,42 @@ describe('the heartbeat scheduler', () => {
     watchLinkPageClosing();
     // Sent straight away (no sealing to wait for: the page is going).
     expect(posts()).toHaveLength(2);
-    expect(posts()[1].body).toEqual({ id: activeWatch.value!.link.id, status: 'stopped' });
+    expect(posts()[1].body).toEqual({
+      id: activeWatch.value!.link.id,
+      status: 'stopped',
+      proof: await watchProof(activeWatch.value!.link.secret),
+    });
+  });
+
+  it('proves the secret on every post: the first heartbeat, the later ones, and the last word (red team 6 Dec, finding 1)', async () => {
+    watchLinkRunStarted('smart');
+    await settle();
+    const proof = await watchProof(activeWatch.value!.link.secret);
+    await tickAt(T0 + WATCH_EVERY_MS);
+    watchLinkRunEnded('finished');
+    await settle();
+    expect(posts().length).toBeGreaterThanOrEqual(3);
+    for (const p of posts()) expect(p.body.proof).toBe(proof);
+  });
+
+  it('never sends the secret itself, only its proof', async () => {
+    watchLinkRunStarted('smart');
+    await settle();
+    watchLinkPageClosing();
+    await settle();
+    const secret = activeWatch.value!.link.secret;
+    for (const p of posts()) expect(JSON.stringify(p.body)).not.toContain(secret);
+  });
+
+  it('a carried-on run proves with the same secret, so its row (minted with a proof) still accepts it', async () => {
+    watchLinkRunStarted('smart');
+    await settle();
+    const link = currentWatchLink()!;
+    resetWatchLink();
+    calls = [];
+    watchLinkRunStarted('smart', link);
+    await settle();
+    expect(posts()[0].body.proof).toBe(await watchProof(link.secret));
   });
 
   it('a label goes only when typed, and only inside the ciphertext', async () => {

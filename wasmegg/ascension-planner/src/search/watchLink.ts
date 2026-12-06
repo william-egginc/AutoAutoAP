@@ -153,6 +153,16 @@ async function aesKey(secret: string, use: 'encrypt' | 'decrypt'): Promise<Crypt
   return crypto.subtle.importKey('raw', raw as Uint8Array<ArrayBuffer>, { name: 'AES-GCM' }, false, [use]);
 }
 
+/**
+ * The proof of the secret that every POST to the collector carries (QA red team, 6 Dec 2026): SHA-256 of a fixed label and the
+ * secret, base64url, 43 characters. One-way, so the collector (which stores it with the row and requires it on later posts) can
+ * check that a sender holds the link's secret without ever learning it. collector/watch.js is the other half.
+ */
+export async function watchProof(secret: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`aaap-watch-proof-v1:${secret}`));
+  return base64url(new Uint8Array(hash));
+}
+
 /** The heartbeat, sealed: AES-256-GCM under the link's secret, with a fresh 12-byte IV. */
 export async function sealHeartbeat(
   secret: string,

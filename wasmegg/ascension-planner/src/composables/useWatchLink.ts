@@ -86,6 +86,18 @@ let pending: { id: string } | null = null;
 let beatQueued = false;
 const NO_ANSWER = 'no answer from the server';
 
+/** The proofs worked out so far, by secret: the page-closing post is sent at once and cannot wait on WebCrypto, so it needs this one
+ *  already in hand (it is worked out when a link begins). */
+const proofs = new Map<string, string>();
+function ensureProof(secret: string): Promise<string> {
+  const have = proofs.get(secret);
+  if (have) return Promise.resolve(have);
+  return wl.watchProof(secret).then(p => {
+    proofs.set(secret, p);
+    return p;
+  });
+}
+
 const now = () => (deps?.now ?? Date.now)();
 const doFetch: typeof fetch = (...a) => (deps?.fetch ?? fetch)(...a);
 
@@ -101,6 +113,7 @@ export function resetWatchLink(): void {
   retryTimer = null;
   pending = null;
   beatQueued = false;
+  proofs.clear();
 }
 
 /** Whether this build can offer the phone link at all (it needs a collector). */
@@ -190,11 +203,15 @@ function post(a: ActiveWatch, retry = false, statusOnly = false): void {
     doFetch(`${base}/watch`, { method: 'POST', body, keepalive: true });
   let p: Promise<Response>;
   try {
+    // Every post proves the secret (collector/watch.js): the first one mints the row's proof, the later ones must match it.
+    const cached = proofs.get(a.link.secret);
     p = statusOnly
-      ? send(JSON.stringify(plain))
-      : wl
-          .sealHeartbeat(a.link.secret, heartbeat(a), deps?.random)
-          .then(sealed => send(JSON.stringify({ ...plain, ...sealed })));
+      ? cached
+        ? send(JSON.stringify({ ...plain, proof: cached }))
+        : ensureProof(a.link.secret).then(proof => send(JSON.stringify({ ...plain, proof })))
+      : Promise.all([ensureProof(a.link.secret), wl.sealHeartbeat(a.link.secret, heartbeat(a), deps?.random)]).then(
+          ([proof, sealed]) => send(JSON.stringify({ ...plain, ...sealed, proof }))
+        );
   } catch (e) {
     settled();
     failed(a.link.id, plainError(e));
@@ -268,6 +285,7 @@ function begin(kind: wl.WatchRunKind, carried: wl.WatchLinkState | null, keepCur
     lastNtfyAt: carried || (keepCurrent && prev?.link.id === link.id) ? (prev?.lastNtfyAt ?? null) : null,
   };
   activeWatch.value = a;
+  void ensureProof(link.secret).catch(() => undefined);
   post(a);
 }
 
