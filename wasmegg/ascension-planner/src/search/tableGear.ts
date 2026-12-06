@@ -62,8 +62,58 @@ export function gearStamp(
   return perfStep('gearStamp', () => stampOf(inputs, earnings, research));
 }
 
-/** The delivery sets worked out for the last save `gearStamp` read, by their research (`stampOf`). */
-let deliveryMemo: { save: string; sets: Map<string, LoadoutSlot[]> } | null = null;
+/** The delivery sets worked out for the last save read here, by their research (`deliverySets`). */
+let deliveryMemo: { save: string; sets: Map<string, EquippedArtifact[] | null> } | null = null;
+
+/**
+ * The delivery-set optimizer's answer for this save at a research, each on a FRESH COPY of the save and kept for the last
+ * save (review 15 Nov 2026 P6). getOptimalELRSet caches the first set STRUCTURE it finds per backup OBJECT
+ * (lib/planners/artifacts/virtue.ts structureCache; a search on a copy is a miss and leaves the page's cache alone, and
+ * `bypassStructureCache` would still store), so on the page's own save the answer for a research depended on whatever
+ * research ran first: Iron's table scored after another table read a player with the T4C compass as without it, geo 0.877
+ * where it is 1 (6 Dec 2026). A copy per research makes it a function of the save and the research alone. The sets are
+ * kept by what the optimizer reads of the save (the trimmed copy as text, the epic research and colleggtible modifiers),
+ * so an edited save, even one changed in place, is worked out again. Null without a save.
+ */
+function deliverySets(inputs: SearchInputs): ((research: Record<string, number>) => EquippedArtifact[] | null) | null {
+  const ctx = inputs.context;
+  // The plain save under the store's proxy (spec-mainfreeze, 31 Oct 2026): read through Vue's traps, the two copies
+  // below walked the whole 2.8 MB save proxy by proxy, about a second of the main thread on a fast Mac (several on a
+  // busy one), every time the instant answer or the table prefetch picked a table.
+  const raw = toRaw(ctx.rawBackup);
+  if (!raw) return null;
+  // Only the part of the save getOptimalELRSet reads is copied (search/workerBackup.ts, the same cut the workers get: the
+  // research, epic research and colleggtible modifiers are passed here, so nothing else of the save is read).
+  let fresh: unknown = workerCopy(trimBackupForWorkers(raw, ctx));
+  const saveKey = JSON.stringify([fresh, ctx.epicResearchLevels ?? null, ctx.colleggtibleModifiers ?? null]);
+  if (deliveryMemo?.save !== saveKey) deliveryMemo = { save: saveKey, sets: new Map() };
+  const sets = deliveryMemo.sets;
+  return commonResearch => {
+    const key = JSON.stringify(commonResearch ?? null);
+    let got = sets.get(key);
+    if (got === undefined) {
+      // The copy the key was read from is used once (a fresh object: see above), then new ones.
+      const backup = fresh ?? workerCopy(trimBackupForWorkers(raw, ctx));
+      fresh = null;
+      got = getOptimalELRSet(backup as typeof raw, {
+        commonResearch,
+        epicResearchLevels: ctx.epicResearchLevels,
+        colleggtibleModifiers: ctx.colleggtibleModifiers,
+        assumeMaxHabsVehicles: true,
+      }) as EquippedArtifact[] | null;
+      sets.set(key, got);
+    }
+    // A copy: what a caller does with its set never reaches the memo.
+    return got ? (JSON.parse(JSON.stringify(got)) as EquippedArtifact[]) : got;
+  };
+}
+
+/** The delivery set the optimizer picks for this save at `research` (maxed habs and vehicles): the stamp's, and the one the
+ *  form G reads for the player (search/instantGear.ts), the same whatever else was read first. */
+export function deliverySetOf(inputs: SearchInputs, research: Record<string, number>): EquippedArtifact[] | null {
+  const sets = deliverySets(inputs);
+  return sets ? sets(research) : null;
+}
 
 function stampOf(
   inputs: SearchInputs,
@@ -71,53 +121,15 @@ function stampOf(
   research: Record<string, number>
 ): TableGear | null {
   const ctx = inputs.context;
-  // The plain save under the store's proxy (spec-mainfreeze, 31 Oct 2026): read through Vue's traps, the two copies
-  // below walked the whole 2.8 MB save proxy by proxy, about a second of the main thread on a fast Mac (several on a
-  // busy one), every time the instant answer or the table prefetch picked a table.
+  const delivery = deliverySets(inputs);
+  if (!delivery) return null;
   const raw = toRaw(ctx.rawBackup);
-  if (!raw) return null;
-  // Each on a fresh copy of the save: getOptimalELRSet caches the first set structure it finds per
-  // backup OBJECT (lib/artifacts/virtue.ts), so on the page's own save the answer would depend on
-  // whatever ran first, and a stamp computed first would leave its structure in that cache for the
-  // page's own searches. A copy is a cache miss, a full search, and leaves the page's cache alone. Only the part of the
-  // save getOptimalELRSet reads is copied (search/workerBackup.ts, the same cut the workers get: the research, epic
-  // research and colleggtible modifiers are passed here, so nothing else of the save is read).
-  //
-  // MEMO (review 15 Nov 2026 P6): a fresh instant answer worked the stamp out twice (its own table's research, then the
-  // maxed table's), and the table prefetch and the kept answer's tables once more each, every time a full optimizer
-  // search per set. The sets are kept for the last save read here, by what the optimizer reads of it (the trimmed
-  // copy as text, the epic research and colleggtible modifiers), so an edited save, even one changed in place, is
-  // worked out again. Text, one copy of the save cut: a few ms against the optimizer's search.
-  let fresh: unknown = workerCopy(trimBackupForWorkers(raw, ctx));
-  const saveKey = JSON.stringify([fresh, ctx.epicResearchLevels ?? null, ctx.colleggtibleModifiers ?? null]);
-  if (deliveryMemo?.save !== saveKey) deliveryMemo = { save: saveKey, sets: new Map() };
-  const sets = deliveryMemo.sets;
-  const delivery = (commonResearch: Record<string, number>): LoadoutSlot[] => {
-    const key = JSON.stringify(commonResearch ?? null);
-    let got = sets.get(key);
-    if (!got) {
-      // The copy the key was read from is used once (a fresh object: see above), then new ones.
-      const backup = fresh ?? workerCopy(trimBackupForWorkers(raw, ctx));
-      fresh = null;
-      got = describeLoadoutSlots(
-        getOptimalELRSet(backup as typeof raw, {
-          commonResearch,
-          epicResearchLevels: ctx.epicResearchLevels,
-          colleggtibleModifiers: ctx.colleggtibleModifiers,
-          assumeMaxHabsVehicles: true,
-        }) as EquippedArtifact[] | null
-      );
-      sets.set(key, got);
-    }
-    // A copy: what a caller does with its stamp never reaches the memo.
-    return JSON.parse(JSON.stringify(got)) as LoadoutSlot[];
-  };
   const sorted = (r: Record<string, number> | undefined) =>
     Object.fromEntries(Object.entries(r ?? {}).sort(([a], [b]) => a.localeCompare(b)));
   return {
     earnings: describeLoadoutSlots(earnings),
-    deliveryBare: delivery({}),
-    deliveryFull: delivery(research),
+    deliveryBare: describeLoadoutSlots(delivery({})),
+    deliveryFull: describeLoadoutSlots(delivery(research)),
     research: sorted(research),
     epicResearch: sorted(ctx.epicResearchLevels as Record<string, number>),
     colleggtibles: sorted(getColleggtibleTiers(raw)),

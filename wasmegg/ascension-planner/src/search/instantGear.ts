@@ -26,7 +26,8 @@
  *
  * The wrapper itself is precomputedTable.ts `gearShiftTable`; this works out its numbers.
  */
-import { calculateArtifactModifiers, getOptimalEarningsSet, getOptimalELRSet } from '@/lib/artifacts';
+import { calculateArtifactModifiers, getOptimalEarningsSet } from '@/lib/artifacts';
+import { deliverySetOf } from './tableGear';
 import { equippedArtifactsToLibArtifacts } from 'lib/planners/artifacts/utils';
 import { computeRealisticELR } from 'lib/planners/calculations/realisticELR';
 import { getCommonResearches } from '@/calculations/commonResearch';
@@ -81,12 +82,10 @@ export function instantGearShift(inputs: SearchInputs, header: TableHeader): Gea
   const tableColl = (header.colleggtibleEffects as ColleggtibleModifiers | undefined) ?? ctx.colleggtibleModifiers;
   const rates = (set: EquippedArtifact[], epic: Record<string, number>, coll: ColleggtibleModifiers) =>
     computeRealisticELR(k3.research, calculateArtifactModifiers(set), epic, coll);
-  const mineSet = getOptimalELRSet(raw, {
-    commonResearch: k3.research,
-    epicResearchLevels: ctx.epicResearchLevels,
-    colleggtibleModifiers: ctx.colleggtibleModifiers,
-    assumeMaxHabsVehicles: true,
-  });
+  // Their set at the table's research, from a fresh copy of the save (tableGear.ts `deliverySetOf`): searched on the page's own
+  // save it was the structure the first table scored had found (getOptimalELRSet's per-save structure cache), so the same
+  // player read a compass the table wears as missing after one table and kept after another (6 Dec 2026).
+  const mineSet = deliverySetOf(inputs, k3.research);
   if (!mineSet) return null;
   const mine = rates(mineSet as EquippedArtifact[], ctx.epicResearchLevels, ctx.colleggtibleModifiers);
   const theirs = rates(k3.delivery as EquippedArtifact[], tableEpic, tableColl);
@@ -99,12 +98,7 @@ export function instantGearShift(inputs: SearchInputs, header: TableHeader): Gea
   const geoEr = Math.sqrt((theirsAtMine.layRate / theirs.layRate) * (theirsAtMine.shippingRate / theirs.shippingRate));
   // Full research: every common research at its top level, each side's best delivery set there.
   const top = Object.fromEntries(getCommonResearches().map(r => [r.id, r.levels]));
-  const mineTopSet = getOptimalELRSet(raw, {
-    commonResearch: top,
-    epicResearchLevels: ctx.epicResearchLevels,
-    colleggtibleModifiers: ctx.colleggtibleModifiers,
-    assumeMaxHabsVehicles: true,
-  });
+  const mineTopSet = deliverySetOf(inputs, top);
   const topRate = (set: EquippedArtifact[], epic: Record<string, number>, coll: ColleggtibleModifiers) =>
     computeRealisticELR(top, calculateArtifactModifiers(set), epic, coll).effectiveRate;
   const theirsTop = topRate(k3.delivery as EquippedArtifact[], tableEpic, tableColl);
