@@ -99,7 +99,7 @@
           </button>
         </div>
 
-        <template v-else-if="result">
+        <template v-else-if="shown">
           <!-- Two lines (UX fluff review 2, 5 Nov 2026, item R12): the save's age with "Load a newer save", and the silo
                warning below; the plan's save, the check-in spacing and the Smart Buy setting are behind the "?". -->
           <p class="text-small text-slate-600 tabular-nums" data-testid="buildup-now">
@@ -107,8 +107,8 @@
             <span :class="saveOld ? 'text-amber-800' : ''">{{ dayClock(saveSeconds, zone, now) }} ({{ saveAge }} old)</span>.
             Load a newer save to tick off what you bought.{{ ' ' }}<HelpTip data-testid="buildup-plan"
               >Plan from your save of {{ dayClock(planSave, zone, now) }} · check-ins at least 1 min apart · lines tick
-              themselves from your save; tick the rest by hand.<template v-if="result.buyRule"
-                >{{ ' ' }}{{ result.buyRule }}</template
+              themselves from your save; tick the rest by hand.<template v-if="shown.buyRule"
+                >{{ ' ' }}{{ shown.buyRule }}</template
               ></HelpTip
             >
           </p>
@@ -546,7 +546,7 @@ import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
 import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, DUE_NOW_TICK_NOTE, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
-import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
+import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, settleTight, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
 import { a1TrackerWords } from '@/lib/a1Choice';
@@ -657,16 +657,16 @@ const emit = defineEmits<{
 
 /** R1 for the ascension you are in: the plan's shifts from now on, with the awake hours (`r1Hours`; held shifts: the softer "waits until" line), only while it is ahead. */
 const r1Warning = computed(() => {
-  if (props.state !== 'ready' || !props.result) return '';
-  const d = r1OfTrackerLines(props.result.lines, props.now, props.r1Hours, props.r1Held);
+  if (props.state !== 'ready' || !shown.value) return '';
+  const d = r1OfTrackerLines(shown.value.lines, props.now, props.r1Hours, props.r1Held);
   if (!d) return '';
   const zone = props.zone;
   return sleepBeforeR1Tracker(d, t => (dayTitle(t, zone, props.now) === dayTitle(props.now, zone, props.now) ? clock12(t, zone) : `${dayTitle(t, zone, props.now)} ${clock12(t, zone)}`));
 });
 /** The Monday 2x (lib/boostCheckIn.ts): on now, or starting before the plan's last line; the day with every time. */
 const boostLine = computed(() => {
-  if (props.state !== 'ready' || !props.result?.lines.length) return '';
-  const until = Math.max(...props.result.lines.map(l => l.at).filter(t => Number.isFinite(t)));
+  if (props.state !== 'ready' || !shown.value?.lines.length) return '';
+  const until = Math.max(...shown.value.lines.map(l => l.at).filter(t => Number.isFinite(t)));
   const d = boostCheckIn(props.now, until);
   if (!d) return '';
   const zone = props.zone;
@@ -756,13 +756,13 @@ const tierAhead = computed(() => {
 });
 
 /** The night-buy note: a plan shown (this branch of the template) with awake hours set (lib/nightBuyNote.ts). */
-const nightBuy = computed(() => nightBuyNoteShown(props.awakeHours, !!props.result));
+const nightBuy = computed(() => nightBuyNoteShown(props.awakeHours, !!shown.value));
 /** The plan shows "go offline until Monday" but its cash does not count it (Setup's Silo trick off; lib/buildUpTracker.ts
  *  `siloTrickCounted`, null when there is no such line): the hint under that line. Not for null or true. */
-const siloTrickNotCounted = computed(() => props.result?.siloTrickCounted === false);
+const siloTrickNotCounted = computed(() => shown.value?.siloTrickCounted === false);
 /** Said once, under the first such line (a plan over two weekends has two). */
 const siloTrickHintKey = computed(() =>
-  siloTrickNotCounted.value ? (props.result?.days ?? []).flatMap(d => d.lines).find(l => l.kind === 'siloTrick')?.key ?? '' : ''
+  siloTrickNotCounted.value ? (shown.value?.days ?? []).flatMap(d => d.lines).find(l => l.kind === 'siloTrick')?.key ?? '' : ''
 );
 /** The hint's button (DRAFT, Words): opens Setup on the Silo trick box (SetupDock `openSetupAt`; Setup focuses it). */
 const SILO_TRICK_OPEN = 'Open Setup';
@@ -833,10 +833,18 @@ function buildModel(d: TrackerDay): DayModel {
   return { lines, run, runSlot, hidden };
 }
 /** An unticked line is tight (the sale-priced names of a check-in in the sale's last 30 minutes): the dates after it rest on it. */
-const restsOnTightBuy = computed(() => !!props.result?.lines.some(l => l.tight?.length && !ticked.value.has(l.key)));
+/** The result with the tight lines whose sale has ended made ordinary (lib/buildUpTracker.ts `settleTight`). `now` is bucketed to the
+ *  latest sale end it has passed, so the object only changes when a sale ends, not every second. */
+const shown = computed(() => {
+  const r = props.result;
+  if (!r) return null;
+  const passed = r.lines.map(l => l.tightEnd ?? 0).filter(e => e > 0 && e <= props.now);
+  return settleTight(r, passed.length ? Math.max(...passed) : 0);
+});
+const restsOnTightBuy = computed(() => !!shown.value?.lines.some(l => l.tight?.length && !ticked.value.has(l.key)));
 /** The "Due now" batch (lib/buildUpDays.ts `dueNow`): null under two overdue check-ins. A line the save has partly bought, or
  *  that the player ticked or unticked by hand, ends it and stays in List with its own box. */
-const dueBlock = computed(() => (props.result ? dueNow(props.result.lines, ticked.value, props.now, l => statusOf(l) === 'partial' || props.tickSource?.get(l.key) === 'you') : null));
+const dueBlock = computed(() => (shown.value ? dueNow(shown.value.lines, ticked.value, props.now, l => statusOf(l) === 'partial' || props.tickSource?.get(l.key) === 'you') : null));
 /** The keys it folds: List leaves these lines out of the days. */
 const folded = computed(() => new Set(dueBlock.value?.lines.map(l => l.key) ?? []));
 const saleEndClock = computed(() => clock12(getNextSaleEnd(props.now), props.zone));
@@ -846,7 +854,7 @@ function onDueTick(ev: Event): void {
   for (const l of dueBlock.value?.lines ?? []) emit('tick', l.key, on);
 }
 /** Every day's model once per change (a sale day has over 100 lines). */
-const models = computed(() => new Map((props.result?.days ?? []).map(d => [d.ymd, buildModel(d)])));
+const models = computed(() => new Map((shown.value?.days ?? []).map(d => [d.ymd, buildModel(d)])));
 /** `full`: a done day opened from its green line: every line, nothing folded or capped. */
 function model(d: TrackerDay, full: boolean): DayModel {
   if (full) return { lines: d.lines, run: [], runSlot: -1, hidden: 0 };
@@ -879,7 +887,7 @@ function toggleDoneGroup(): void {
   groupOpen.value = !groupOpen.value;
 }
 /** The done days under the group line (lib/buildUpDays.ts: more than 3 in a row from the top, all but the last 3). */
-const groupedDays = computed(() => (props.result ? groupedDoneDays(props.result.days, ticked.value) : new Set<string>()));
+const groupedDays = computed(() => (shown.value ? groupedDoneDays(shown.value.days, ticked.value) : new Set<string>()));
 /** What List and Compact draw, in order: the group line (where its first day was), a done day's green line (and, opened,
  *  its full list: `full`), or a day. */
 interface Row {
@@ -891,7 +899,7 @@ interface Row {
 const rows = computed(() => {
   const out: Row[] = [];
   let grouped = false;
-  for (const d of props.result?.days ?? []) {
+  for (const d of shown.value?.days ?? []) {
     if (groupedDays.value.has(d.ymd)) {
       if (!grouped) out.push({ kind: 'group', ymd: d.ymd, day: d, full: false });
       grouped = true;
@@ -996,7 +1004,7 @@ function compactKind(d: TrackerDay, kind: 'note' | 'warning'): TrackerLine[] {
  *  press of the toggle). */
 function jumpToDay(ymd: string): void {
   view.value = 'list';
-  const d = props.result?.days.find(x => x.ymd === ymd);
+  const d = shown.value?.days.find(x => x.ymd === ymd);
   if (d && dayDone(d, ticked.value)) {
     // A done day: its green line opened, under the group line opened if it is there.
     doneOpen.value = { ...doneOpen.value, [ymd]: true };

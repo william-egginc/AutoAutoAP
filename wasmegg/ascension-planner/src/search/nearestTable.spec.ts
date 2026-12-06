@@ -366,6 +366,21 @@ describe('nearestChain: after an EXACT table ends (6 Dec 2026, Tables\' cells): 
   it('a chain that does not start with an exact table, and a non-exact table first in a chain, are as before', () => {
     expect(chainOf([withTier(t('first', 75, 149, 0.981), false), withTier(t('second', 150, 339, 0.981), false)], 90, 'score')).toEqual(['first', 'second', 'table-v2.bin']);
   });
+  // Tables' check, 6 Dec 2026: T4C-X-T2E starting at TE 150+ read 4f2e425d (0.0188) FIRST, because the guard only began after an exact link.
+  // Now it is on from the start when the player's own exact (or earnings) table ended before the starting TE.
+  it.each([150, 180, 230])('T4C-X-T2E starting at %i (its own table ends at 149): the maxed table, not 4f2e425d', te => {
+    expect(chainOf(T4C(), te, 'score')).toEqual(['table-v2.bin']);
+  });
+  it.each([150, 180, 230])('L/R/L starting at %i is its own e27cf127, unchanged', te => {
+    expect(chainOf(LRL(), te, 'score')).toEqual(['e27cf127', 'table-v2.bin']);
+  });
+  it('an earnings table that ended before the start also turns the guard on', () => {
+    const c = [{ ...t('earn', 75, 149, 1), earnings: true }, t('4f2e425d', 75, 339, 0.981)];
+    expect(chainOf(c, 180, 'score')).toEqual(['table-v2.bin']);
+  });
+  it('a player with no exact table anywhere is unchanged: the nearest non-exact table is read from the start', () => {
+    expect(chainOf([t('far', 75, 339, 0.981)], 180, 'score')).toEqual(['far', 'table-v2.bin']);
+  });
   it('the setting is one named constant, the score limit another', () => {
     expect(AFTER_EXACT_RULE).toBe('score');
     expect(AFTER_EXACT_MAX_SCORE).toBe(NEAREST_TIE);

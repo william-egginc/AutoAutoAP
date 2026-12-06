@@ -110,7 +110,7 @@ describe('Build-up tracker: the silo trick hint', () => {
   });
 
   it('the hint shows only for false (the template tests === false, not falsy: null is no hint)', () => {
-    expect(vue).toContain('props.result?.siloTrickCounted === false');
+    expect(vue).toContain('shown.value?.siloTrickCounted === false');
   });
 
   it('the hint\'s words come from lib/siloTrickWords.ts', () => {

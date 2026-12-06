@@ -25,7 +25,7 @@ describe('Right now, each fact once', () => {
   it('R12: the tracker preamble is the save line and the silo warning; the rest is behind a ?', () => {
     const src = read('BuildUpTracker.vue');
     expect(src).not.toMatch(/<p class="text-small text-slate-500 tabular-nums" data-testid="buildup-plan">/);
-    expect(src).toMatch(/<HelpTip[^>]*>[\s\S]*Plan from your save of \{\{ dayClock\(planSave, zone, now\) \}\}[\s\S]*check-ins at least 1 min apart[\s\S]*\{\{ result\.buyRule \}\}/);
+    expect(src).toMatch(/<HelpTip[^>]*>[\s\S]*Plan from your save of \{\{ dayClock\(planSave, zone, now\) \}\}[\s\S]*check-ins at least 1 min apart[\s\S]*\{\{ shown\.buyRule \}\}/);
   });
   it('R13: the other-goal tracker has no sentence, only its hint and button', () => {
     expect(read('BuildUpTracker.vue')).not.toContain('Its build-up shows here when Right now shows that goal.');

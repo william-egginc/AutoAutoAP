@@ -98,12 +98,14 @@ export function nearestChain(
 ): NearestTable[] {
   const all = [...tables, maxed];
   const chain: NearestTable[] = [];
-  let afterExact = false;
+  // The guard is on from the start when the player's own (exact or earnings) table ENDED before `te` (T4C-X-T2E from 150+: its own table
+  // stops at 149): they are already past it, as if the chain had walked it. An own table that starts later (from 120, at 100) is not behind them.
+  let afterExact = all.some(u => (u.exact || u.earnings) && u.to < te);
   for (let at = te; at <= maxed.to; ) {
     // After an EXACT table ends, a non-exact one follows only if the rule lets it; else the maxed table + form G (Tables' cells).
     const t = pickNearest(afterExact ? all.filter(u => allowedAfterExact(u, o.afterExact ?? AFTER_EXACT_RULE)) : all, at);
     if (!t) break;
-    afterExact = !!(t.exact || t.earnings);
+    afterExact = afterExact || !!(t.exact || t.earnings);
     const cut = t.maxed ? null : switchPoint(all, t, at);
     chain.push(cut === null ? t : { ...t, cutAt: cut });
     if (t.maxed) break;

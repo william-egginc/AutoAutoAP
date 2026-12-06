@@ -137,11 +137,11 @@ describe('chooseInstantTable: the nearest table', () => {
     expect(c.playerDeliveryKey).toBe('T4L-T4E-T4L');
     expect(c.playerGear?.noTable).toBe(false);
   });
-  it('above their set’s table: the nearest covering the TE (N), then the maxed one', async () => {
-    const p = parseDeliveryUrl((await choose(200)).url)!;
-    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
-    expect(p.high.url).toBe(MAXED);
-    expect(p.split).toBe(340);
+  it('above their set’s table (it ended at 149): N is refused (6 Dec 2026, the after-exact guard from the start): the maxed one with form G', async () => {
+    // Was N then the maxed one; Tables' cells: N read 5.4% too early for exactly this player (T4C-X-T2E from 150+).
+    const c = await choose(200);
+    expect(parseDeliveryUrl(c.url)).toBeNull();
+    expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
   });
   it('above every delivery table: the form G from the maxed one, as before', async () => {
     const c = await choose(360);
@@ -237,6 +237,8 @@ describe('chooseInstantTable: a loaded file that is not the one its entry descri
     expect(p).toBeNull(); // N was the only table at 200: the form G from the maxed one
   });
   it('the same build time, or one side without it, is not', async () => {
+    // A player with no own table (the guard is off), so N answers at 200.
+    entries = entries.filter(e => e.file !== dFile);
     entries[2] = { ...entries[2], builtAt: '2026-12-05T01:00:00.000Z' };
     headers[`${BASE}${N_FILE}`] = { ...headers[`${BASE}${N_FILE}`], builtAt: '2026-12-05T01:00:00.000Z' } as TableHeader;
     expect(parseDeliveryUrl((await choose(200)).url)!.low.url).toBe(`${BASE}${N_FILE}`);

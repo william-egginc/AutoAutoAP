@@ -139,6 +139,8 @@ export interface TrackerLine {
   /** Which parts have to be bought before the sale ends (part i, item i): the sale-priced names of a tight check-in; absent
    *  when none. All true: the one tag follows the last part (`tightTail`), else each tight part carries it. */
   tight?: boolean[];
+  /** When the sale ends, on a line with `tight` names and on the tight warning line: the tag is only true before it (`settleTight`). */
+  tightEnd?: number;
 }
 
 export interface CheckIn {
@@ -387,6 +389,35 @@ export function buySeconds(items: readonly BuildUpAction[], perLevel: number, pe
     names.add(a.id ?? a.label);
   }
   return levels * perLevel + names.size * perName;
+}
+
+/**
+ * A tight line is only tight while its sale is on (QA 6 Dec 2026: at 10:10 AM the page still said "the sale ends at 10:00 AM").
+ * The result with every line whose sale has ended (`tightEnd <= now`) made ordinary: the tag, the `tight` flags and the warning line
+ * gone, the names back in game order. The same object while nothing has ended. The date note and Due now read the settled lines.
+ */
+export function settleTight(r: TrackerResult, now: number): TrackerResult {
+  const over = (l: TrackerLine) => l.tightEnd !== undefined && l.tightEnd <= now;
+  if (!r.lines.some(over)) return r;
+  const strip = (p: string) => (p.endsWith(SALE_TIGHT_MARK) ? p.slice(0, -SALE_TIGHT_MARK.length) : p);
+  const fix = (l: TrackerLine): TrackerLine => {
+    if (!over(l) || !l.tight?.length || !l.parts) return l;
+    const idx = l.parts.map((_, n) => n);
+    const id = (n: number) => {
+      const it = l.items?.[n];
+      return it && it.kind === 'research' ? it.id : '';
+    };
+    idx.sort((a, b) => gameOrder(id(a), id(b)) || a - b);
+    const parts = idx.map(n => strip(l.parts![n]));
+    const items = l.items ? idx.map(n => l.items![n]) : undefined;
+    const sweep = l.sweep ? idx.map(n => l.sweep![n]) : undefined;
+    const { tight: _t, tightEnd: _e, ...rest } = l;
+    const next: TrackerLine = { ...rest, parts, ...(items ? { items } : {}), ...(sweep ? { sweep } : {}), text: '' };
+    next.text = `buy ${parts.join(', ')}${sweepTail(next)}`;
+    return next;
+  };
+  const map = (ls: TrackerLine[]) => ls.filter(l => !(l.kind === 'warning' && over(l))).map(fix);
+  return { ...r, lines: map(r.lines), days: r.days.map(d => ({ ...d, lines: map(d.lines) })) };
 }
 
 /** A research buy planned inside a sale with less than this left before its end is flagged "tight" (6 Nov 2026: a buy 6
@@ -946,7 +977,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         ...(d.items?.length ? { items: d.items } : {}),
         ...(d.parts ? { parts: d.parts } : {}),
         ...(d.sweep ? { sweep: d.sweep } : {}),
-        ...(d.tight ? { tight: d.tight } : {}),
+        ...(d.tight ? { tight: d.tight, ...(ci.tightEnd ? { tightEnd: ci.tightEnd } : {}) } : {}),
         bold: BOLD.has(d.kind),
         granular: d.kind === 'research',
         tickable,
@@ -974,6 +1005,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         at: ci.at,
         time: '',
         text: tightSaleWords(clock12(ci.tightEnd, zone)),
+        tightEnd: ci.tightEnd,
         tail: '',
         bold: false,
         granular: false,
