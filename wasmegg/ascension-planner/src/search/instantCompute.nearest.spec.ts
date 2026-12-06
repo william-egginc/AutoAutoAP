@@ -76,7 +76,11 @@ const choose = (te: number) =>
         asked.push(url);
         if (url.startsWith('gearshift:')) return headers[MAXED];
         const dl = parseDeliveryUrl(url);
-        if (dl) return { ...headers[dl.low.url], to: 489, gearTo: headers[dl.low.url].to };
+        if (dl) {
+          // The loader fetches every file of the joined url (tableUrlLoad.ts), so one that is missing fails the header.
+          for (const part of [dl.low, dl.high, ...(dl.more ?? [])]) if (!headers[part.url]) throw new Error(`not found: ${part.url}`);
+          return { ...headers[dl.low.url], to: 489, gearTo: headers[dl.low.url].to };
+        }
         if (headers[url]) return headers[url];
         throw new Error(`not found: ${url}`);
       },
@@ -177,6 +181,35 @@ describe('chooseInstantTable: the nearest table', () => {
     expect(p.split).toBe(150);
     expect(p.more).toBeUndefined();
     expect(c.deliveryKey).toBe('T4L-T4E-T4L');
+  });
+});
+
+describe('chooseInstantTable: a listed chain file that is not there (review 6 Dec 2026, finding 7)', () => {
+  it('the last table before the maxed one is missing: the chain goes on without it (their set’s table, then the maxed one)', async () => {
+    delete headers[`${BASE}${N_FILE}`];
+    const p = parseDeliveryUrl((await choose(110)).url)!;
+    expect(p.low.url).toBe(`${BASE}${dFile}`);
+    expect(p.high.url).toBe(MAXED);
+    expect(p.split).toBe(150);
+  });
+  it('the only table covering the TE is missing: the form G from the maxed one, not "couldn’t be loaded"', async () => {
+    delete headers[`${BASE}${N_FILE}`];
+    const c = await choose(200);
+    expect(parseDeliveryUrl(c.url)).toBeNull();
+    expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
+  });
+  it('the nearest table is missing: the next nearest answers', async () => {
+    delete headers[`${BASE}${dFile}`];
+    const p = parseDeliveryUrl((await choose(110)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.high.url).toBe(MAXED);
+  });
+  it('every listed table missing: the form G from the maxed one', async () => {
+    delete headers[`${BASE}${dFile}`];
+    delete headers[`${BASE}${N_FILE}`];
+    const c = await choose(110);
+    expect(parseDeliveryUrl(c.url)).toBeNull();
+    expect(parseGearShiftUrl(c.url)?.url).toBe(MAXED);
   });
 });
 

@@ -217,8 +217,12 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
       scored = true;
       const maxedShift = instantGearShift(d.inputs(), h);
       const maxed: NearestTable = { file: maxedFile, from: h.from, to: h.to, shift: maxedShift, exact: false, maxed: true };
-      const chain = nearestChain(tables, maxed, d.te);
-      if (chain.length && !chain[0].maxed) {
+      // A listed file that is not there after all (a deploy order, a bad cache entry: review 6 Dec 2026, finding 7) drops out
+      // and the choice is made again, as the exact-gear path goes on to the next name; at worst the maxed form G.
+      let candidates = tables;
+      for (let attempt = 0; attempt <= tables.length; attempt++) {
+        const chain = nearestChain(candidates, maxed, d.te);
+        if (!(chain.length && !chain[0].maxed)) break;
         const parts = chain[chain.length - 1].maxed ? chain : [...chain, maxed];
         const keyOf = (t: NearestTable) =>
           t.maxed ? (maxedShift && !nearMaxedGear(maxedShift) ? gearShiftKey(maxedShift) : '') : gearShiftKey(t.shift as Parameters<typeof gearShiftKey>[0]);
@@ -234,9 +238,24 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
             gearShifted = true;
             if (chain[0].exact) delivery = playerKey ?? undefined;
           }
+          break;
         } catch (e) {
-          // Not there after all. Stalled: the maxed one (already in) answers.
-          if (!isTableStall(e)) throw e;
+          // Stalled: the maxed one (already in) answers.
+          if (isTableStall(e)) break;
+          // Not there after all: find the links that fail on their own, drop them, choose again. None found: the error is
+          // not a missing file, and the maxed one answers (as for a stall).
+          const bad = new Set<string>();
+          for (const t of chain) {
+            if (t.maxed) continue;
+            try {
+              await p.header(urlOf(t));
+            } catch (e2) {
+              if (isTableStall(e2)) throw e2;
+              bad.add(t.file);
+            }
+          }
+          if (!bad.size) break;
+          candidates = candidates.filter(t => !bad.has(t.file));
         }
       }
     }
