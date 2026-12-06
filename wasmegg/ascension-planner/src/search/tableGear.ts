@@ -75,7 +75,7 @@ let deliveryMemo: { save: string; sets: Map<string, EquippedArtifact[] | null> }
  * kept by what the optimizer reads of the save (the trimmed copy as text, the epic research and colleggtible modifiers),
  * so an edited save, even one changed in place, is worked out again. Null without a save.
  */
-function deliverySets(inputs: SearchInputs): ((research: Record<string, number>) => EquippedArtifact[] | null) | null {
+function deliverySets(inputs: Pick<SearchInputs, 'context'>): ((research: Record<string, number>) => EquippedArtifact[] | null) | null {
   const ctx = inputs.context;
   // The plain save under the store's proxy (spec-mainfreeze, 31 Oct 2026): read through Vue's traps, the two copies
   // below walked the whole 2.8 MB save proxy by proxy, about a second of the main thread on a fast Mac (several on a
@@ -110,7 +110,7 @@ function deliverySets(inputs: SearchInputs): ((research: Record<string, number>)
 
 /** The delivery set the optimizer picks for this save at `research` (maxed habs and vehicles): the stamp's, and the one the
  *  form G reads for the player (search/instantGear.ts), the same whatever else was read first. */
-export function deliverySetOf(inputs: SearchInputs, research: Record<string, number>): EquippedArtifact[] | null {
+export function deliverySetOf(inputs: Pick<SearchInputs, 'context'>, research: Record<string, number>): EquippedArtifact[] | null {
   const sets = deliverySets(inputs);
   return sets ? sets(research) : null;
 }

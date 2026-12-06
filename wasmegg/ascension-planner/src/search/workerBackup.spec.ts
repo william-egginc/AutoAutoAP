@@ -149,6 +149,9 @@ describe('a worker given the trimmed save prices chains exactly as with the full
       // Not a read of the save: Joo's `'pool' in source` probe (lib/artifacts/virtue.ts isDeliverySearch) asks
       // whether it was handed loadout inputs instead of a backup. It reads nothing from the save itself.
       /^\.pool$/,
+      // Not a read of the save either: Vue's `toRaw` (search/tableGear.ts deliverySets, which instantDeliveryScale and the form G's
+      // shift now take their delivery set through) asks the object for its `__v_raw` flag to get past a reactive proxy.
+      /^\.__v_raw$/,
     ];
     // The save's own farm and equipped set were read (continue), not only the inventory.
     expect(read).toContain('.farms.0.habs');

@@ -41,6 +41,7 @@ import {
   getOptimalEarningsSet,
   getOptimalELRSet,
 } from '@/lib/artifacts';
+import { deliverySetOf } from './tableGear';
 import { computeRealisticELR } from 'lib/planners/calculations/realisticELR';
 import { sameSet } from '@/lib/gearMatch';
 import type { EquippedArtifact } from '@/lib/artifacts/types';
@@ -1064,12 +1065,9 @@ export function instantDeliveryScale(
   const rate = (set: EquippedArtifact[]) =>
     computeRealisticELR(k3.research, calculateArtifactModifiers(set), ctx.epicResearchLevels, ctx.colleggtibleModifiers)
       .effectiveRate;
-  const mine = getOptimalELRSet(raw, {
-    commonResearch: k3.research,
-    epicResearchLevels: ctx.epicResearchLevels,
-    colleggtibleModifiers: ctx.colleggtibleModifiers,
-    assumeMaxHabsVehicles: true,
-  });
+  // From a fresh copy of the save (tableGear.ts `deliverySetOf`): searched on the page's own save it seeded getOptimalELRSet's
+  // per-save structure cache with the maxed research' structure, which every table's form G shift then inherited (6 Dec 2026).
+  const mine = deliverySetOf(inputs, k3.research);
   const theirs = rate(k3.delivery as EquippedArtifact[]);
   return mine && theirs > 0 ? rate(mine as EquippedArtifact[]) / theirs : 1;
 }

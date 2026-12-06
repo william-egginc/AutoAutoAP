@@ -29,6 +29,8 @@ import { useChainSearchStore } from '@/stores/chainSearch';
 import { firstAscensionFromFlags } from '@/search/firstAscension';
 import { instantGearShift } from './instantGear';
 import { nearestCandidates } from './nearestTable';
+import { instantDeliveryScale } from './leg';
+import { getOptimalELRSet } from '@/lib/artifacts';
 import type { GearShift } from './instantGear';
 import type { TableHeader } from './precomputedTable';
 
@@ -89,6 +91,31 @@ describe.skipIf(![A, B, ENTRY, MAXED, ENTRIES].every(existsSync) || !process.env
       const alone = nearestCandidates(entries.slice(1), opts).find(c => c.file.startsWith('gear-d0ffb081'))!;
       expect(after.shift?.geo, path).toBe(alone.shift?.geo);
       expect(after.shift?.sigma, path).toBe(alone.shift?.sigma);
+    }
+  });
+  it('instantDeliveryScale (leg.ts, the instant answer’s scale) does not depend on what searched the page’s save first (a guard: the compass moves no effective rate at the maxed research, so it passes before the fix too)', async () => {
+    for (const path of [A, B]) {
+      const scaleAfter = async (seed: boolean) => {
+        setActivePinia(createPinia());
+        const backup = JSON.parse(readFileSync(path, 'utf8'));
+        backup.eiUserId = 'EI0000000000000000';
+        resolveColleggtibleContracts(backup);
+        await initPlanFuture('file', markRaw(backup));
+        const store = useChainSearchStore();
+        store.setFirstAscension(firstAscensionFromFlags(undefined, () => false));
+        const inputs = store.collectInputs();
+        const ctx = inputs.context;
+        // Another search of the page's save first (what the instant path or a table score used to do): Iron's research.
+        if (seed)
+          getOptimalELRSet(ctx.rawBackup as never, {
+            commonResearch: iron.k3!.research,
+            epicResearchLevels: ctx.epicResearchLevels,
+            colleggtibleModifiers: ctx.colleggtibleModifiers,
+            assumeMaxHabsVehicles: true,
+          });
+        return instantDeliveryScale(inputs, maxed.k3!);
+      };
+      expect(await scaleAfter(true), path).toBe(await scaleAfter(false));
     }
   });
 });
