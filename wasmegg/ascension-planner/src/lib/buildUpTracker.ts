@@ -282,7 +282,8 @@ const GAME_ORDER: ReadonlyMap<string, [number, number, number]> = new Map(
     r.type === 'epic' ? [1, 0, r.serial_id] : [0, r.tier ?? 0, r.serial_id],
   ])
 );
-function gameOrder(a: string, b: string): number {
+/** Two research ids in the game's order (tier, serial_id; epic after; unknown last). */
+export function gameOrder(a: string, b: string): number {
   const x = GAME_ORDER.get(a);
   const y = GAME_ORDER.get(b);
   if (!x || !y) return x ? -1 : y ? 1 : 0;

@@ -156,3 +156,7 @@ export const tightSaleWords = (time: string): string =>
 export const DATE_TIGHT_NOTE = 'This date needs the sale buys above. If you miss them, it moves later.';
 /** The footnote's new second sentence (Words' 2b): buying takes a little time. */
 export const BUY_TIME_NOTE = 'Times include about half a second for each research level you buy.';
+
+/** THE "DUE NOW" BATCH (6 Dec 2026; Words' draft 1b + sub-line s1, placeholders): overdue research check-ins joined into one list. */
+export const dueNowWords = (n: number): string => `Due now (${n} check-in${n === 1 ? '' : 's'}): buy each of these once, top to bottom`;
+export const DUE_NOW_SUB = 'Missed check-ins are joined here, so each research is bought once up to its highest level.';

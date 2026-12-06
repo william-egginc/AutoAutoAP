@@ -17,7 +17,7 @@
  * (lib/buildUpBought.ts `effectiveTicks`). A day is done when it has lines to tick and every one is ticked; lines with
  * no box (sale on and off, waits, warnings, notes) don't count.
  */
-import type { TrackerDay, TrackerLine } from './buildUpTracker';
+import { gameOrder, type TrackerDay, type TrackerLine } from './buildUpTracker';
 import { CHEAP_SWEEP_MARK, RANGE_ARROW, researchRangeWords } from './buildUpWords';
 
 /** One research's range over some lines. */
@@ -31,6 +31,8 @@ export interface RangeItem {
   words: string;
   /** Every line of it among the lines is ticked. */
   done: boolean;
+  /** A buy of it has to be made before the sale ends (a tight line's `tight` flag). */
+  tight?: boolean;
 }
 
 /** A line that is something to do (a box) and is ticked. */
@@ -160,4 +162,48 @@ export function listLines(
     if (isToDo) todo++;
   }
   return { entries, hidden };
+}
+
+
+/** What the "Due now" batch is: the overdue research lines it folds (tick them all at once), how many check-ins they come from,
+ *  and each research merged to one range, the tight names first, then the game order. */
+export interface DueNow {
+  lines: TrackerLine[];
+  checkIns: number;
+  research: RangeItem[];
+}
+
+/**
+ * THE "DUE NOW" BATCH (6 Dec 2026; notes/review-research-buying-2026-12-06.md option C): the check-ins whose time has passed
+ * and that are not ticked, folded into one block so a player who is late buys each research once, up to its highest level,
+ * top to bottom. Only the overdue RESEARCH lines from the first overdue line, up to the first overdue line that is not
+ * research (a shift, the prestige, trains, habs, silos, a set swap): that line ends the block and the check-ins after it stay
+ * as they are, because some buys are planned for a specific egg's visit and must not move above a shift. Null under two
+ * check-ins (one is just the next line). Ticks stay per line: the component ticks every folded line at once.
+ */
+export function dueNow(
+  lines: readonly TrackerLine[],
+  ticks: ReadonlySet<string>,
+  now: number,
+  /** A line that ends the block as a non-research line does: one the save has partly bought (its bought names are not shown here). */
+  endsBlock?: (l: TrackerLine) => boolean
+): DueNow | null {
+  const block: TrackerLine[] = [];
+  for (const l of lines) {
+    if (!l.tickable || ticks.has(l.key) || l.at > now) continue;
+    if (l.kind !== 'research' || endsBlock?.(l)) break;
+    block.push(l);
+  }
+  const checkIns = new Set(block.map(l => l.checkIn)).size;
+  if (checkIns < 2) return null;
+  const tight = new Set<string>();
+  for (const l of block)
+    l.parts?.forEach((part, n) => {
+      const item = l.items?.[n];
+      if (l.tight?.[n]) tight.add(item && item.kind === 'research' ? item.id : part);
+    });
+  const research = researchRanges(block, new Set())
+    .map(r => ({ ...r, ...(tight.has(r.id) ? { tight: true } : {}) }))
+    .sort((a, b) => Number(!!b.tight) - Number(!!a.tight) || gameOrder(a.id, b.id));
+  return { lines: block, checkIns, research };
 }

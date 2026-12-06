@@ -154,6 +154,9 @@
             </li>
           </ul>
           <p v-if="fitNote" class="text-small text-amber-800" data-testid="buildup-fit">{{ fitNote }}</p>
+          <!-- A date that rests on a tight sale buy (6 Dec 2026, placeholder words): while a check-in in the sale's last 30 minutes
+               is not ticked, the plan's later dates assume it was made before the sale ended. -->
+          <p v-if="restsOnTightBuy" class="text-small text-amber-800" data-testid="buildup-date-tight">{{ DATE_TIGHT_NOTE }}</p>
           <div
             v-if="replan?.shown"
             class="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-small text-amber-800"
@@ -190,6 +193,30 @@
           >
             The silo trick does not fit {{ siloWarnings === 1 ? 'once' : `${siloWarnings} times` }}: see the amber lines.
           </p>
+
+          <!-- DUE NOW (6 Dec 2026, notes/review-research-buying-2026-12-06.md option C; Words' draft 1b + s1, placeholders): the overdue
+               research check-ins joined into one list, up to the first due shift or other non-research line (lib/buildUpDays.ts
+               `dueNow`). One tick marks every folded check-in done; the lines it folds are left out of List's days. When a sale buy
+               is in it, the sale line stays above. -->
+          <section
+            v-if="dueBlock"
+            class="space-y-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-small text-slate-800"
+            data-testid="buildup-due-now"
+          >
+            <p v-if="dueBlock.research.some(r => r.tight)" class="font-bold text-amber-800" data-testid="buildup-due-now-tight">
+              {{ tightSaleWords(saleEndClock) }}
+            </p>
+            <label class="flex min-h-[44px] items-start gap-2 py-[13px] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300" :checked="false" data-testid="buildup-due-now-box" @change="onDueTick" />
+              <span class="font-bold">{{ dueNowWords(dueBlock.checkIns) }}</span>
+            </label>
+            <p class="text-slate-600" data-testid="buildup-due-now-sub">{{ DUE_NOW_SUB }}</p>
+            <p data-testid="buildup-due-now-list">
+              buy{{ ' ' }}<template v-for="(r, n) in dueBlock.research" :key="r.id"
+                ><template v-if="n">{{ ', ' }}</template>{{ r.words }}<template v-if="r.tight">{{ SALE_TIGHT_MARK }}</template></template
+              >
+            </p>
+          </section>
 
           <!-- DONE WORK FOLDED (spec-trackercompact; Jordan: "fold completed research INTO a summary line that says what was
                done"): a done day is one green line (`row.kind === 'done'`, its full list under it when opened); more than 3
@@ -517,7 +544,7 @@ import { boost2xLine, sleepBeforeR1Tracker } from '@/lib/sleepBeforeR1Words';
 import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
-import { BUY_TIME_NOTE } from '@/lib/buildUpWords';
+import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
 import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
@@ -558,7 +585,7 @@ import {
 import type { TierUnlock } from '@/lib/buildUpTiers';
 import type { BuildUpStages, StageStart } from '@/lib/buildUpStages';
 import { STAGE_STYLE, stageStripe } from '@/lib/buildUpStageStyle';
-import { chipWords, dayDone, doneRun, groupedDoneDays, listLines, researchRanges, toDoCount, whatLinesDo, type RangeItem } from '@/lib/buildUpDays';
+import { chipWords, dayDone, doneRun, dueNow, groupedDoneDays, listLines, researchRanges, toDoCount, whatLinesDo, type RangeItem } from '@/lib/buildUpDays';
 import { foldOpen, readFoldToggle, rememberFoldToggle } from '@/lib/panelFold';
 
 const props = withDefaults(
@@ -790,7 +817,7 @@ interface DayModel {
  *  done run folded into one line (its lines back in place when opened), then up to the cap, which counts only lines
  *  still to do (spec-trackercompact); a line ticked after a gap stays where it is. */
 function buildModel(d: TrackerDay): DayModel {
-  if (!isOpen(d)) return { lines: dayView(d, false, ticked.value).lines, run: [], runSlot: -1, hidden: 0 };
+  if (!isOpen(d)) return { lines: dayView(d, false, ticked.value).lines.filter(l => !folded.value.has(l.key)), run: [], runSlot: -1, hidden: 0 };
   const { entries, hidden } = listLines(d, ticked.value, dayFull.value[d.ymd] ? null : OPEN_DAY_CAP);
   const lines: TrackerLine[] = [];
   let run: TrackerLine[] = [];
@@ -800,9 +827,22 @@ function buildModel(d: TrackerDay): DayModel {
       run = e.run;
       runSlot = lines.length;
       if (runOpen.value[d.ymd]) lines.push(...e.run);
-    } else lines.push(e.line);
+    } else if (!folded.value.has(e.line.key)) lines.push(e.line);
   }
   return { lines, run, runSlot, hidden };
+}
+/** An unticked line is tight (the sale-priced names of a check-in in the sale's last 30 minutes): the dates after it rest on it. */
+const restsOnTightBuy = computed(() => !!props.result?.lines.some(l => l.tight?.length && !ticked.value.has(l.key)));
+/** The "Due now" batch (lib/buildUpDays.ts `dueNow`): null under two overdue check-ins. A line the save has partly bought, or
+ *  that the player ticked or unticked by hand, ends it and stays in List with its own box. */
+const dueBlock = computed(() => (props.result ? dueNow(props.result.lines, ticked.value, props.now, l => statusOf(l) === 'partial' || props.tickSource?.get(l.key) === 'you') : null));
+/** The keys it folds: List leaves these lines out of the days. */
+const folded = computed(() => new Set(dueBlock.value?.lines.map(l => l.key) ?? []));
+const saleEndClock = computed(() => clock12(getNextSaleEnd(props.now), props.zone));
+/** One tick on the batch marks every line it folds. */
+function onDueTick(ev: Event): void {
+  const on = (ev.target as HTMLInputElement).checked;
+  for (const l of dueBlock.value?.lines ?? []) emit('tick', l.key, on);
 }
 /** Every day's model once per change (a sale day has over 100 lines). */
 const models = computed(() => new Map((props.result?.days ?? []).map(d => [d.ymd, buildModel(d)])));
