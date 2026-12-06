@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { entryIdentity, savedAnswerFits, tablesIdentity } from './instantTables';
+import { chainFilesOf, entryIdentity, savedAnswerFits, tablesIdentity } from './instantTables';
+import { compositeUrl, deliveryUrl } from './precomputedTable';
 import { GEAR_RULE } from './tableGear';
 import { resultCode } from '@/lib/resultCode';
 import type { TableEntry } from './tableBracket';
@@ -110,7 +111,7 @@ describe('InstantRoute wiring', () => {
 
   it('the tables are read before the saved answer is looked at, and saved with each answer', () => {
     const run = script.slice(script.indexOf('async function run('));
-    const read = run.indexOf('const tablesNow = await currentTables()');
+    const read = run.indexOf('const tablesNow = await currentTables(');
     expect(read).toBeGreaterThan(0);
     expect(run.indexOf('if (id !== runs) return;', read)).toBeGreaterThan(read);
     expect(run.indexOf('readSnapshot<InstantSnapshot>(snapKey)')).toBeGreaterThan(read);
@@ -128,7 +129,7 @@ describe('InstantRoute wiring', () => {
   });
 
   it('the names are the ones the page reads: own and every gear name (each .v2 name and plain one), the maxed one', () => {
-    const fn = script.slice(script.indexOf('async function currentTables'), script.indexOf('async function currentTables') + 1200);
+    const fn = script.slice(script.indexOf('async function currentTables'), script.indexOf('async function currentTables') + 2400);
     expect(fn).toContain('names.push(...(await ownNames(id)))');
     expect(fn).toContain('names.push(...(await gearTableFiles(stamp)))');
     // The same lists the run probes.
@@ -155,6 +156,39 @@ describe('the earnings-set table (Iron, 5 Dec 2026) is part of the identity', ()
     expect(s).toMatch(/earningsTableFile\(/);
     expect(s).toMatch(/earningsKey\(stamp\??\.earnings\)/);
     expect(s).toMatch(/names\.push\([^)]*earningsTableFile/s);
+  });
+});
+
+describe('the chain a nearest answer was read from is part of its identity (the audit\'s finding 9, 6 Dec 2026, the cheap half)', () => {
+  const BASE = '/ascension-planner/precompute/';
+  const A = 'gear-aaaaaaaaaaaaaaaaaaaaaaaa.v2.bin';
+  const B = 'gear-bbbbbbbbbbbbbbbbbbbbbbbb.v2.bin';
+  const url = deliveryUrl(`${BASE}${A}`, '1,1,1,1', `${BASE}${B}`, '1,1,1,1', 150, [{ url: `${BASE}table-v2.bin`, key: '', split: 340 }]);
+  it('chainFilesOf: the files of a delivery chain, in order, without the maxed table (it is named already)', () => {
+    expect(chainFilesOf(url)).toEqual([A, B]);
+  });
+  it('a composite or a plain table url: its files; the maxed table alone or nothing: none', () => {
+    expect(chainFilesOf(compositeUrl(`${BASE}${A}`, `${BASE}table-v2.bin`, 340, 0.95))).toEqual([A]);
+    expect(chainFilesOf(`${BASE}${A}`)).toEqual([A]);
+    expect(chainFilesOf(`${BASE}table-v2.bin`)).toEqual([]);
+    expect(chainFilesOf(undefined)).toEqual([]);
+    expect(chainFilesOf('gearshift:whatever')).toEqual([]);
+  });
+  const a: TableEntry = { file: A, bonus: 122.5, k: 0.67, from: 75, to: 149, simVersion: 's', builtAt: '2026-12-01T00:00:00Z' };
+  const b: TableEntry = { file: B, bonus: 122.5, k: 0.67, from: 150, to: 339, simVersion: 's', builtAt: '2026-12-01T00:00:00Z' };
+  const names2 = [...names, A, B];
+  it('a chain file rebuilt, replaced under another range, or removed makes a saved answer stale; another file coming or going does not', () => {
+    const base = tablesIdentity([maxed, ownV1, a, b], names2);
+    expect(tablesIdentity([maxed, ownV1, { ...a, builtAt: '2026-12-06T00:00:00Z' }, b], names2)).not.toBe(base);
+    expect(tablesIdentity([maxed, ownV1, a, { ...b, from: 120 }], names2)).not.toBe(base);
+    expect(tablesIdentity([maxed, ownV1, a], names2)).not.toBe(base);
+    expect(tablesIdentity([maxed, ownV1, a, b, other], names2)).toBe(base);
+  });
+  it('InstantRoute names the chain at a restore (the saved answer\'s own url) and at a save (the chosen url)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');
+    expect(src).toMatch(/async function currentTables\(chain: readonly string\[\] = \[\]\)/);
+    expect(src).toMatch(/currentTables\(chainFilesOf\(readSnapshot<InstantSnapshot>\(snapKey\)\?\.tableUrl\)\)/);
+    expect(src).toMatch(/runTables = \(await currentTables\(chainFilesOf\(url\)\)\) \?\? runTables/);
   });
 });
 

@@ -1080,7 +1080,7 @@ import {
   type SnapMeta,
   type SnapWhatIf,
 } from '@/search/instantSnapshot';
-import { savedAnswerFits, tablesIdentity } from '@/search/instantTables';
+import { chainFilesOf, savedAnswerFits, tablesIdentity } from '@/search/instantTables';
 import { instantSimulate, simulateRoute } from '@/search/simulateRoute';
 import type { FirstAscension } from '@/search/firstAscension';
 import InstantSteps from './InstantSteps.vue';
@@ -2232,7 +2232,8 @@ async function run(force = false, goAhead = false): Promise<void> {
   // The tables there are now (tables.json, a few KB; search/instantTables.ts): a saved answer made from others is
   // worked out again, and this answer is saved with them. A short wait, shown as loading (`tablesWait`).
   tablesWait.value = true;
-  const tablesNow = await currentTables().finally(() => (tablesWait.value = false));
+  // A saved answer names the chain it was read from too: one of those files rebuilt or removed works it out again.
+  const tablesNow = await currentTables(chainFilesOf(readSnapshot<InstantSnapshot>(snapKey)?.tableUrl)).finally(() => (tablesWait.value = false));
   if (id !== runs) return;
   runTables = tablesNow;
   // The old saved answer stays until a new one is saved over it (saveSnapshot): a forced run that is
@@ -2315,6 +2316,9 @@ async function run(force = false, goAhead = false): Promise<void> {
     keptGear.value = choice.playerGear ?? null;
     header.value = h;
     tableUrl.value = url;
+    // This answer is saved with the chain it was read from named in its identity (a rebuilt or removed link makes it stale).
+    runTables = (await currentTables(chainFilesOf(url))) ?? runTables;
+    if (id !== runs) return;
     ownChanged.value = mismatch;
     // Every TE from the player's up is needed, and the table starts where virtue players are.
     if (te < h.from) {
@@ -3427,7 +3431,7 @@ function readTablesJson(): Promise<TableEntry[] | null> {
 }
 /** The identity of the tables this player's instant answer could read now: their own, their gear's (by every name
  *  the page tries) and the maxed one (search/instantTables.ts). Null when it can't be told. */
-async function currentTables(): Promise<string | null> {
+async function currentTables(chain: readonly string[] = []): Promise<string | null> {
   try {
     const entries = await readTablesJson();
     if (!entries) return null;
@@ -3443,6 +3447,8 @@ async function currentTables(): Promise<string | null> {
     // The table built on their earnings set (5 Dec 2026): a saved answer is worked out again when it comes or changes.
     const eKey = earningsKey(stamp?.earnings);
     if (eKey) names.push(await earningsTableFile(eKey));
+    // The files of the chain the answer is read from (6 Dec 2026: the nearest table can be any of the listed delivery tables).
+    names.push(...chain);
     names.push(MAXED_TABLE_FILE);
     return tablesIdentity(entries, names);
   } catch {

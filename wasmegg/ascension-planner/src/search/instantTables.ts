@@ -15,6 +15,7 @@
 import { snapshotUsable } from './instantSnapshot';
 import { resultCode, sameResultCode } from '@/lib/resultCode';
 import type { TableEntry } from './tableBracket';
+import { parseCompositeUrl, parseDeliveryUrl } from './precomputedTable';
 
 /**
  * The rules the instant answer is worked out by, beyond the tables: bump when a change moves answers made from the
@@ -32,6 +33,23 @@ import type { TableEntry } from './tableBracket';
 // 14 Nov 2026 (sim5): the simulator moved again (SIM_VERSION 2026-11-14-sim5, upstream fa805e2d1); answers saved under
 // sim4 are worked out again once.
 export const INSTANT_RULES = '2026-11-14-sim5';
+
+/**
+ * The table files a saved answer was read from, from its url (a delivery chain's links in order, a gear composite's low table,
+ * a plain table): named in the answer's identity so that one rebuilt, replaced under another range or removed makes the answer
+ * stale (the audit's finding 3/9, 6 Dec 2026). Not the maxed table (named already), not a gear-shift url (only the maxed table).
+ */
+export function chainFilesOf(tableUrl: string | undefined): string[] {
+  if (!tableUrl) return [];
+  const name = (u: string) => u.slice(u.lastIndexOf('/') + 1);
+  const urls: string[] = [];
+  const dl = parseDeliveryUrl(tableUrl);
+  const c = dl ? null : parseCompositeUrl(tableUrl);
+  if (dl) urls.push(dl.low.url, dl.high.url, ...(dl.more ?? []).map(m => m.url));
+  else if (c) urls.push(c.low, c.high);
+  else if (!/^[a-z]+:/.test(tableUrl)) urls.push(tableUrl);
+  return [...new Set(urls.map(name).filter(n => n && n !== 'table-v2.bin' && n !== 'table.bin'))];
+}
 
 /** One file as tables.json lists it: what changes when the file is rebuilt, restamped or replaced. */
 export function entryIdentity(e: TableEntry): string {
