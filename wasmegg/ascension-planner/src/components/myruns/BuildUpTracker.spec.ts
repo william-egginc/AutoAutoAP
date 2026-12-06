@@ -87,7 +87,7 @@ describe('BuildUpTracker: the list', () => {
     expect(t).toContain(`9:04 AM · buy 1 Hyperloop Train (slot 17), cars to 5 Show all ${result.days[0].lines.filter(l => l.tickable).length} still to do Sat Oct 31`);
     expect(result.lines.map(lineText)).toContain('wait for the sale: offline until Fri Oct 30 10:00 AM (25 min)');
     expect(t).toContain('clocks go back 1 h at 2:00 AM');
-    expect(t).toContain('Times are in your time zone (America/Denver), rounded down to the minute.');
+    expect(t).toContain('Times are in your time zone (America/Denver), rounded down to the minute. Times include about half a second for each research level you buy.');
   });
   it('bold lines are bold, research is not', async () => {
     const html = await render('ready');
@@ -372,3 +372,42 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
     expect(html).toMatch(/<span class="line-through decoration-slate-400">Comfortable Nests \(0 → max\)<span class="sr-only"> \(bought\)<\/span><\/span>/);
   });
 });
+
+describe('BuildUpTracker: the "Due now" batch (6 Dec 2026, placeholder words)', () => {
+  it('overdue unticked research check-ins are one block above the days; its folded lines are not drawn again in List', async () => {
+    // The prestige line (8:41 AM) is a non-research line and ends a block, so it is ticked first, as a player past it has.
+    const prestige = result.lines.find(l => l.tickable)!;
+    const ticks = new Set([prestige.key]);
+    const html = await render('ready', { ticks, summary: trackerSummary(result, ticks) });
+    const t = textOf(html);
+    expect(html).toContain('data-testid="buildup-due-now"');
+    expect(t).toMatch(/Due now \(\d+ check-ins\): buy each of these once, top to bottom/);
+    expect(t).toContain('Missed check-ins are joined here, so each research is bought once up to its highest level.');
+    expect(t).toContain('Ticking a line marks every check-in it covers as done.');
+    // The block ends at the first due non-research line (the shift to Kindness at 9:01 AM): the list below still has it.
+    expect(t).toContain('shift to Kindness');
+  });
+  it('one box ticks every line it folds (the component emits one tick per folded key)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8');
+    expect(src).toMatch(/for \(const l of dueBlock\.value\?\.lines \?\? \[\]\) emit\('tick', l\.key, on\)/);
+  });
+  it('nothing overdue: no block', async () => {
+    const html = await renderHtml(BuildUpTracker, { ...props('ready'), now: mt(10, 30, 8, 0) });
+    expect(html).not.toContain('data-testid="buildup-due-now"');
+  });
+});
+
+describe('BuildUpTracker: the note on a date that rests on a tight sale buy (6 Dec 2026, placeholder words)', () => {
+  const NOTE = 'This date needs the sale buys above. If you miss them, it moves later.';
+  it('shown while a tight line (a check-in in the sale\'s last 30 minutes) is not ticked', async () => {
+    const t = textOf(await render('ready'));
+    expect(result.lines.some(l => l.tight?.length)).toBe(true);
+    expect(t).toContain(NOTE);
+  });
+  it('gone once every tight line is ticked', async () => {
+    const ticks = new Set(result.lines.filter(l => l.tight?.length).map(l => l.key));
+    const t = textOf(await render('ready', { ticks, summary: trackerSummary(result, ticks) }));
+    expect(t).not.toContain(NOTE);
+  });
+});
+

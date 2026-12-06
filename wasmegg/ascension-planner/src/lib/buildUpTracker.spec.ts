@@ -52,7 +52,9 @@ describe('buildUpTracker: the oracle format (section D)', () => {
   // A research line reads in the game's order since 5 Dec 2026 (buildUpTracker.order.spec.ts): the oracle's 8:47 AM line is
   // written here with Crystalline Shelling (tier 12) before Autonomous Vehicles; the buys, the times and the ranges are the oracle's.
   const r = run();
-  const all = texts(r);
+  // The oracle has no sale-end tag: 9:49 AM is inside the sale's last 30 minutes, so our line carries it since 6 Dec 2026
+  // (buildUpTracker.timing.spec.ts); it is left out here, the buys, times and ranges are what the oracle says.
+  const all = texts(r).map(t => t.replace(' (Before the sale ends)', ''));
 
   it.each([
     '8:47 AM · buy Grav Plating 18, Crystalline Shelling 59-67, Autonomous Vehicles 2 · offline 14 min',

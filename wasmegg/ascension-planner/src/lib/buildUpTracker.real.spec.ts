@@ -183,7 +183,9 @@ describe('the tracker on a real simulated build-up (synthetic save)', () => {
 
   it('the fold renders the real list', async () => {
     const ticks = new Set<string>();
-    const props = { state: 'ready', open: true, result: r, ticks, summary: trackerSummary(r, ticks), now, zone: ZONE, saveSeconds: inputs.planStart - 3600, planSave: inputs.planStart - 3600 };
+    // Before the first check-in, so nothing is overdue and the "Due now" batch (6 Dec 2026) folds none of the day's lines out.
+    const early = r.lines[0].at - 60;
+    const props = { state: 'ready', open: true, result: r, ticks, summary: trackerSummary(r, ticks), now: early, zone: ZONE, saveSeconds: inputs.planStart - 3600, planSave: inputs.planStart - 3600 };
     const html = await renderHtml(BuildUpTracker, props);
     const t = textOf(html);
     expect(t).toContain('Build-up tracker 0 of ');
