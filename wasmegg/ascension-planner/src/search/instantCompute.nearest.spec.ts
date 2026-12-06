@@ -111,15 +111,14 @@ beforeEach(async () => {
 });
 
 describe('chooseInstantTable: the nearest table', () => {
-  it('at TE 110: their set’s table (nearest), the next nearest from 150, the maxed one from 340, as one url', async () => {
+  it('at TE 110: their set’s table (nearest, exact) to 149, then the maxed one: N (0.0325) is not close enough to follow an exact table (the after-exact guard, 6 Dec 2026)', async () => {
     const c = await choose(110);
     const p = parseDeliveryUrl(c.url)!;
     expect(p.low.url).toBe(`${BASE}${dFile}`);
     expect(p.low.geo).toBe(1);
-    expect(p.high.url).toBe(`${BASE}${N_FILE}`);
-    expect(p.high.geo).toBeCloseTo(0.968, 6);
+    expect(p.high.url).toBe(MAXED);
     expect(p.split).toBe(150);
-    expect(p.more).toEqual([expect.objectContaining({ url: MAXED, geo: 0.666, split: 340 })]);
+    expect(p.more).toBeUndefined();
     expect(c.gearShifted).toBe(true);
     expect(c.deliveryKey).toBe('T4L-T4E-T4L');
     expect(c.header.gearTo).toBe(149);
@@ -159,10 +158,10 @@ describe('chooseInstantTable: the nearest table', () => {
   it('scored from tables.json: nothing is fetched to choose but the joined url; the chosen links\' headers are then read (already loaded with it) to check them against their entries', async () => {
     await choose(110);
     expect(asked.filter(u => u.startsWith('delivery:'))).toHaveLength(1);
-    // Only the chain's own links (D, N), checked after the joined url: nothing else of the list is read.
+    // Only the chain's own link (D; N is not in the chain), checked after the joined url: nothing else of the list is read.
     const links = asked.filter(u => u === `${BASE}${N_FILE}` || u === `${BASE}${dFile}`);
     expect(asked.indexOf(links[0])).toBeGreaterThan(asked.findIndex(u => u.startsWith('delivery:')));
-    expect(new Set(links)).toEqual(new Set([`${BASE}${N_FILE}`, `${BASE}${dFile}`]));
+    expect(new Set(links)).toEqual(new Set([`${BASE}${dFile}`]));
   });
   it('a listed table whose file ends lower than its entry says (it would not reach the TE): dropped, the next nearest answers (it used to fall to the maxed one)', async () => {
     headers[`${BASE}${dFile}`] = hdr(75, 100, 1000);

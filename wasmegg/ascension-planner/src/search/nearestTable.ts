@@ -36,6 +36,8 @@ export interface NearestTable {
   /** When its entry says it was built (tables.json `builtAt`, copied from the file's header): a loaded file with another one is
    *  not the file the entry describes (a stale cached copy). */
   builtAt?: string;
+  /** The table's header metronome is the player's tier (undefined when either is unknown): for the after-exact rule. */
+  sameMetronome?: boolean;
   /** In a chain: the first TE of the NEXT link, when an exact table takes over inside this one (the guarded walk, 6 Dec 2026);
    *  absent when the link runs to its own last TE. */
   cutAt?: number;
@@ -88,18 +90,51 @@ export function pickNearest(tables: readonly NearestTable[], te: number): Neares
 
 /** What the answer reads from `te` up: the nearest at `te`, then the nearest covering the TE past its last, until the
  *  maxed one (nothing after it). Just the maxed one when it is the nearest at `te`. */
-export function nearestChain(tables: readonly NearestTable[], maxed: NearestTable, te: number): NearestTable[] {
+export function nearestChain(
+  tables: readonly NearestTable[],
+  maxed: NearestTable,
+  te: number,
+  o: { afterExact?: AfterExactRule } = {}
+): NearestTable[] {
   const all = [...tables, maxed];
   const chain: NearestTable[] = [];
+  let afterExact = false;
   for (let at = te; at <= maxed.to; ) {
-    const t = pickNearest(all, at);
+    // After an EXACT table ends, a non-exact one follows only if the rule lets it; else the maxed table + form G (Tables' cells).
+    const t = pickNearest(afterExact ? all.filter(u => allowedAfterExact(u, o.afterExact ?? AFTER_EXACT_RULE)) : all, at);
     if (!t) break;
+    afterExact = !!(t.exact || t.earnings);
     const cut = t.maxed ? null : switchPoint(all, t, at);
     chain.push(cut === null ? t : { ...t, cutAt: cut });
     if (t.maxed) break;
     at = cut ?? t.to + 1;
   }
   return chain;
+}
+
+/**
+ * AFTER AN EXACT TABLE (6 Dec 2026, Tables' check cells): T4C-X-T2E had its own 4f7f8f89 to TE 149, then 4f2e425d (score 0.0188, built
+ * on a T3E metronome with stones) from 150: 5.4% too early (-7.0 to -3.7), where the maxed table + form G is +0.9%; near-maxed players
+ * after a76a3ce7 read 17afaedb (score 0.0195) at only -0.4 to -1.6%, so the score does not predict the error. After an exact link
+ * the next may be a non-exact table only when the rule says: 'score' (its |ln geo| is at most AFTER_EXACT_MAX_SCORE) or 'metronome'
+ * (its header's metronome tier is the player's; unknown falls back to the score). One setting; Tables' pricing settles it.
+ */
+export type AfterExactRule = 'score' | 'metronome';
+export const AFTER_EXACT_RULE: AfterExactRule = 'score';
+export const AFTER_EXACT_MAX_SCORE = NEAREST_TIE;
+function allowedAfterExact(u: NearestTable, rule: AfterExactRule): boolean {
+  if (u.maxed || u.exact || u.earnings) return true;
+  if (rule === 'metronome' && u.sameMetronome !== undefined) return u.sameMetronome;
+  return nearestScore(u) <= AFTER_EXACT_MAX_SCORE;
+}
+
+/** The metronome's tier in a set of artifacts (the tier in its id, `quantum-metronome-3-2` is 3); null without one. */
+export function metronomeTierOf(set: readonly { artifactId?: string | null }[] | null | undefined): number | null {
+  for (const s of set ?? []) {
+    const m = /metronome-(\d+)-\d+$/.exec(s.artifactId ?? '');
+    if (m) return Number(m[1]);
+  }
+  return null;
 }
 
 /**
@@ -158,7 +193,17 @@ export function nearestCandidates(
     const shift = o.shiftOf(formGHeaderOf(e as Partial<TableEntry> & Pick<TableEntry, 'formGHeader'>));
     if (!shift) continue;
     const exact = [e.file, ...(e.aliases ?? [])].some(n => o.playerFiles.has(n));
-    out.push({ file: e.file, from: e.from, to: e.to, shift, exact, earnings, ...(e.builtAt ? { builtAt: e.builtAt } : {}) });
+    const tiers = shift.metronome;
+    out.push({
+      file: e.file,
+      from: e.from,
+      to: e.to,
+      shift,
+      exact,
+      earnings,
+      ...(e.builtAt ? { builtAt: e.builtAt } : {}),
+      ...(tiers && tiers.table !== null && tiers.player !== null ? { sameMetronome: tiers.table === tiers.player } : {}),
+    });
   }
   return out;
 }

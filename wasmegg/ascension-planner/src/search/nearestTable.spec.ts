@@ -7,7 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  AFTER_EXACT_MAX_SCORE,
+  AFTER_EXACT_RULE,
   NEAREST_TIE,
+  metronomeTierOf,
   formGHeaderOf,
   nearestCandidates,
   nearestChain,
@@ -242,7 +245,8 @@ describe('pickNearest: a table built on the player’s own earnings set (Iron, 5
     expect(pickNearest(c, 74)?.file).toBe('n');
   });
   it('past its last TE the others answer again; the chain walks on', () => {
-    const c = [t('n', 60, 339, 0.99), earn('iron', 60, 103, 0.7), maxed(0.7)];
+    // n scores 0.002 (within the after-exact limit, the tie): it follows the earnings table; a worse one would not (below).
+    const c = [t('n', 60, 339, 0.998), earn('iron', 60, 103, 0.7), maxed(0.7)];
     expect(files(nearestChain(c, maxed(0.7), 90))).toEqual(['iron', 'n', 'table-v2.bin']);
   });
   it('two earnings tables: the nearer by score', () => {
@@ -267,7 +271,9 @@ describe(`pickNearest: ties (scores within ${NEAREST_TIE})`, () => {
 
 describe('nearestChain: the nearest at the TE, then the nearest covering the next TE past its last, to the maxed one', () => {
   it('a 75-149 table, a 75-339 one from 150, the maxed one from 340', () => {
-    const c = [t('d', 75, 149, 1, true), t('n', 75, 339, 0.968)];
+    // n scores 0.002, inside the after-exact limit (AFTER_EXACT_MAX_SCORE): at 0.968 (0.0325) it would give way to the maxed one
+    // after the exact table d (the guard, 6 Dec 2026).
+    const c = [t('d', 75, 149, 1, true), t('n', 75, 339, 0.998)];
     expect(files(nearestChain(c, maxed(0.7), 110))).toEqual(['d', 'n', 'table-v2.bin']);
   });
   it('the maxed one alone when it is the nearest at the TE', () => {
@@ -302,7 +308,8 @@ describe('nearestChain: the guarded walk (6 Dec 2026): inside a link, only an EX
   });
   it('T4C-X-T2E: its own 75-149 table has no cut: the walk adds nothing to the join at 150 (that join is as before)', () => {
     const c = [ex('4f7f8f89', 75, 149, 1), t('4f2e425d', 75, 339, 0.981)];
-    expect(cuts(nearestChain(c, maxed(0.4), 90)).map(x => x[1])).toEqual([undefined, undefined, undefined]);
+    // The walk cuts nothing; the join at 150 is the after-exact guard's (below): the maxed table, not 4f2e425d.
+    expect(cuts(nearestChain(c, maxed(0.4), 90)).map(x => x[1])).toEqual([undefined, undefined]);
   });
   it('an exact table only a little nearer (within NEAREST_TIE) adds a download for nothing: no switch', () => {
     const c = [t('cur', 75, 339, 0.999), ex('own', 120, 339, 1)];
@@ -321,6 +328,52 @@ describe('nearestChain: the guarded walk (6 Dec 2026): inside a link, only an EX
     const c = [t('cur', 75, 339, 0.977)];
     expect(cuts(nearestChain(c, maxed(0.99), 100))).toEqual([['table-v2.bin', undefined]]);
     expect(cuts(nearestChain(c, maxed(0.7), 100))).toEqual([['cur', undefined], ['table-v2.bin', undefined]]);
+  });
+});
+
+describe('nearestChain: after an EXACT table ends (6 Dec 2026, Tables\' cells): a non-exact table follows only if the rule lets it', () => {
+  // T4C-X-T2E: own 4f7f8f89 to 149, then 4f2e425d (score 0.0188, built on a T3E metronome with stones) was read from 150 and was
+  // 5.4% too early (-7.0 to -3.7); the maxed table + form G would be +0.9%. Near-maxed players after a76a3ce7 read 17afaedb
+  // (score 0.0195) at only -0.4 to -1.6%. Two rules, one setting (AFTER_EXACT_RULE): the score (<= AFTER_EXACT_MAX_SCORE, the tie)
+  // or the same metronome tier as the player.
+  const ex = (file: string, from: number, to: number, geo: number): NearestTable => ({ ...t(file, from, to, geo), exact: true });
+  const withTier = (x: NearestTable, same: boolean): NearestTable => ({ ...x, sameMetronome: same });
+  const chainOf = (c: NearestTable[], te: number, rule: 'score' | 'metronome') => files(nearestChain(c, maxed(0.4), te, { afterExact: rule }));
+  const T4C = () => [ex('4f7f8f89', 75, 149, 1), withTier(t('4f2e425d', 75, 339, 0.981), false)];
+  const LRL = () => [ex('a76a3ce7', 75, 149, 1), ex('e27cf127', 150, 339, 1), withTier(t('17afaedb', 75, 339, 0.98), true)];
+  const NEAR = () => [ex('a76a3ce7', 75, 149, 1), withTier(t('17afaedb', 75, 339, 0.98), true)];
+  it.each(['score', 'metronome'] as const)('%s rule: T4C-X-T2E at 150 is the maxed table, not 4f2e425d', rule => {
+    expect(chainOf(T4C(), 90, rule)).toEqual(['4f7f8f89', 'table-v2.bin']);
+  });
+  it.each(['score', 'metronome'] as const)('%s rule: L/R/L at 150 is its own e27cf127 (exact: always allowed), unchanged', rule => {
+    expect(chainOf(LRL(), 90, rule)).toEqual(['a76a3ce7', 'e27cf127', 'table-v2.bin']);
+  });
+  it('near-maxed after an exact table, score rule: 17afaedb (0.0196) is refused, the maxed table follows', () => {
+    expect(chainOf(NEAR(), 90, 'score')).toEqual(['a76a3ce7', 'table-v2.bin']);
+  });
+  it('near-maxed after an exact table, metronome rule: 17afaedb (same metronome tier) is kept', () => {
+    expect(chainOf(NEAR(), 90, 'metronome')).toEqual(['a76a3ce7', '17afaedb', 'table-v2.bin']);
+  });
+  it('a non-exact table that scores within the tie is allowed by the score rule', () => {
+    const c = [ex('own', 75, 149, 1), withTier(t('close', 75, 339, 0.997), false)];
+    expect(chainOf(c, 90, 'score')).toEqual(['own', 'close', 'table-v2.bin']);
+  });
+  it('the metronome rule with the tier unknown (no header tier) falls back to the score rule', () => {
+    const c = [ex('own', 75, 149, 1), t('x', 75, 339, 0.981)];
+    expect(chainOf(c, 90, 'metronome')).toEqual(['own', 'table-v2.bin']);
+    expect(chainOf([ex('own', 75, 149, 1), t('y', 75, 339, 0.998)], 90, 'metronome')).toEqual(['own', 'y', 'table-v2.bin']);
+  });
+  it('a chain that does not start with an exact table, and a non-exact table first in a chain, are as before', () => {
+    expect(chainOf([withTier(t('first', 75, 149, 0.981), false), withTier(t('second', 150, 339, 0.981), false)], 90, 'score')).toEqual(['first', 'second', 'table-v2.bin']);
+  });
+  it('the setting is one named constant, the score limit another', () => {
+    expect(AFTER_EXACT_RULE).toBe('score');
+    expect(AFTER_EXACT_MAX_SCORE).toBe(NEAREST_TIE);
+  });
+  it('the metronome tier of a set: the metronome\'s tier in its artifact id, null without one', () => {
+    expect(metronomeTierOf([{ artifactId: 'gusset-2-2' }, { artifactId: 'quantum-metronome-3-2' }, { artifactId: null }])).toBe(3);
+    expect(metronomeTierOf([{ artifactId: 'gusset-2-2' }])).toBeNull();
+    expect(metronomeTierOf(null)).toBeNull();
   });
 });
 

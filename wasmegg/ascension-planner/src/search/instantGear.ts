@@ -28,6 +28,7 @@
  */
 import { calculateArtifactModifiers, getOptimalEarningsSet } from '@/lib/artifacts';
 import { deliverySetOf } from './tableGear';
+import { metronomeTierOf } from './nearestTable';
 import { equippedArtifactsToLibArtifacts } from 'lib/planners/artifacts/utils';
 import { computeRealisticELR } from 'lib/planners/calculations/realisticELR';
 import { getCommonResearches } from '@/calculations/commonResearch';
@@ -57,6 +58,9 @@ export interface GearShift {
   geoEr: number;
   lambda: number;
   sigma: number;
+  /** The metronome's tier in the table's set and in the player's (null when none): the after-exact rule's alternative to the score
+   *  (search/nearestTable.ts `AFTER_EXACT_RULE`). */
+  metronome?: { table: number | null; player: number | null };
   /** The parts of `g`, for the record. */
   parts: { artifacts: number; colleggtibles: number; lab: number };
 }
@@ -122,6 +126,7 @@ export function instantGearShift(inputs: SearchInputs, header: TableHeader): Gea
     geoEr,
     lambda,
     sigma,
+    metronome: { table: metronomeTierOf(k3.delivery as { artifactId?: string | null }[]), player: metronomeTierOf(mineSet) },
     parts: { artifacts, colleggtibles, lab },
   };
 }
