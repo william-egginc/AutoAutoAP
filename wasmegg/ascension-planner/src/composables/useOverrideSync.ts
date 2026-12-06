@@ -30,6 +30,7 @@
  *
  * Not a result code hash input: src/composables files are only when RESULT_CODE_FILES names them.
  */
+import { onPageLeave } from '@/lib/pageLeave';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { getActivePinia } from 'pinia';
 import { useAutoPlannerStore } from '@/stores/autoPlanner';
@@ -217,6 +218,11 @@ export function installTECacheObserver(): void {
     listening = true;
     window.addEventListener('storage', e => onTECacheStorageEvent(e));
   }
+  // A typed starting TE still inside its 2 s debounce goes at once when the page is left (QA finding d, 6 Dec 2026).
+  if (!leaveBound) {
+    leaveBound = true;
+    onPageLeave(() => void flushOverrideSync({ keepalive: true }));
+  }
 }
 /**
  * Another tab wrote the cache (exported for the spec). NEVER sent from here (QA review 7 Nov 2026, finding 4): only the
@@ -270,6 +276,7 @@ export const SYNC_MISSING_WINDOWS = 12;
 const missing = new Map<string, { until: number; windows: number }>();
 /** Bumped when `missing` changes, so Setup's Delete everything (`syncKnownMissing`) follows it. */
 const missingVersion = ref(0);
+let leaveBound = false;
 let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 /** How long this collector is still taken as having no /sync (ms; 0: not; Infinity: off for the page). */
 function missingFor(url: string): number {
@@ -446,7 +453,7 @@ function noteChange(playerId: string, te: Partial<Record<string, number>> | null
 }
 
 /** Send the waiting change now (the debounce's end; specs). Quiet. */
-export async function flushOverrideSync(): Promise<void> {
+export async function flushOverrideSync(opts: { keepalive?: boolean } = {}): Promise<void> {
   if (timer) clearTimeout(timer);
   timer = null;
   const p = pending;
@@ -467,7 +474,7 @@ export async function flushOverrideSync(): Promise<void> {
       return;
     }
     // Through the switch: Save online turned off during this PUT, its "ahead" resend never goes.
-    const r = await putSynced(p.url, p.k, 'override', OVERRIDE_SLOT, p.at, p.value, onlineFetch<SyncFetch>(), syncClock);
+    const r = await putSynced(p.url, p.k, 'override', OVERRIDE_SLOT, p.at, p.value, onlineFetch<SyncFetch>(), syncClock, opts);
     if (r.resentAt !== undefined) {
       if ('removed' in p.value) writeRemovedAt(p.playerId, r.resentAt);
       else if (readLocalOverride(p.playerId).at === p.at) stampLocal(p.playerId, r.resentAt, (p.value as { saveTE?: number }).saveTE);

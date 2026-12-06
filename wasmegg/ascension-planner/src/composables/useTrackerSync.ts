@@ -29,6 +29,7 @@
  *
  * Not a result code hash input: src/composables files are only when RESULT_CODE_FILES names them.
  */
+import { onPageLeave } from '@/lib/pageLeave';
 import { ref } from 'vue';
 import { useInitialStateStore } from '@/stores/initialState';
 import { accountOf } from '@/search/runSaves';
@@ -326,8 +327,8 @@ export function installTrackerSync(): void {
   onSyncList(fromList);
   if (installed) return;
   installed = true;
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function')
-    window.addEventListener('pagehide', () => void flushTrackerSync({ keepalive: true }));
+  // Hidden or closed (lib/pageLeave.ts: pagehide and visibilitychange; the mobile browsers do not always fire pagehide).
+  onPageLeave(() => void flushTrackerSync({ keepalive: true }));
 }
 
 /** Specs: a new page load. */
