@@ -2308,6 +2308,8 @@ async function run(force = false, goAhead = false): Promise<void> {
     // A superseded run writes nothing: its table and gear would go into the newer answer's record (29 Nov 2026 review).
     if (id !== runs) return;
     stampHash.value = choice.stampHash;
+    // The maxed table came from a stale cached file (not the one its entry describes): shown, never saved (6 Dec 2026).
+    answerStaleTable.value = !!choice.stale;
     deliveryUsed.value = choice.deliveryKey ?? '';
     playerDelivery.value = choice.playerDeliveryKey ?? '';
     keptGear.value = choice.playerGear ?? null;
@@ -3449,8 +3451,11 @@ async function currentTables(): Promise<string | null> {
 }
 /** When the answer on screen was saved, while it is a saved one (not worked out in this visit). */
 const savedAt = ref<number | null>(null);
+/** The table the answer was made from is not the file its tables.json entry describes (`InstantTableChoice.stale`). */
+const answerStaleTable = ref(false);
 function saveSnapshot(id: number): void {
   if (id !== runs || !snapKey || !result.value || status.value !== 'done') return;
+  if (answerStaleTable.value) return;
   if (backgroundStatus.value === 'running' || bracketStatus.value === 'running') return;
   if (prestigeStatus.value === 'running') return;
   // A build-up that could not be worked out is never kept, here or online (`answerBuildUpMissing`): the next visit

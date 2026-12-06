@@ -33,6 +33,9 @@ export interface NearestTable {
   /** Their own delivery set's table (its file or an alias is their delivery key's name: tableGear.ts
    *  `deliveryTableFile`). */
   exact: boolean;
+  /** When its entry says it was built (tables.json `builtAt`, copied from the file's header): a loaded file with another one is
+   *  not the file the entry describes (a stale cached copy). */
+  builtAt?: string;
   /** Built on the player's own earnings set (tableGear.ts `earningsTableFile`; Iron, 5 Dec 2026): its delivery set is a
    *  guess the form G moves, so among the tables covering the TE it is read before any other. */
   earnings?: boolean;
@@ -50,6 +53,18 @@ export function nearestScore(t: Pick<NearestTable, 'shift'>): number {
  *  (earnings above the table's set read rows above, which counts as 0). */
 function reachG(g: number | undefined): number {
   return g !== undefined && g > G_REACH_TOLERANCE ? g : 0;
+}
+
+/**
+ * Whether a loaded file is the one its tables.json entry describes (6 Dec 2026: a table replaced in place under another from/to
+ * can be held old by a cache in front): the same first and last TE, and the same build time when both say one. The choice reads
+ * the entry; the answer reads the file, so a link that fails this is dropped and the choice made again.
+ */
+export function matchesEntry(
+  header: { from: number; to: number; builtAt?: string },
+  entry: Pick<NearestTable, 'from' | 'to' | 'builtAt'>
+): boolean {
+  return header.from === entry.from && header.to === entry.to && (!header.builtAt || !entry.builtAt || header.builtAt === entry.builtAt);
 }
 
 /** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the one
@@ -117,7 +132,7 @@ export function nearestCandidates(
     const shift = o.shiftOf(formGHeaderOf(e as Partial<TableEntry> & Pick<TableEntry, 'formGHeader'>));
     if (!shift) continue;
     const exact = [e.file, ...(e.aliases ?? [])].some(n => o.playerFiles.has(n));
-    out.push({ file: e.file, from: e.from, to: e.to, shift, exact, earnings });
+    out.push({ file: e.file, from: e.from, to: e.to, shift, exact, earnings, ...(e.builtAt ? { builtAt: e.builtAt } : {}) });
   }
   return out;
 }
