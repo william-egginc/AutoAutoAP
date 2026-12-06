@@ -16,7 +16,7 @@
  * The scores come from tables.json alone (`TableEntry.formGHeader`, the header fields the form G reads), so choosing
  * downloads nothing; only the chosen tables are, as one delivery url (precomputedTable.ts `deliveryUrl` with more).
  */
-import type { TableHeader } from './precomputedTable';
+import { G_REACH_TOLERANCE, type TableHeader } from './precomputedTable';
 import type { GearShift } from './instantGear';
 import type { TableEntry } from './tableBracket';
 
@@ -46,6 +46,12 @@ export function nearestScore(t: Pick<NearestTable, 'shift'>): number {
   return geo && geo > 0 ? Math.abs(Math.log(geo)) : 0;
 }
 
+/** The g that has to be inside a table's reach: 0 for a g inside the rounding tolerance (the same set) or below it
+ *  (earnings above the table's set read rows above, which counts as 0). */
+function reachG(g: number | undefined): number {
+  return g !== undefined && g > G_REACH_TOLERANCE ? g : 0;
+}
+
 /** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the one
  *  reaching higher (fewer joins), then the file name. Null when none covers it. */
 export function pickNearest(tables: readonly NearestTable[], te: number): NearestTable | null {
@@ -53,7 +59,7 @@ export function pickNearest(tables: readonly NearestTable[], te: number): Neares
   // row is at or under that: from <= TE - g (a TE 80 with g 37 reads about row 43, below a table starting at 75). A
   // negative g (earnings above the table's set) reads rows above and counts as 0. The maxed table is the last resort
   // and is never refused here: `formGBelowReach` tells the page when its answer is optimistic.
-  const reach = tables.filter(t => (t.maxed ? t.from <= te : t.from <= te - Math.max(0, t.shift?.g ?? 0)) && te <= t.to);
+  const reach = tables.filter(t => (t.maxed ? t.from <= te : t.from <= te - reachG(t.shift?.g)) && te <= t.to);
   // A table built on their own earnings set comes first when one covers (the nearest of those by the same rule).
   const covering = reach.some(t => t.earnings) ? reach.filter(t => t.earnings) : reach;
   if (!covering.length) return null;

@@ -429,8 +429,13 @@ export function gearRowsOfUrl(url: string): number | undefined {
  *  the first row stands in, so the answer is optimistic by an unknown amount. False for any other table. */
 export function formGBelowReach(header: Pick<TableHeader, 'from' | 'gearShift'>, te: number): boolean {
   const g = header.gearShift?.g ?? 0;
-  return g > 0 && te - g < header.from;
+  return g > G_REACH_TOLERANCE && te - g < header.from;
 }
+
+/** A g this small is the same earnings set (a header's cteBonus is rounded to 2 decimals, so the same set reads +0.002 to
+ *  +0.005): the table is read at its own row, and the first TE is not below reach (review 6 Dec 2026, finding 2). The same
+ *  0.05 as `nearMaxedGear` (search/instantGear.ts). `gearShiftTable` reads the exact row alone when the row below is missing. */
+export const G_REACH_TOLERANCE = 0.05;
 
 export function gearShiftTable(
   maxed: Table,

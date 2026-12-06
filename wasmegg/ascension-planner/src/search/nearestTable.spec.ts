@@ -130,6 +130,34 @@ describe('pickNearest: the form G reads row TE - g, so a table covers a TE when 
   });
 });
 
+describe('pickNearest: the header’s cteBonus is rounded to 2 decimals, so the same set reads g +0.002 to +0.005 (review 6 Dec 2026, finding 2)', () => {
+  const tg = (file: string, from: number, to: number, geo: number, g: number): NearestTable => ({
+    file,
+    from,
+    to,
+    shift: { geo, g, cap: 1, k: geo },
+    exact: false,
+  });
+  it('g 0.002 at TE == from still covers (a table reads its own gear at its first TE)', () => {
+    expect(pickNearest([tg('a', 75, 339, 1, 0.002), maxed(0.7)], 75)?.file).toBe('a');
+    expect(pickNearest([tg('a', 75, 339, 1, 0.005), maxed(0.7)], 75)?.file).toBe('a');
+  });
+  it('Iron’s table covers TE 60 at g 0.003', () => {
+    expect(pickNearest([tg('iron', 60, 103, 0.95, 0.003), maxed(0.7)], 60)?.file).toBe('iron');
+  });
+  it('a 75-149 table, then a 150-339 table at 150 with g 0.002: the chain joins it', () => {
+    const c = [tg('low', 75, 149, 1, 0.002), tg('high', 150, 339, 1, 0.002)];
+    expect(files(nearestChain(c, maxed(0.7), 100))).toEqual(['low', 'high', 'table-v2.bin']);
+  });
+  it('the tolerance is 0.05 (nearMaxedGear’s): g 0.05 covers at TE == from, 0.06 does not', () => {
+    expect(pickNearest([tg('a', 75, 339, 1, 0.05), maxed(0.7)], 75)?.file).toBe('a');
+    expect(pickNearest([tg('a', 75, 339, 1, 0.06), maxed(0.7)], 75)?.maxed).toBe(true);
+  });
+  it('a real shortfall is still refused: g 1 at TE == from', () => {
+    expect(pickNearest([tg('a', 75, 339, 1, 1), maxed(0.7)], 75)?.maxed).toBe(true);
+  });
+});
+
 describe('formGBelowReach: false at row >= the table’s first row', () => {
   const h = (from: number, g: number) => ({ from, gearShift: { g } }) as Pick<TableHeader, 'from' | 'gearShift'>;
   it('TE 80, g 37 on a table from 75 is below reach (row 43)', () => {
@@ -139,6 +167,12 @@ describe('formGBelowReach: false at row >= the table’s first row', () => {
     expect(formGBelowReach(h(75, 5), 80)).toBe(false);
     expect(formGBelowReach(h(75, 4), 80)).toBe(false);
     expect(formGBelowReach(h(43, 37), 80)).toBe(false);
+  });
+  it('g 0.002 (the rounded cteBonus) at row == from is not below reach, 0.06 is (review 6 Dec 2026, finding 2)', () => {
+    expect(formGBelowReach(h(75, 0.002), 75)).toBe(false);
+    expect(formGBelowReach(h(75, 0.05), 75)).toBe(false);
+    expect(formGBelowReach(h(75, 0.06), 75)).toBe(true);
+    expect(formGBelowReach(h(75, 0.06), 76)).toBe(false);
   });
   it('g 0 or negative is never below reach', () => {
     expect(formGBelowReach(h(75, 0), 75)).toBe(false);
