@@ -19,7 +19,8 @@ export function useGearCoverage(active: () => boolean): Ref<GearCoverage | null>
   const coverage = ref<GearCoverage | null>(null);
   let doneFor = '';
 
-  async function run(id: string): Promise<void> {
+  /** `key`: the account, the save's time and the TE the card reads (see the watch): the answer is for that save. */
+  async function run(id: string, key: string): Promise<void> {
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}precompute/tables.json`, { cache: 'no-cache' });
       if (!res.ok || /text\/html/.test(res.headers.get('content-type') ?? '')) return;
@@ -36,19 +37,26 @@ export function useGearCoverage(active: () => boolean): Ref<GearCoverage | null>
       const earnings = eKey ? await earningsTableFile(eKey) : null;
       const own = await ownTableNames(id);
       const te = store.currentTE > 0 ? Math.floor(store.currentTE) : undefined;
-      if (doneFor === id) coverage.value = gearCoverage(entries, own, gear, delivery, earnings, te);
+      if (doneFor === key) coverage.value = gearCoverage(entries, own, gear, delivery, earnings, te);
     } catch {
       // Unknown: the card says nothing about the player's own gear.
     }
   }
 
   watch(
-    () => [active(), (initial.rawBackup as { eiUserId?: string } | null)?.eiUserId] as const,
-    ([on, id]) => {
-      if (!on || !id || doneFor === id) return;
-      doneFor = id;
+    () => {
+      const raw = initial.rawBackup as { eiUserId?: string; approxTime?: number } | null;
+      return [active(), raw?.eiUserId, Math.floor(raw?.approxTime ?? 0), Math.floor(store.currentTE)] as const;
+    },
+    ([on, id, approxTime]) => {
+      if (!on || !id) return;
+      // Per account AND save AND TE (review of d59e43f74, 6 Dec 2026): a newer save of the same account moves the TE across an
+      // earnings table's from/to (Iron at 103 then 104) or changes the gear; keyed on the id alone the card kept the old answer.
+      const key = `${id}|${Math.floor(store.currentTE)}|${approxTime}`;
+      if (doneFor === key) return;
+      doneFor = key;
       coverage.value = null;
-      void run(id);
+      void run(id, key);
     },
     { immediate: true }
   );

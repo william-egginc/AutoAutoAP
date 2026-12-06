@@ -242,6 +242,14 @@ describe('gearCoverage: an earnings-set table (Science "Any other gear" card, Jo
   it('with no TE given (unknown), the range is not checked', () => {
     expect(gearCoverage(all, 'acct-x.bin', [], null, E)).toBe('earnings');
   });
+  it('useGearCoverage is worked out again when the save moves (a newer save of the same account), not once per player id (review of d59e43f74, 6 Dec 2026)', () => {
+    const s = readFileSync(join(__dirname, '../composables/useGearCoverage.ts'), 'utf8');
+    // The key is the account, the save's time and the TE the card reads: Iron at 103 then 104, or a gear change, redoes it.
+    expect(s).toMatch(/const key = `\$\{id\}\|\$\{Math\.floor\(store\.currentTE\)\}\|\$\{approxTime\}`/);
+    expect(s).toMatch(/doneFor === key/);
+    expect(s).toMatch(/doneFor = key/);
+    expect(s).not.toMatch(/doneFor === id/);
+  });
   it('useGearCoverage passes the earnings table file and the TE into gearCoverage', () => {
     const s = readFileSync(join(__dirname, '../composables/useGearCoverage.ts'), 'utf8');
     expect(s).toMatch(/earningsTableFile\(/);
