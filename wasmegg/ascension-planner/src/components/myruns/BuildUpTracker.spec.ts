@@ -87,7 +87,7 @@ describe('BuildUpTracker: the list', () => {
     expect(t).toContain(`9:04 AM · buy 1 Hyperloop Train (slot 17), cars to 5 Show all ${result.days[0].lines.filter(l => l.tickable).length} still to do Sat Oct 31`);
     expect(result.lines.map(lineText)).toContain('wait for the sale: offline until Fri Oct 30 10:00 AM (25 min)');
     expect(t).toContain('clocks go back 1 h at 2:00 AM');
-    expect(t).toContain('Times are in your time zone (America/Denver), rounded down to the minute. Times include about half a second for each research level you buy.');
+    expect(t).toContain('Times are in your time zone (America/Denver), rounded down to the minute. Times include a couple of seconds for each research you buy.');
   });
   it('bold lines are bold, research is not', async () => {
     const html = await render('ready');

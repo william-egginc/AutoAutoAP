@@ -76,12 +76,14 @@ export { CHEAP_SWEEP_MARK };
 
 /** The minimum gap between check-ins, seconds: offline time, counted from the END of a check-in's buying. */
 export const CHECK_IN_GAP = 60;
-/** What buying takes a person (Jordan, 6 Dec 2026: "half a second or something, fast but not zero"; to be calibrated from
- *  his screen recordings): per research level, and per name (finding and scrolling to it; 0 until measured). Research
- *  levels only: nothing else costs time here. The simulator buys in 0 s, so the route's dates do not move: only the
- *  check-in times do. */
-export const BUY_SECONDS_PER_LEVEL = 0.5;
-export const BUY_SECONDS_PER_NAME = 0;
+/** What buying takes a person, measured on Jordan's co-op through iPhone Mirroring (6 Dec 2026, notes/aaap-research-2026-12-06/
+ *  REPORT.md): one tap buys one level, but press-and-hold REPEATS fast (a 1.5 s hold took Comfortable Nests from x1 to x50, a
+ *  0.5 s hold bought 28 levels), so a level costs the repeat rate, 0.03 s; and each research line costs finding it, scrolling
+ *  (rows are about 51 pt, about 5 to a screen, scrolling 1:1) and starting the hold, 2 s. Research levels only: nothing else
+ *  costs time here. Both are to be calibrated from Jordan's recordings. The simulator buys in 0 s, so the route's dates do not
+ *  move: only the check-in times do. */
+export const BUY_SECONDS_PER_LEVEL = 0.03;
+export const BUY_SECONDS_PER_NAME = 2;
 /** Silo cushion before the 2x return (the oracle's 45 min). */
 export const SILO_CUSHION = 45 * 60;
 

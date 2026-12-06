@@ -16,6 +16,7 @@ import {
   BUY_SECONDS_PER_NAME,
   TIGHT_SALE_SECONDS,
   buildUpTracker,
+  buySeconds,
   researchParts,
   type TrackerResult,
 } from './buildUpTracker';
@@ -25,14 +26,29 @@ import type { BuildUpAction } from '@/search/buildUpActions';
 
 const NOW = mt(10, 29, 12, 0);
 const buy = (t: number, id: string, label: string, from: number, to: number): BuildUpAction => ({ t, kind: 'research', label, id, fromLevel: from, level: to });
+/** The mechanism is specced with explicit numbers (half a second a level, nothing a name), so it holds whatever the calibration
+ *  is; the defaults are pinned on their own below. */
+const MECH = { buySecondsPerLevel: 0.5, buySecondsPerName: 0 };
 const run = (actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult =>
-  buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...over });
+  buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...MECH, ...over });
 const at = (r: TrackerResult) => r.checkIns.map(c => c.at);
 
 describe('buying time', () => {
-  it('half a second per research level, nothing per name', () => {
-    expect(BUY_SECONDS_PER_LEVEL).toBe(0.5);
-    expect(BUY_SECONDS_PER_NAME).toBe(0);
+  it('measured on a phone (6 Dec 2026): 0.03 s a level (the hold repeats), 2 s a name (find, scroll, start the hold)', () => {
+    expect(BUY_SECONDS_PER_LEVEL).toBe(0.03);
+    expect(BUY_SECONDS_PER_NAME).toBe(2);
+  });
+  it('the defaults: a C1-sized check-in (30 names, 1,418 levels) takes about 1.7 minutes, not 12', () => {
+    const items = Array.from({ length: 30 }, (_, i) => buy(mt(10, 29, 12, 0), `zz_id_${i}`, `Name ${i}`, 0, i < 29 ? 47 : 55));
+    const levels = items.reduce((n, a) => n + ((a.level ?? 0) - (a.fromLevel ?? 0)), 0);
+    expect(levels).toBe(1418);
+    const next = buy(mt(10, 29, 12, 20), 'zz_after', 'After', 0, 1);
+    const r = buildUpTracker({ actions: [...items, next], zone: ZONE, hours: null, now: NOW });
+    // 30 names x 2 s + 1,418 levels x 0.03 s = 102.54 s; the next check-in is 60 s after that, at most (planned 20 minutes later).
+    expect(buySeconds(items, BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME)).toBeCloseTo(102.54, 2);
+    expect(at(r)).toEqual([mt(10, 29, 12, 0), mt(10, 29, 12, 20)]);
+    const dense = buildUpTracker({ actions: [...items, buy(mt(10, 29, 12, 1), 'zz_after', 'After', 0, 1)], zone: ZONE, hours: null, now: NOW });
+    expect(at(dense)[1] - at(dense)[0]).toBeCloseTo(102.54 + 60, 1);
   });
   const T0 = mt(10, 29, 12, 0, 0);
   const a120 = buy(T0, 'comfy_nests', 'Comfortable Nests', 0, 120); // 120 levels = 60 s
