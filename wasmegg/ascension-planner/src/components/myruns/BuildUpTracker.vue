@@ -291,7 +291,7 @@
                         ><span v-if="boughtOf(l)!.items[n]" class="line-through decoration-slate-400"
                           >{{ p }}<span class="sr-only">{{ ' ' }}(bought)</span></span
                         ><template v-else>{{ p }}</template></template
-                      >{{ sweepTail(l) }}</span
+                      >{{ sweepTail(l) }}{{ tightTail(l) }}</span
                     >
                     <span v-else :class="l.bold ? 'font-bold' : ''">{{ l.text }}</span>
                     <span v-if="l.tail" class="tabular-nums text-slate-600">{{ ' · ' }}{{ l.tail }}</span>
@@ -517,7 +517,7 @@ import { boost2xLine, sleepBeforeR1Tracker } from '@/lib/sleepBeforeR1Words';
 import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
-import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
+import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
 import { a1TrackerWords } from '@/lib/a1Choice';

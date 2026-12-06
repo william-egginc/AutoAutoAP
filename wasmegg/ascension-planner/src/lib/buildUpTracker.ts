@@ -68,14 +68,20 @@ import { calendarOf } from './clock';
 import { clockTimeOf } from './timeStyleWords';
 import { getResearchById } from '@/calculations/commonResearch';
 import { resultCode, sameResultCode } from './resultCode';
-import { CHEAP_SWEEP_MARK, researchRangeWords } from './buildUpWords';
+import { CHEAP_SWEEP_MARK, SALE_TIGHT_MARK, researchRangeWords, tightSaleWords } from './buildUpWords';
 import { SALE_END_WORDS, SALE_START_WORDS } from './trackerSaleWords';
 import { hideUnneededSweeps } from './buildUpSweepShown';
 
 export { CHEAP_SWEEP_MARK };
 
-/** The minimum gap between check-ins, seconds. */
+/** The minimum gap between check-ins, seconds: offline time, counted from the END of a check-in's buying. */
 export const CHECK_IN_GAP = 60;
+/** What buying takes a person (Jordan, 6 Dec 2026: "half a second or something, fast but not zero"; to be calibrated from
+ *  his screen recordings): per research level, and per name (finding and scrolling to it; 0 until measured). Research
+ *  levels only: nothing else costs time here. The simulator buys in 0 s, so the route's dates do not move: only the
+ *  check-in times do. */
+export const BUY_SECONDS_PER_LEVEL = 0.5;
+export const BUY_SECONDS_PER_NAME = 0;
 /** Silo cushion before the 2x return (the oracle's 45 min). */
 export const SILO_CUSHION = 45 * 60;
 
@@ -126,8 +132,9 @@ export interface TrackerLine {
    *  so a bought one can be struck through. On a mixed line a sweep name carries its "(cheap sweep)"; on an all-sweep line
    *  the names are plain and the one mark follows the last (`sweepTail`). */
   parts?: string[];
-  /** Which parts were the cheap sweep (part i, item i); absent when none was. */
-  sweep?: boolean[];
+  /** Which parts have to be bought before the sale ends (part i, item i): the sale-priced names of a tight check-in; absent
+   *  when none. All true: the one tag follows the last part (`tightTail`), else each tight part carries it. */
+  tight?: boolean[];
 }
 
 export interface CheckIn {
@@ -166,6 +173,9 @@ export interface TrackerInput {
   now: number;
   /** Specs: another gap. */
   gapSeconds?: number;
+  /** Specs: another buying time per research level / per name (BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME). */
+  buySecondsPerLevel?: number;
+  buySecondsPerName?: number;
   /** How many sales the plan's Smart Buy looks ahead to (BuildUpPlan.saleCount); null: not carried. */
   saleCount?: number | null;
   /** The plan's variant (BuildUpPlan.variantKey): the sale count when `saleCount` is not carried. */
@@ -303,10 +313,11 @@ export function researchWords(items: readonly BuildUpAction[], sameName: Readonl
  *  and whether every buy of it in the line was the cheap sweep. */
 export function researchParts(
   items: readonly BuildUpAction[],
-  sameName: ReadonlySet<string>
-): { id: string; level: number; text: string; cheap: boolean }[] {
+  sameName: ReadonlySet<string>,
+  tightOf?: (a: BuildUpAction) => boolean
+): { id: string; level: number; text: string; cheap: boolean; tight: boolean }[] {
   const order: string[] = [];
-  const by = new Map<string, { name: string; id?: string; lo: number; hi: number; cheap: boolean }>();
+  const by = new Map<string, { name: string; id?: string; lo: number; hi: number; cheap: boolean; tight: boolean }>();
   for (const a of items) {
     const key = a.id ?? a.label;
     const to = a.level ?? 0;
@@ -315,23 +326,25 @@ export function researchParts(
     if (!cur) {
       const tier = a.id && sameName.has(a.label) ? RESEARCH_TIER[a.id] : undefined;
       const name = sameName.has(a.label) ? `${a.label} (${tier ? `tier ${tier}` : (a.id ?? '')})` : a.label;
-      by.set(key, { name, id: a.id, lo: Math.min(from, to), hi: to, cheap: a.cheap === true });
+      by.set(key, { name, id: a.id, lo: Math.min(from, to), hi: to, cheap: a.cheap === true, tight: !!tightOf?.(a) });
       order.push(key);
     } else {
       cur.lo = Math.min(cur.lo, from);
       cur.hi = Math.max(cur.hi, to);
       // Marked only when every buy of it in the line was cheap.
       cur.cheap = cur.cheap && a.cheap === true;
+      cur.tight = cur.tight || !!tightOf?.(a);
     }
   }
   // The game's order inside the line (display only: the same buys, the same time). `items`, `sweep` and `text` are all
   // made from this list, so they move together; the sort is stable, so unknown ids keep the order they came in.
-  order.sort(gameOrder);
+  // The names that have to be bought before the sale ends go first, each group in the game order (6 Dec 2026).
+  order.sort((x, y) => Number(by.get(y)!.tight) - Number(by.get(x)!.tight) || gameOrder(x, y));
   return order.map(k => {
     const r = by.get(k)!;
     // From the level before the first buy (`lo` is the first level bought) to the last: the Manual Planner's range,
     // "max" when the last is the research's max level (spec-maxlevel, lib/buildUpWords.ts).
-    return { id: k, level: r.hi, text: researchRangeWords(r.name, Math.min(r.lo, r.hi) - 1, r.hi, r.id), cheap: r.cheap };
+    return { id: k, level: r.hi, text: researchRangeWords(r.name, Math.min(r.lo, r.hi) - 1, r.hi, r.id), cheap: r.cheap, tight: r.tight };
   });
 }
 
@@ -353,9 +366,27 @@ export function sweepTail(l: Pick<TrackerLine, 'sweep'>): string {
   return l.sweep?.length && l.sweep.every(Boolean) ? CHEAP_SWEEP_MARK : '';
 }
 
+/** And after that, the one tag of a line whose every name has to be bought before the sale ends, else ''. */
+export function tightTail(l: Pick<TrackerLine, 'tight'>): string {
+  return l.tight?.length && l.tight.every(Boolean) ? SALE_TIGHT_MARK : '';
+}
+
+/** Seconds a group of buys takes a person: research levels (a range counts every level) and names. */
+export function buySeconds(items: readonly BuildUpAction[], perLevel: number, perName: number): number {
+  let levels = 0;
+  const names = new Set<string>();
+  for (const a of items) {
+    if (a.kind !== 'research') continue;
+    const to = a.level ?? 0;
+    levels += Math.max(1, to - (a.fromLevel ?? to - 1));
+    names.add(a.id ?? a.label);
+  }
+  return levels * perLevel + names.size * perName;
+}
+
 /** A research buy planned inside a sale with less than this left before its end is flagged "tight" (6 Nov 2026: a buy 6
  *  seconds before the end moved a route by 1 h 19 min; spec buildUpTracker.saleedge.spec.ts). */
-export const TIGHT_SALE_SECONDS = 15 * 60;
+export const TIGHT_SALE_SECONDS = 30 * 60;
 
 /** The fallback sale count when the plan carries none (an older kept 'buildup' plan): the usual 3-sale build. */
 export const FALLBACK_SALE_COUNT = 3;
@@ -477,32 +508,49 @@ function holdSweepToSale(dues: Due[]): Due[] {
 interface Group {
   at: number;
   items: BuildUpAction[];
+  /** When its buying ends (`at` + the time the research levels take a person). */
+  end: number;
   /** A sale buy the player's hours would have pushed past the sale's end. */
   nightSale?: boolean;
 }
 
-function regroup(dues: Due[], gap: number, hours: Availability | null): Group[] {
+function regroup(
+  dues: Due[],
+  gap: number,
+  hours: Availability | null,
+  buy: { perLevel: number; perName: number }
+): Group[] {
   const awake = (t: number) => (hours ? nextAvailable(t, hours) : t);
   const groups: Group[] = [];
+  const endOf = (g: Group) => g.at + buySeconds(g.items, buy.perLevel, buy.perName);
   for (const { a, due } of dues) {
     const cur = groups[groups.length - 1];
     if (cur && due <= cur.at) {
       cur.items.push(a);
       continue;
     }
-    let at = awake(cur ? Math.max(cur.at + gap, due) : due);
+    // The gap is offline time: it starts when the previous check-in's buying ENDS (6 Dec 2026).
+    const plain = cur ? Math.max(endOf(cur) + gap, due) : due;
+    // At an hours boundary a check-in starts only when awake, and is let finish.
+    let at = awake(plain);
     let nightSale = false;
     // Sale-end exception: a research buy planned inside a sale is never pushed past its end.
     if (a.kind === 'research' && isResearchSaleActive(due)) {
       const end = getNextSaleEnd(due);
       if (at >= end) {
-        const plain = cur ? Math.max(cur.at + gap, due) : due;
         nightSale = plain >= end ? false : at !== plain;
         at = plain < end ? plain : due;
       }
     }
-    groups.push({ at, items: [a], ...(nightSale ? { nightSale } : {}) });
+    // A sale buy kept at its planned time while the previous check-in is still buying is part of that check-in.
+    if (cur && at < endOf(cur)) {
+      cur.items.push(a);
+      if (nightSale) cur.nightSale = true;
+      continue;
+    }
+    groups.push({ at, items: [a], end: at, ...(nightSale ? { nightSale } : {}) });
   }
+  for (const g of groups) g.end = endOf(g);
   return groups;
 }
 
@@ -515,6 +563,7 @@ interface Draft {
   items?: PlanItem[];
   parts?: string[];
   sweep?: boolean[];
+  tight?: boolean[];
   /** How many hidden sweep drafts came before it in its check-in: added to the line key's number, so a hidden line leaves the keys of the rest as they were. */
   slot?: number;
 }
@@ -522,7 +571,8 @@ interface Draft {
 /** A check-in's lines, in the order to do them. `egg` is the egg the farm is on at its start (updated). */
 function checkInLines(
   items: BuildUpAction[],
-  st: { egg: string; shifted: boolean; shifts: number; trains: Map<number, string>; sameName: Set<string>; dropped: number }
+  st: { egg: string; shifted: boolean; shifts: number; trains: Map<number, string>; sameName: Set<string>; dropped: number },
+  tightOf?: (a: BuildUpAction) => boolean
 ): Draft[] {
   const out: Draft[] = [];
   let i = 0;
@@ -531,14 +581,20 @@ function checkInLines(
     if (a.kind === 'research') {
       let j = i;
       while (j < items.length && items[j].kind === 'research') j++;
-      const ps = researchParts(items.slice(i, j), st.sameName);
+      const ps = researchParts(items.slice(i, j), st.sameName, tightOf);
       const m = sweepMarked(ps);
+      // The names to buy before the sale ends: one tag at the end when every name is, else each on its own.
+      const tight = ps.map(p => p.tight);
+      const anyTight = tight.some(Boolean);
+      const parts = anyTight && !tight.every(Boolean) ? m.parts.map((p, n) => (tight[n] ? `${p}${SALE_TIGHT_MARK}` : p)) : m.parts;
+      const tail = m.tail + (anyTight && tight.every(Boolean) ? SALE_TIGHT_MARK : '');
       out.push({
         kind: 'research',
-        text: `buy ${m.parts.join(', ')}${m.tail}`,
+        text: `buy ${parts.join(', ')}${tail}`,
         items: ps.map(p => ({ kind: 'research', id: p.id, level: p.level })),
-        parts: m.parts,
+        parts,
         ...(m.sweep ? { sweep: m.sweep } : {}),
+        ...(anyTight ? { tight } : {}),
       });
       i = j;
       continue;
@@ -719,7 +775,8 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
   const gap = input.gapSeconds ?? CHECK_IN_GAP;
   const hours = isConstrained(input.hours) ? input.hours : null;
   const actions = buildPart(input.actions);
-  const groups = regroup(dueActions(actions), gap, hours);
+  const buy = { perLevel: input.buySecondsPerLevel ?? BUY_SECONDS_PER_LEVEL, perName: input.buySecondsPerName ?? BUY_SECONDS_PER_NAME };
+  const groups = regroup(dueActions(actions), gap, hours, buy);
 
   // Names two research items share (the tier tells them apart).
   const ids = new Map<string, Set<string>>();
@@ -738,6 +795,8 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
   // Check-ins with their drafts and the silo time at each.
   interface CI {
     at: number;
+    /** When its buying ends (`at` for the lines that take no time). */
+    end?: number;
     drafts: Draft[];
     S: number;
     nightSale?: boolean;
@@ -747,10 +806,12 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
   }
   const allCis: CI[] = groups.map(g => {
     for (const a of g.items) if (a.kind === 'silo' && a.count) silos = Math.max(silos, a.count);
-    const drafts = checkInLines(g.items, st);
+    // Tight: the check-in's buying ENDS within the window before the sale's end (6 Dec 2026: the end, not the start). Its
+    // sale-priced names go first and carry the tag.
     const end = isResearchSaleActive(g.at) ? getNextSaleEnd(g.at) : 0;
-    const tight = end > 0 && end - g.at < TIGHT_SALE_SECONDS && g.items.some(a => a.kind === 'research');
-    return { at: g.at, drafts, S: perSilo * silos, ...(g.nightSale ? { nightSale: true } : {}), ...(tight ? { tightEnd: end } : {}) };
+    const tight = end > 0 && end - g.end < TIGHT_SALE_SECONDS && g.items.some(a => a.kind === 'research');
+    const drafts = checkInLines(g.items, st, tight ? a => isResearchSaleActive(a.t) : undefined);
+    return { at: g.at, end: g.end, drafts, S: perSilo * silos, ...(g.nightSale ? { nightSale: true } : {}), ...(tight ? { tightEnd: end } : {}) };
   }).filter(c => c.drafts.length);
   // Cheap-sweep buys the plan does not need for a Tier 12 / 13 unlock are not shown; each draft keeps its slot for the line key.
   const gone = hideUnneededSweeps(input.startLevels, allCis.flatMap(c => c.drafts));
@@ -867,7 +928,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
       const lastLine = n === lastOwn;
       const saleNext = !!next && saleOpensBetween(ci.at, next.at);
       const tail =
-        lastLine && next && !saleNext && ci.synthetic !== 'trick' ? `offline ${gapWords(shownGap(ci.at, next.at))}` : '';
+        lastLine && next && !saleNext && ci.synthetic !== 'trick' ? `offline ${gapWords(shownGap(ci.end ?? ci.at, next.at))}` : '';
       const tickable = d.kind !== 'note';
       lines.push({
         key,
@@ -880,6 +941,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         ...(d.items?.length ? { items: d.items } : {}),
         ...(d.parts ? { parts: d.parts } : {}),
         ...(d.sweep ? { sweep: d.sweep } : {}),
+        ...(d.tight ? { tight: d.tight } : {}),
         bold: BOLD.has(d.kind),
         granular: d.kind === 'research',
         tickable,
@@ -906,7 +968,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         kind: 'warning',
         at: ci.at,
         time: '',
-        text: `Tight: the sale ends at ${clock12(ci.tightEnd, zone)}. Buy this first: after that it costs 3.3 times as much.`,
+        text: tightSaleWords(clock12(ci.tightEnd, zone)),
         tail: '',
         bold: false,
         granular: false,
@@ -931,7 +993,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         kind: 'saleWait',
         at: ci.at,
         time: '',
-        text: `wait for the sale: offline until ${dayClock(start, zone, now)} (${gapWords(shownGap(ci.at, start))})${over}`,
+        text: `wait for the sale: offline until ${dayClock(start, zone, now)} (${gapWords(shownGap(ci.end ?? ci.at, start))})${over}`,
         tail: '',
         bold: false,
         granular: false,

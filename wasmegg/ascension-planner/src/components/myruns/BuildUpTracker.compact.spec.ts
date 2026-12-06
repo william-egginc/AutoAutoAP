@@ -107,7 +107,7 @@ describe('Compact: a day at a glance', () => {
   });
   it('warnings and notes in full; the waits left out', async () => {
     const html = await render();
-    expect(textOf(block(html, '2026-10-31'))).toContain('Tight: the sale ends at 10:00 AM. Buy this first: after that it costs 3.3 times as much.');
+    expect(textOf(block(html, '2026-10-31'))).toContain('Tight: the sale ends at 10:00 AM. Buy the marked ones first: after that they cost 3.3 times as much.');
     expect(textOf(block(html, '2026-10-30'))).toContain('set swap left out: sets are swapped only on Humility (the plan had it on Resilience)');
     expect(textOf(html)).not.toContain('wait for the sale');
   });

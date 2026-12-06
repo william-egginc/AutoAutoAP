@@ -141,3 +141,18 @@ export const stageNowWords = (stage: keyof typeof STAGE_WORDS): string => `now: 
  *  on another day than today, the day too: "Delivery research from Fri Nov 20 at 10:00 AM" (QA, 13 Nov 2026). */
 export const stageStartWords = (stage: keyof typeof STAGE_WORDS, time: string, day = ''): string =>
   `${STAGE_WORDS[stage]}${time ? ` from ${day ? `${day} at ` : ''}${time}` : day ? ` from ${day}` : ''}`;
+
+/**
+ * THE TRACKER PACKAGE (6 Dec 2026; PLACEHOLDER wording, Words' leaning drafts, Jordan has not approved them).
+ * Sale-end protection: the tag on a name that has to be bought before the sale ends, the warning line above a tight
+ * check-in ("3.3 times": the sale price is 0.3 of full, advanceTime.ts toggle_sale 0.3, so full price is 1/0.3), and the
+ * note on a date that rests on such a buy.
+ */
+export const SALE_TIGHT_TAG = 'Before the sale ends';
+/** The tag as a research line carries it, after a name or once after the last: " (Before the sale ends)". */
+export const SALE_TIGHT_MARK = ` (${SALE_TIGHT_TAG})`;
+export const tightSaleWords = (time: string): string =>
+  `Tight: the sale ends at ${time}. Buy the marked ones first: after that they cost 3.3 times as much.`;
+export const DATE_TIGHT_NOTE = 'This date needs the sale buys above. If you miss them, it moves later.';
+/** The footnote's new second sentence (Words' 2b): buying takes a little time. */
+export const BUY_TIME_NOTE = 'Times include about half a second for each research level you buy.';
