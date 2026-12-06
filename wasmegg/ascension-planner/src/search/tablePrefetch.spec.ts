@@ -196,6 +196,60 @@ describe('gearCoverage', () => {
   });
 });
 
+describe('gearCoverage: an earnings-set table (Science "Any other gear" card, Jordan 5 Dec 2026, wording A)', () => {
+  const E = 'gear-9e5c6ec8ba0af35c26affbb6.v2.bin';
+  const base = [
+    { file: 'table-v2.bin', bonus: 128.71, k: 1, from: 55, simVersion: SIM_VERSION },
+    { file: 'gear-lel.v2.bin', bonus: 128.71, k: 0.94, from: 75, aliases: ['gear-dlel.v2.bin'], simVersion: SIM_VERSION },
+  ] as TableEntry[];
+  const iron = {
+    file: 'gear-d0ffb081aaaaaaaaaaaaaaaa.bin',
+    aliases: [E],
+    bonus: 80.41,
+    k: 0.9,
+    from: 60,
+    to: 103,
+    simVersion: SIM_VERSION,
+    earnings: 'T4C-T4E-T4C-T3R',
+    formGHeader: { cteBonus: 80.41, k3: { research: {}, delivery: [], peak: 1e12 } },
+  } as unknown as TableEntry;
+  const all = [...base, iron];
+  it('an Iron-like stamp (the earnings table under its alias covers the TE): earnings', () => {
+    expect(gearCoverage(all, 'acct-x.bin', ['gear-zzz.bin'], null, E, 74)).toBe('earnings');
+    expect(gearCoverage(all, 'acct-x.bin', ['gear-zzz.bin'], null, E, 103)).toBe('earnings');
+  });
+  it('after own and gear, before delivery', () => {
+    expect(gearCoverage([...all, { file: 'acct-aaa.bin', bonus: 100, k: 1, from: 50, simVersion: SIM_VERSION } as TableEntry], 'acct-aaa.bin', [], null, E, 80)).toBe('own');
+    expect(gearCoverage([...all, { file: 'gear-g.bin', bonus: 100, k: 1, from: 50, simVersion: SIM_VERSION } as TableEntry], 'acct-x.bin', ['gear-g.bin'], null, E, 80)).toBe('gear');
+    expect(gearCoverage(all, 'acct-x.bin', [], 'gear-dlel.v2.bin', E, 80)).toBe('earnings');
+  });
+  it('a strong-earnings player (another earnings set, so another name): not earnings, delivery or none as before', () => {
+    expect(gearCoverage(all, 'acct-x.bin', [], null, 'gear-other.v2.bin', 80)).toBe('none');
+    expect(gearCoverage(all, 'acct-x.bin', [], 'gear-dlel.v2.bin', 'gear-other.v2.bin', 80)).toBe('delivery');
+    expect(gearCoverage(all, 'acct-x.bin', [], 'gear-dlel.v2.bin', null, 80)).toBe('delivery');
+  });
+  it('not while the table does not cover their TE, or has no earnings key or no formGHeader (the page would not read it)', () => {
+    expect(gearCoverage(all, 'acct-x.bin', [], null, E, 104)).toBe('none');
+    expect(gearCoverage(all, 'acct-x.bin', [], null, E, 59)).toBe('none');
+    expect(gearCoverage([...base, { ...iron, earnings: undefined } as TableEntry], 'acct-x.bin', [], null, E, 80)).toBe('none');
+    const { formGHeader: _f, ...noHeader } = iron as unknown as Record<string, unknown>;
+    void _f;
+    expect(gearCoverage([...base, noHeader as unknown as TableEntry], 'acct-x.bin', [], null, E, 80)).toBe('none');
+  });
+  it('another simulator’s earnings table is not coverage', () => {
+    expect(gearCoverage([...base, { ...iron, simVersion: '2020-01-01-old' } as TableEntry], 'acct-x.bin', [], null, E, 80)).toBe('none');
+  });
+  it('with no TE given (unknown), the range is not checked', () => {
+    expect(gearCoverage(all, 'acct-x.bin', [], null, E)).toBe('earnings');
+  });
+  it('useGearCoverage passes the earnings table file and the TE into gearCoverage', () => {
+    const s = readFileSync(join(__dirname, '../composables/useGearCoverage.ts'), 'utf8');
+    expect(s).toMatch(/earningsTableFile\(/);
+    expect(s).toMatch(/earningsKey\(stamp\??\.earnings\)/);
+    expect(s).toMatch(/gearCoverage\(entries, own, gear, delivery, earnings, /);
+  });
+});
+
 describe('.v2 names (an own or gear table of version 2 beside the version 1 one older pages read)', () => {
   const both: TableEntry[] = [
     { file: 'table-v2.bin', bonus: 128.71, k: 1, from: 120, simVersion: SIM_VERSION },
@@ -273,7 +327,7 @@ describe('the composables pass the save\'s delivery-set table (QA batch 11, 24 N
     const s = src('useGearCoverage.ts');
     expect(s).toMatch(/deliveryTableFile\(/);
     expect(s).toMatch(/deliveryKey\(stamp\??\.deliveryFull\)/);
-    expect(s).toMatch(/gearCoverage\(entries, own, gear, delivery\)/);
+    expect(s).toMatch(/gearCoverage\(entries, own, gear, delivery(?:, earnings, te)?\)/);
   });
   it('useTablePrefetch: the earnings table file from the stamp, into prefetchPlan', () => {
     const s = src('useTablePrefetch.ts');

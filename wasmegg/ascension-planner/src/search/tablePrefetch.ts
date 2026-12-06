@@ -90,14 +90,19 @@ export async function prefetchFiles(
 /** Whether the instant answer has a table of this player's own: 'own' (built from their account),
  *  'gear' (built on a board account with exactly their gear, under either of `gearTableNames`), or
  *  'none' (it estimates from the maxed table and its neighbours). The Science tab's gear cards say it. */
-export type GearCoverage = 'own' | 'gear' | 'delivery' | 'none';
+export type GearCoverage = 'own' | 'gear' | 'earnings' | 'delivery' | 'none';
 /** 'delivery': no table of their own or of their exact gear, but one built on their delivery set (`delivery`, its
  *  alias), which the instant answer moves to the rest of their gear (QA batch 11, 24 Nov 2026). */
+/** 'earnings' (Science's Any other gear card, Jordan 5 Dec 2026): a table built on their earnings set (`earnings`, its
+ *  alias: tableGear.ts `earningsTableFile`) that the page would read: listed with its `earnings` key and the header
+ *  fields the form G reads, by this simulator, and covering `te` when it is known. After own and gear, before delivery. */
 export function gearCoverage(
   all: TableEntry[],
   own: string | string[] | null,
   gear: string[],
-  delivery: string | null = null
+  delivery: string | null = null,
+  earnings: string | null = null,
+  te?: number
 ): GearCoverage {
   // Only files the instant answer would use: one stamped with another simulator (or none) is skipped there
   // (InstantRoute.vue `tableSimMismatch`), so it must not read as "has an instant answer" here.
@@ -105,6 +110,17 @@ export function gearCoverage(
   const owns = Array.isArray(own) ? own : own ? [own] : [];
   if (owns.some(f => entries.some(e => e.file === f))) return 'own';
   if (gear.some(f => entries.some(e => e.file === f || e.aliases?.includes(f)))) return 'gear';
+  if (
+    earnings &&
+    entries.some(
+      e =>
+        !!e.earnings &&
+        !!e.formGHeader &&
+        (e.file === earnings || e.aliases?.includes(earnings)) &&
+        (te === undefined || coversTe(e, te))
+    )
+  )
+    return 'earnings';
   if (delivery && entries.some(e => e.file === delivery || e.aliases?.includes(delivery))) return 'delivery';
   return 'none';
 }

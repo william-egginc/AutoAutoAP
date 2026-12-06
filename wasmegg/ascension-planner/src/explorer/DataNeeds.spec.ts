@@ -30,3 +30,27 @@ describe('DataNeeds Any other gear card', () => {
     expect(src).not.toContain('otherwise it moves the maxed answer to your gear');
   });
 });
+
+describe('DataNeeds Any other gear card: an earnings set that already has an instant answer (Jordan, 5 Dec 2026, wording A)', () => {
+  const WORDS =
+    'Your earnings set already has an instant answer, which the page moves to the rest of your gear. One finished run from you would let us build one for your exact gear.';
+  it('the card says it, word for word', async () => {
+    const t = textOf(await renderHtml(DataNeeds, { rows: [], teFromSave: 74, gearCoverage: 'earnings' }));
+    expect(t).toContain(WORDS);
+  });
+  it('is not marked as the player the card asks for (owned only for none), as for delivery', async () => {
+    const e = await renderHtml(DataNeeds, { rows: [], teFromSave: 74, gearCoverage: 'earnings' });
+    const d = await renderHtml(DataNeeds, { rows: [], teFromSave: 74, gearCoverage: 'delivery' });
+    expect(e.includes('data-testid="need-owned"')).toBe(d.includes('data-testid="need-owned"'));
+    expect(e.includes('data-testid="need-owned"')).toBe(false);
+    const n = await renderHtml(DataNeeds, { rows: [], teFromSave: 74, gearCoverage: 'none' });
+    expect(n.includes('data-testid="need-owned"')).toBe(true);
+  });
+  it('the text map has one entry per coverage kind and says nothing about "this device"', () => {
+    const src = readFileSync(new URL('./DataNeeds.vue', import.meta.url), 'utf8');
+    expect(src).toContain(WORDS);
+    expect(WORDS).not.toMatch(/this (device|phone|computer|tablet)/i);
+    expect(src).toMatch(/const text: Record<GearCoverage, string> = \{[\s\S]*?earnings:/);
+  });
+});
+
