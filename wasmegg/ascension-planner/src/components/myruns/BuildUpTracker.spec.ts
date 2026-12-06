@@ -383,6 +383,7 @@ describe('BuildUpTracker: the "Due now" batch (6 Dec 2026, placeholder words)', 
     expect(html).toContain('data-testid="buildup-due-now"');
     expect(t).toMatch(/Due now \(\d+ check-ins\): buy each of these once, top to bottom/);
     expect(t).toContain('Missed check-ins are joined here, so each research is bought once up to its highest level.');
+    expect(t).toContain('Ticking a line marks every check-in it covers as done.');
     // The block ends at the first due non-research line (the shift to Kindness at 9:01 AM): the list below still has it.
     expect(t).toContain('shift to Kindness');
   });

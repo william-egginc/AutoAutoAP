@@ -211,6 +211,7 @@
               <span class="font-bold">{{ dueNowWords(dueBlock.checkIns) }}</span>
             </label>
             <p class="text-slate-600" data-testid="buildup-due-now-sub">{{ DUE_NOW_SUB }}</p>
+            <p class="text-slate-600" data-testid="buildup-due-now-tick-note">{{ DUE_NOW_TICK_NOTE }}</p>
             <p data-testid="buildup-due-now-list">
               buy{{ ' ' }}<template v-for="(r, n) in dueBlock.research" :key="r.id"
                 ><template v-if="n">{{ ', ' }}</template>{{ r.words }}<template v-if="r.tight">{{ SALE_TIGHT_MARK }}</template></template
@@ -544,7 +545,7 @@ import { boost2xLine, sleepBeforeR1Tracker } from '@/lib/sleepBeforeR1Words';
 import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
-import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
+import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, DUE_NOW_TICK_NOTE, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
 import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
 import type { TrackerState } from '@/composables/useBuildUpTracker';

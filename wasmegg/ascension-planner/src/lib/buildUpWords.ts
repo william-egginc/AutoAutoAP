@@ -160,3 +160,5 @@ export const BUY_TIME_NOTE = 'Times include about half a second for each researc
 /** THE "DUE NOW" BATCH (6 Dec 2026; Words' draft 1b + sub-line s1, placeholders): overdue research check-ins joined into one list. */
 export const dueNowWords = (n: number): string => `Due now (${n} check-in${n === 1 ? '' : 's'}): buy each of these once, top to bottom`;
 export const DUE_NOW_SUB = 'Missed check-ins are joined here, so each research is bought once up to its highest level.';
+/** Under the Due now header, second sub-line (DRAFT for Jordan, Words, 6 Dec 2026, not approved): one tick marks every check-in the batch covers. */
+export const DUE_NOW_TICK_NOTE = 'Ticking a line marks every check-in it covers as done.';
