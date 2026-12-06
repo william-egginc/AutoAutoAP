@@ -259,6 +259,34 @@ describe('chooseInstantTable: a loaded file that is not the one its entry descri
   });
 });
 
+describe('chooseInstantTable: the guarded walk (6 Dec 2026)', () => {
+  // Their own set's table D reaches from TE 120 here (exact), under N (75-339, not exact): at TE 100 N answers, D takes over at 120.
+  beforeEach(() => {
+    headers[`${BASE}${dFile}`] = hdr(120, 339, 1000);
+    // g about 0 against its own gear (the rounded cteBonus reads a hair over 0): it covers from its first TE.
+    const own = entry(dFile, 120, 339, 1000);
+    entries[1] = { ...own, formGHeader: { ...(own.formGHeader as object), testG: 0.01 } as never };
+  });
+  it('N from TE 100, cut at 120, their own table D from there, the maxed one from 340, in one url', async () => {
+    const p = parseDeliveryUrl((await choose(100)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.split).toBe(120);
+    expect(p.high.url).toBe(`${BASE}${dFile}`);
+    expect(p.more).toEqual([expect.objectContaining({ url: MAXED, split: 340 })]);
+  });
+  it('the extra link is checked against its entry like the others: a stale D (its file starts at 150) is dropped, N answers alone', async () => {
+    headers[`${BASE}${dFile}`] = hdr(150, 339, 1000);
+    const p = parseDeliveryUrl((await choose(100)).url)!;
+    expect(p.low.url).toBe(`${BASE}${N_FILE}`);
+    expect(p.split).toBe(340);
+    expect(p.high.url).toBe(MAXED);
+  });
+  it('from TE 130 it is D, as it already was', async () => {
+    const p = parseDeliveryUrl((await choose(130)).url)!;
+    expect(p.low.url).toBe(`${BASE}${dFile}`);
+  });
+});
+
 describe('chooseInstantTable: a table built on their earnings set (Iron, 5 Dec 2026)', () => {
   const IRON: LoadoutSlot[] = [
     { artifact: 'T4C Demeters necklace', stones: [] },

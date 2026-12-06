@@ -36,6 +36,9 @@ export interface NearestTable {
   /** When its entry says it was built (tables.json `builtAt`, copied from the file's header): a loaded file with another one is
    *  not the file the entry describes (a stale cached copy). */
   builtAt?: string;
+  /** In a chain: the first TE of the NEXT link, when an exact table takes over inside this one (the guarded walk, 6 Dec 2026);
+   *  absent when the link runs to its own last TE. */
+  cutAt?: number;
   /** Built on the player's own earnings set (tableGear.ts `earningsTableFile`; Iron, 5 Dec 2026): its delivery set is a
    *  guess the form G moves, so among the tables covering the TE it is read before any other. */
   earnings?: boolean;
@@ -91,11 +94,34 @@ export function nearestChain(tables: readonly NearestTable[], maxed: NearestTabl
   for (let at = te; at <= maxed.to; ) {
     const t = pickNearest(all, at);
     if (!t) break;
-    chain.push(t);
+    const cut = t.maxed ? null : switchPoint(all, t, at);
+    chain.push(cut === null ? t : { ...t, cutAt: cut });
     if (t.maxed) break;
-    at = t.to + 1;
+    at = cut ?? t.to + 1;
   }
   return chain;
+}
+
+/**
+ * THE GUARDED WALK (6 Dec 2026; the audit's finding 3: T4L-T4E-T4L at TE 100 read 17afaedb to 339 and never its own c62371b5
+ * from 120). Inside the link `t` that starts at `at`, the first TE where an EXACT table (the player's own key or earnings set)
+ * with a score of about 0 starts to cover, when it scores clearly better than `t` (by more than NEAREST_TIE: a table only a little
+ * nearer adds a download for nothing); else null. A table that is merely nearer by score never takes over: Tables measured
+ * 4f2e425d for T4C-X-T2E at |ln geo| 0.019 and it was 5-6% too early (it was built on a T3E metronome with stones).
+ */
+function switchPoint(all: readonly NearestTable[], t: NearestTable, at: number): number | null {
+  let best: number | null = null;
+  for (const u of all) {
+    if (u === t || u.maxed || !(u.exact || u.earnings)) continue;
+    if (nearestScore(u) > NEAREST_TIE || nearestScore(t) - nearestScore(u) <= NEAREST_TIE) continue;
+    // The first TE whose row TE - g is inside it, after `at` and inside both tables.
+    const x = Math.max(at + 1, Math.ceil(u.from + reachG(u.shift?.g)));
+    if (x > t.to || x > u.to) continue;
+    if (best === null || x < best) best = x;
+  }
+  // The table that answers there must be the one we cut to (another covering table may rank first).
+  if (best !== null && pickNearest(all, best)?.file === t.file) return null;
+  return best;
 }
 
 /** The header fields the form G reads (search/instantGear.ts `instantGearShift`), from a tables.json entry. */

@@ -230,8 +230,10 @@ export async function chooseInstantTable(d: InstantTableDeps): Promise<InstantTa
         const keyOf = (t: NearestTable) =>
           t.maxed ? (maxedShift && !nearMaxedGear(maxedShift) ? gearShiftKey(maxedShift) : '') : gearShiftKey(t.shift as Parameters<typeof gearShiftKey>[0]);
         const urlOf = (t: NearestTable) => (t.maxed ? TABLE_URL : `${d.base}${t.file}`);
-        const more = parts.slice(2).map((t, i) => ({ url: urlOf(t), key: keyOf(t), split: parts[i + 1].to + 1 }));
-        const joined = deliveryUrl(urlOf(parts[0]), keyOf(parts[0]), urlOf(parts[1]), keyOf(parts[1]), parts[0].to + 1, more);
+        // A link's last TE: its own, or one before the exact table that takes over inside it (nearestTable.ts `cutAt`).
+        const endOf = (t: NearestTable) => (t.cutAt !== undefined ? t.cutAt - 1 : t.to);
+        const more = parts.slice(2).map((t, i) => ({ url: urlOf(t), key: keyOf(t), split: endOf(parts[i + 1]) + 1 }));
+        const joined = deliveryUrl(urlOf(parts[0]), keyOf(parts[0]), urlOf(parts[1]), keyOf(parts[1]), endOf(parts[0]) + 1, more);
         try {
           const jh = await p.header(joined);
           // Each link is the file its entry describes (a stale cached copy of a table replaced in place is not): else it is

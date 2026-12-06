@@ -39,7 +39,7 @@ export function tableAtUrl(url: string, fetchTable: (url: string) => Promise<Tab
           : gearShiftTable(withExtras(t), { g: s.g, geo: s.geo!, cap: s.cap!, k: s.k!, ...(s.geoEr !== undefined ? { geoEr: s.geoEr } : {}) });
       });
       let joined = moved[moved.length - 1];
-      for (let i = moved.length - 2; i >= 0; i--) joined = compositeTable(moved[i], joined, splits[i], 1);
+      for (let i = moved.length - 2; i >= 0; i--) joined = compositeTable(moved[i], joined, splits[i], 1, undefined, true);
       return joined;
     });
   }

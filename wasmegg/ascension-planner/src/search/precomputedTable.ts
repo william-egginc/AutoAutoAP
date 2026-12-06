@@ -281,11 +281,12 @@ export function parseCompositeUrl(url: string): { low: string; high: string; spl
 /** The two as one: the low table's rows (all it has, below `split` or past it), the
  *  high table's above them with their peak delivery rate scaled to the player's (so the route search
  *  runs at a scale of 1). `gearTo` in the header says where the gear table's own rows end. */
-export function compositeTable(low: Table, high: Table, split: number, scale: number, maxCells = DECODED_CELLS): Table {
+export function compositeTable(low: Table, high: Table, split: number, scale: number, maxCells = DECODED_CELLS, strictSplit = false): Table {
   const scaled = new LruCache<number, BuildParams[]>(maxCells);
   // Every row the low table has (a full gear table reaches past the split), and no further: a table that stops below the
   // split (a delivery set's, TE 150-260, found by an exact stamp: 24 Nov 2026) left 261-339 with no builds at all.
-  const top = low.header.to;
+  // `strictSplit` (a delivery chain, whose link may be cut where an exact table takes over): no further than the split.
+  const top = strictSplit ? Math.min(low.header.to, split - 1) : low.header.to;
   return {
     header: {
       ...low.header,
