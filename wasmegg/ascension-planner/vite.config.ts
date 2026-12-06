@@ -1,4 +1,5 @@
 import { createReadStream, readdirSync, readFileSync, statSync, type Stats } from 'node:fs';
+import { precomputeNoCache } from './src/lib/precomputeCache';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -256,6 +257,9 @@ function securityHeaders(env: Record<string, string | undefined>): Plugin {
       const base = config.base.startsWith('/') ? config.base : '/';
       // A year from when the server started; a restart (every deploy) moves it on.
       const security = securityTxt();
+      // The precompute table files revalidate (src/lib/precomputeCache.ts): a table replaced in place is never held under
+      // the new tables.json entry for the file server's own max-age (6 Dec 2026).
+      server.middlewares.use(precomputeNoCache(base));
       server.middlewares.use((req, res, next) => {
         for (const [k, v] of Object.entries(COMMON_HEADERS)) res.setHeader(k, v);
         const kind = hostKind(req.headers.host);
