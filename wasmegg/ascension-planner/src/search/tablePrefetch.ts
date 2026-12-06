@@ -40,8 +40,13 @@ export function prefetchPlan(o: {
   const listed = (f: string) => usable.some(e => e.file === f || e.aliases?.includes(f));
   const gear = list(o.gear).find(listed);
   if (gear) return [gear, MAXED_TABLE_FILE];
-  if (o.earnings && listed(o.earnings)) return [o.earnings, MAXED_TABLE_FILE];
-  if (o.delivery && listed(o.delivery)) return [o.delivery, MAXED_TABLE_FILE];
+  // The delivery-set and earnings-set tables are fetched by the entry's own file name (instantCompute.ts: the nearest
+  // choice reads `${base}${t.file}`), and the HTTP cache is per URL: warm that name, not the alias (review 6 Dec 2026, finding 6).
+  const entryOf = (f: string) => usable.find(e => e.file === f || e.aliases?.includes(f));
+  const earn = o.earnings ? entryOf(o.earnings) : undefined;
+  if (earn) return [earn.file, MAXED_TABLE_FILE];
+  const deliv = o.delivery ? entryOf(o.delivery) : undefined;
+  if (deliv) return [deliv.file, MAXED_TABLE_FILE];
   const out = [MAXED_TABLE_FILE];
   if (o.player && !isMaxed(o.player)) {
     const { above, below } = pickBracket(usable, o.player);

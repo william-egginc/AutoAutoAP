@@ -120,7 +120,7 @@ describe('prefetchPlan: a delivery-set table (QA batch 11, 24 Nov 2026)', () => 
   it('the delivery table under its alias and the maxed one, no neighbours: what the instant answer reads', () => {
     expect(
       prefetchPlan({ entries: withDelivery, own: null, gear: ['gear-none.bin'], delivery: 'gear-dlel.v2.bin', player, te: 200 })
-    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+    ).toEqual(['gear-lel.v2.bin', 'table-v2.bin']);
   });
   it('an own or exact gear table still comes first', () => {
     expect(
@@ -133,11 +133,11 @@ describe('prefetchPlan: a delivery-set table (QA batch 11, 24 Nov 2026)', () => 
     expect(neighbours.length).toBeGreaterThan(1);
     expect(
       prefetchPlan({ entries: withDelivery, own: null, gear: null, delivery: 'gear-dlel.v2.bin', player, te: 140 })
-    ).not.toContain('gear-dlel.v2.bin');
+    ).not.toContain('gear-lel.v2.bin');
     const stale = withDelivery.map(e => (e.file === 'gear-lel.v2.bin' ? { ...e, simVersion: '2026-11-09-sim4' } : e));
     expect(
       prefetchPlan({ entries: stale, own: null, gear: null, delivery: 'gear-dlel.v2.bin', player, te: 200 })
-    ).not.toContain('gear-dlel.v2.bin');
+    ).not.toContain('gear-lel.v2.bin');
   });
 });
 
@@ -150,14 +150,14 @@ describe('prefetchPlan: a table that ends below the TE (QA R10, 24 Nov 2026)', (
   const player = { bonus: 128.71, k: 0.95 };
   it('its delivery table is not fetched above its last TE, nor a neighbour that ends below the TE', () => {
     const plan = prefetchPlan({ entries: topped, own: null, gear: null, delivery: 'gear-dlel.v2.bin', player, te: 340 });
-    expect(plan).not.toContain('gear-dlel.v2.bin');
+    expect(plan).not.toContain('gear-lel.v2.bin');
     expect(plan).not.toContain('gear-lle.v2.bin');
     expect(plan[0]).toBe('table-v2.bin');
   });
   it('inside its range, as before', () => {
     expect(
       prefetchPlan({ entries: topped, own: null, gear: null, delivery: 'gear-dlel.v2.bin', player, te: 339 })
-    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+    ).toEqual(['gear-lel.v2.bin', 'table-v2.bin']);
   });
 });
 
@@ -298,7 +298,14 @@ describe('prefetchPlan: a table built on their earnings set (Iron, 5 Dec 2026)',
   it('the earnings table under its alias and the maxed one, before the delivery table: what the instant answer reads first', () => {
     expect(
       prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 80 })
-    ).toEqual(['gear-eiron.v2.bin', 'table-v2.bin']);
+    ).toEqual(['gear-iron.v2.bin', 'table-v2.bin']);
+  });
+  it('names the entry’s file, never an alias: the chooser fetches the file name, so an alias would be warmed for nothing (review 6 Dec 2026, finding 6)', () => {
+    const plan = prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 80 });
+    expect(plan).toEqual(['gear-iron.v2.bin', 'table-v2.bin']);
+    expect(plan).not.toContain('gear-eiron.v2.bin');
+    const d = prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', player, te: 80 });
+    expect(d).toEqual(['gear-lel.v2.bin', 'table-v2.bin']);
   });
   it('another player is not given it as the bracket neighbour below (review 6 Dec 2026, finding 5)', () => {
     const ironWeak = { file: 'gear-ironw.v2.bin', bonus: 80.41, k: 0.5, from: 60, to: 103, earnings: 'T4C-T4E-T4C-T3R', simVersion: SIM_VERSION } as TableEntry;
@@ -312,10 +319,10 @@ describe('prefetchPlan: a table built on their earnings set (Iron, 5 Dec 2026)',
   it('above its last TE, or not listed: the delivery table, as before', () => {
     expect(
       prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-eiron.v2.bin', player, te: 350 })
-    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+    ).toEqual(['gear-lel.v2.bin', 'table-v2.bin']);
     expect(
       prefetchPlan({ entries: withEarnings, own: null, gear: null, delivery: 'gear-dlel.v2.bin', earnings: 'gear-ezzz.v2.bin', player, te: 80 })
-    ).toEqual(['gear-dlel.v2.bin', 'table-v2.bin']);
+    ).toEqual(['gear-lel.v2.bin', 'table-v2.bin']);
   });
 });
 
