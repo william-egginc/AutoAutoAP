@@ -667,8 +667,34 @@ export function scrubIdentifiers(text: string): string {
  * Characters a nickname may not hold (control, line separators, invisible and direction-changing). A pinned copy of
  * collector/textclean.js NAME_STRIP_CHARS: collector/textclean.spec.js fails if the two differ.
  */
-const NAME_STRIP_CHARS = '\u0000-\u001f\u007f-\u009f\u2028\u2029\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff';
+const NAME_STRIP_CHARS = '\u0000-\u001f\u007f-\u009f\u2028\u2029\u00ad\u061c\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff';
 const NAME_STRIP = new RegExp(`[${NAME_STRIP_CHARS}]`, 'g');
+
+/**
+ * A nickname without the characters above. The zero-width joiner (U+200D) and the variation selectors (U+FE0E, U+FE0F) stay, so family
+ * emoji, flags and skin tones are whole; a joiner is kept only between two real characters (a leading, trailing, repeated one, or one next
+ * to a space or a selector, is removed). The same behaviour as collector/textclean.js cleanName: both specs check one shared table.
+ */
+function cleanNickname(s: string): string {
+  const chars = Array.from(s.replace(NAME_STRIP, ''));
+  const out: string[] = [];
+  const space = (c: string) => /\s/u.test(c);
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] !== '\u200d') {
+      out.push(chars[i]);
+      continue;
+    }
+    let end = i;
+    while (chars[end + 1] === '\u200d') end++;
+    const prev = out[out.length - 1];
+    const next = chars[end + 1];
+    if (end === i && prev !== undefined && !space(prev) && next !== undefined && !space(next) && next !== '\ufe0e' && next !== '\ufe0f') {
+      out.push('\u200d');
+    }
+    i = end;
+  }
+  return out.join('');
+}
 
 /** Longest run note the collector stores. */
 export const MAX_NOTE = 500;
@@ -1044,7 +1070,7 @@ export function buildSubmission(input: SubmissionInputs): Submission {
     ? i.legs.reduce((n, l) => n + (l.sleepDelaySeconds ?? 0) + (l.shiftDelaySeconds ?? 0), 0) / 3600
     : null;
 
-  const cleanNick = i.nickname?.replace(NAME_STRIP, '').trim();
+  const cleanNick = i.nickname ? cleanNickname(i.nickname).trim() : undefined;
   const nickname = cleanNick ? scrubIdentifiers(cleanNick).slice(0, 40) : undefined;
   const note = cleanNote(i.note);
   const searched = cleanSearched(i.searched);
