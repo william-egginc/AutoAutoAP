@@ -30,9 +30,10 @@ describe('About and privacy page', () => {
   });
 
   it('says an online save is removed after 180 days without use, what counts, what stays, and what is kept for it (6 Dec 2026, Jordan OK option B)', () => {
-    expect(text).toContain('What is removed: your followed routes and your starting TE, tracker ticks and plan, after 180 days without use.');
-    expect(text).toContain('What counts as use: the planner reading or saving your online data, in any browser. One day is enough to start the 180 days again.');
     const tight = text.replace(/ ([,.)])/g, '$1');
+    // Option B (Jordan, 6 Dec 2026): the calendar plan and saved link are named, inside a calendar-feed pair.
+    expect(tight).toContain('What is removed: your followed routes and your starting TE, tracker ticks and plan, calendar plan and saved calendar link, after 180 days without use.');
+    expect(text).toContain('What counts as use: the planner reading or saving your online data, in any browser. One day is enough to start the 180 days again.');
     expect(tight).toContain('What is not removed: Setup and sharing choices, saved instant answers, and everything for an account with a calendar link in use. A link is in use until a calendar app has gone 90 days without checking it (7 days if it never did).');
     expect(text).toContain('Your own copy in a browser is never touched. After a removal you start fresh the next time you save.');
     expect(text).toContain('For this the planner keeps only your scrambled account code and the time you last used it, never your player ID.');
