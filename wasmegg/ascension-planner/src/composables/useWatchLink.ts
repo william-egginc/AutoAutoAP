@@ -55,6 +55,8 @@ export interface ActiveWatch {
   last: wl.ProgressLike | null;
   /** When the run ended, ms; null while it runs. */
   endedAt: number | null;
+  /** True once a refusal of the proof moved this run to a fresh link: a second refusal is not answered with a third link. */
+  rekeyed?: boolean;
 }
 
 /** The current (or last) run's link, for the box. Null when this page has none. */
@@ -86,6 +88,18 @@ let pending: { id: string } | null = null;
 let beatQueued = false;
 const NO_ANSWER = 'no answer from the server';
 
+/** The proofs worked out so far, by secret: the page-closing post is sent at once and cannot wait on WebCrypto, so it needs this one
+ *  already in hand (it is worked out when a link begins). */
+const proofs = new Map<string, string>();
+function ensureProof(secret: string): Promise<string> {
+  const have = proofs.get(secret);
+  if (have) return Promise.resolve(have);
+  return wl.watchProof(secret).then(p => {
+    proofs.set(secret, p);
+    return p;
+  });
+}
+
 const now = () => (deps?.now ?? Date.now)();
 const doFetch: typeof fetch = (...a) => (deps?.fetch ?? fetch)(...a);
 
@@ -101,6 +115,7 @@ export function resetWatchLink(): void {
   retryTimer = null;
   pending = null;
   beatQueued = false;
+  proofs.clear();
 }
 
 /** Whether this build can offer the phone link at all (it needs a collector). */
@@ -128,13 +143,14 @@ function pageUrl(link: { id: string; secret: string }): string {
 }
 
 /** Options as they apply to a link: the topic only when notifications are on. */
-function linkFromOptions(from: { id: string; secret: string }, startedAt: number): wl.WatchLinkState {
+function linkFromOptions(from: { id: string; secret: string; withProof?: true }, startedAt: number): wl.WatchLinkState {
   const o = watchOptions.value;
   const label = wl.cleanLabel(o.label);
   return {
     id: from.id,
     secret: from.secret,
     startedAt,
+    ...(from.withProof ? { withProof: true as const } : {}),
     ...(o.ntfy && wl.isNtfyTopic(o.ntfyTopic) ? { topic: o.ntfyTopic } : {}),
     ...(label ? { label } : {}),
   };
@@ -190,11 +206,15 @@ function post(a: ActiveWatch, retry = false, statusOnly = false): void {
     doFetch(`${base}/watch`, { method: 'POST', body, keepalive: true });
   let p: Promise<Response>;
   try {
+    // Every post proves the secret (collector/watch.js): the first one mints the row's proof, the later ones must match it.
+    const cached = proofs.get(a.link.secret);
     p = statusOnly
-      ? send(JSON.stringify(plain))
-      : wl
-          .sealHeartbeat(a.link.secret, heartbeat(a), deps?.random)
-          .then(sealed => send(JSON.stringify({ ...plain, ...sealed })));
+      ? cached
+        ? send(JSON.stringify({ ...plain, proof: cached }))
+        : ensureProof(a.link.secret).then(proof => send(JSON.stringify({ ...plain, proof })))
+      : Promise.all([ensureProof(a.link.secret), wl.sealHeartbeat(a.link.secret, heartbeat(a), deps?.random)]).then(
+          ([proof, sealed]) => send(JSON.stringify({ ...plain, ...sealed, proof }))
+        );
   } catch (e) {
     settled();
     failed(a.link.id, plainError(e));
@@ -208,6 +228,19 @@ function post(a: ActiveWatch, retry = false, statusOnly = false): void {
         return;
       }
       failed(a.link.id, `the planner's server said ${res.status}`);
+      if (res.status === 401 && !a.rekeyed) {
+        // The collector holds a proof for this id that this page cannot give (a link made by another page or an older one):
+        // move the run to a fresh link, once, and post under it at once.
+        const cur = activeWatch.value;
+        if (cur && cur.link.id === a.link.id) {
+          const link = linkFromOptions({ ...freshLink(), withProof: true }, cur.link.startedAt);
+          const next: ActiveWatch = { ...cur, link, url: pageUrl(link), rekeyed: true, lastError: '', fails: 0 };
+          activeWatch.value = next;
+          void ensureProof(link.secret).catch(() => undefined);
+          post(next, retry);
+        }
+        return;
+      }
       if (res.status === 429 && retry) {
         const wait = Math.min(120, Math.max(1, Number(res.headers.get('retry-after')) || 60));
         if (retryTimer) clearTimeout(retryTimer);
@@ -240,17 +273,23 @@ function notify(a: ActiveWatch, message: string, tags: string[] = []): void {
   }
 }
 
+const freshLink = () => ({ id: wl.newWatchId(deps?.random), secret: wl.newWatchSecret(deps?.random) });
+
 /** Start (or take back) a link for the run going now. */
 function begin(kind: wl.WatchRunKind, carried: wl.WatchLinkState | null, keepCurrent: boolean): void {
   const t = now();
   const prev = activeWatch.value;
   let link: wl.WatchLinkState;
-  if (carried) {
+  if (carried && carried.withProof) {
     // The carried-on run's own link, with today's choices for the topic and label.
     link = { ...linkFromOptions(carried, carried.startedAt) };
     if (!watchOptions.value.ntfy && carried.topic) delete link.topic;
+  } else if (carried) {
+    // A link minted before the proof: its row has none and could be forged, so the run carries on under a fresh one (the start time is kept).
+    // The phone's old link goes quiet; the box shows the new one.
+    link = linkFromOptions({ ...freshLink(), withProof: true }, carried.startedAt);
   } else if (keepCurrent && prev && prev.kind === kind) link = linkFromOptions(prev.link, prev.link.startedAt);
-  else link = linkFromOptions({ id: wl.newWatchId(deps?.random), secret: wl.newWatchSecret(deps?.random) }, t);
+  else link = linkFromOptions({ ...freshLink(), withProof: true }, t);
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
   pending = null;
@@ -268,6 +307,7 @@ function begin(kind: wl.WatchRunKind, carried: wl.WatchLinkState | null, keepCur
     lastNtfyAt: carried || (keepCurrent && prev?.link.id === link.id) ? (prev?.lastNtfyAt ?? null) : null,
   };
   activeWatch.value = a;
+  void ensureProof(link.secret).catch(() => undefined);
   post(a);
 }
 

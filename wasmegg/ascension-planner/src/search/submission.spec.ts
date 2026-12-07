@@ -5,6 +5,7 @@
  * this project sends a player's data somewhere else, so the failure worth catching is not "the
  * number is wrong" but "something got included that nobody agreed to share".
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from './simVersion';
 import {
@@ -183,6 +184,44 @@ describe('buildSubmission', () => {
     const s = buildSubmission(inputs({ nickname: 'me EI1234567890123456 here' }));
     expect(JSON.stringify(s)).not.toMatch(/EI\d{16}/);
     expect(s.nickname).toBe('me EI[redacted] here');
+  });
+
+  it('drops line separators, C1 and invisible direction characters from the nickname (red team 6 Dec, finding 3)', () => {
+    const s = buildSubmission(inputs({ nickname: 'Reach\u2028 1\u0085\u202e2\u200b0' }));
+    expect(s.nickname).toBe('Reach 120');
+    expect(buildSubmission(inputs({ nickname: '\u200b\u202e' })).nickname).toBeUndefined();
+  });
+
+  // The same table as collector/textclean.spec.js EMOJI_CASES: both sides must give these answers, so the pinned copy cannot drift.
+  const EMOJI_CASES: [string, string, string][] = [
+    ['family', '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}', '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}'],
+    ['rainbow flag', '\u{1F3F3}\ufe0f\u200d\u{1F308}', '\u{1F3F3}\ufe0f\u200d\u{1F308}'],
+    ['heart on fire', '\u2764\ufe0f\u200d\u{1F525}', '\u2764\ufe0f\u200d\u{1F525}'],
+    ['skin tone', '\u{1F44D}\u{1F3FD}', '\u{1F44D}\u{1F3FD}'],
+    ['text-style selector', '\u2764\ufe0e', '\u2764\ufe0e'],
+    ['a name with a family in it', 'Fam \u{1F468}\u200d\u{1F469} fan', 'Fam \u{1F468}\u200d\u{1F469} fan'],
+    ['a leading joiner goes', '\u200dwood', 'wood'],
+    ['a trailing joiner goes', 'wood\u200d', 'wood'],
+    ['a repeated joiner goes, both', 'a\u200d\u200db', 'ab'],
+    ['joiners with a stripped character between them', 'a\u200d\u200b\u200db', 'ab'],
+    ['a joiner next to a space goes', 'a\u200d b', 'a b'],
+    ['a joiner before a variation selector goes', 'a\u200d\ufe0f', 'a\ufe0f'],
+    ['a bidi override next to a family is stripped', '\u202e\u{1F468}\u200d\u{1F469}', '\u{1F468}\u200d\u{1F469}'],
+  ];
+  for (const [what, input, want] of EMOJI_CASES) {
+    it(`nickname, emoji: ${what}`, () => {
+      expect(buildSubmission(inputs({ nickname: input })).nickname).toBe(want || undefined);
+    });
+  }
+
+  it('keeps a pinned copy of collector/textclean.js NAME_STRIP_CHARS (the collector spec compares the two)', () => {
+    const src = readFileSync(new URL('./submission.ts', import.meta.url), 'utf8');
+    const m = src.match(/const NAME_STRIP_CHARS = '([^']*)';/);
+    expect(m).toBeTruthy();
+    const literal = JSON.parse(`"${m![1].replace(/"/g, '\\"')}"`);
+    expect(literal).toBe(
+      '\u0000-\u001f\u007f-\u009f\u2028\u2029\u00ad\u061c\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
+    );
   });
 
   it('omits the nickname entirely rather than sending an empty one', () => {

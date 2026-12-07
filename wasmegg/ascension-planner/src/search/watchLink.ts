@@ -54,6 +54,9 @@ export interface WatchLinkState {
   /** The ntfy topic, when the player opted in to notifications. */
   topic?: string;
   label?: string;
+  /** True for a link minted by a page that sends the proof (collector/watch.js stores it with the row). A link without it (a checkpoint
+   *  from an older page) is never carried on: its row has no proof and could be forged, so the run starts a fresh link instead. */
+  withProof?: true;
 }
 
 /** One heartbeat, as posted to the collector and read back by the watch page. */
@@ -153,6 +156,16 @@ async function aesKey(secret: string, use: 'encrypt' | 'decrypt'): Promise<Crypt
   return crypto.subtle.importKey('raw', raw as Uint8Array<ArrayBuffer>, { name: 'AES-GCM' }, false, [use]);
 }
 
+/**
+ * The proof of the secret that every POST to the collector carries (QA red team, 6 Dec 2026): SHA-256 of a fixed label and the
+ * secret, base64url, 43 characters. One-way, so the collector (which stores it with the row and requires it on later posts) can
+ * check that a sender holds the link's secret without ever learning it. collector/watch.js is the other half.
+ */
+export async function watchProof(secret: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`aaap-watch-proof-v1:${secret}`));
+  return base64url(new Uint8Array(hash));
+}
+
 /** The heartbeat, sealed: AES-256-GCM under the link's secret, with a fresh 12-byte IV. */
 export async function sealHeartbeat(
   secret: string,
@@ -219,6 +232,7 @@ export function readWatchLinkState(v: unknown): WatchLinkState | null {
     startedAt: o.startedAt,
     ...(isNtfyTopic(o.topic) ? { topic: o.topic } : {}),
     ...(label ? { label } : {}),
+    ...(o.withProof === true ? { withProof: true as const } : {}),
   };
 }
 

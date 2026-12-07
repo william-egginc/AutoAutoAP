@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   base64url,
@@ -21,6 +22,7 @@ import {
   readWatchLinkState,
   readWatchOptions,
   watchPageUrl,
+  watchProof,
   watchView,
   WATCH_EVERY_MS,
   WATCH_OPTIONS_KEY,
@@ -307,5 +309,31 @@ describe('the watch page', () => {
 
   it('nothing found yet', () => {
     expect(watchView(hb({ bestSoFar: null, total: null, done: 0 }), T0, T0).best).toBe('Nothing found yet.');
+  });
+});
+
+describe('the proof of the secret (red team 6 Dec 2026)', () => {
+  const secret = newWatchSecret();
+  it('is the SHA-256 of a fixed label and the secret, in base64url: 43 characters, worked out here without the code under test', async () => {
+    const want = createHash('sha256').update(`aaap-watch-proof-v1:${secret}`).digest('base64url');
+    expect(await watchProof(secret)).toBe(want);
+    expect(want).toHaveLength(43);
+  });
+  it('is the same for the same secret and different for another', async () => {
+    expect(await watchProof(secret)).toBe(await watchProof(secret));
+    expect(await watchProof(secret)).not.toBe(await watchProof(newWatchSecret()));
+  });
+  it('does not contain the secret', async () => {
+    expect(await watchProof(secret)).not.toContain(secret.slice(0, 12));
+  });
+});
+
+describe('the checkpoint field keeps the proof mark only when it is true', () => {
+  const base = { id: newWatchId(), secret: newWatchSecret(), startedAt: 1 };
+  it('keeps true, drops anything else', () => {
+    expect(readWatchLinkState({ ...base, withProof: true })?.withProof).toBe(true);
+    expect(readWatchLinkState({ ...base })?.withProof).toBeUndefined();
+    expect(readWatchLinkState({ ...base, withProof: 'yes' })?.withProof).toBeUndefined();
+    expect(readWatchLinkState({ ...base, withProof: false })?.withProof).toBeUndefined();
   });
 });
