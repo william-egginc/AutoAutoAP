@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalDelivered, pacificHourOfWeek, type BuildParams } from './precomputedLeg';
 import {
@@ -45,17 +47,38 @@ const at = (iso: string) => Date.parse(iso) / 1000;
 describe('openingSpan (search/openingSpan.ts): the measured curves, rounded up, plus a margin', () => {
   const MONDAY = 1799654400; // Mon 11 Jan 2027 00:00 PST, the table's reference week
   const hours = (te: number, t: number) => openingSpan(te, t) / 3600;
-  it('away from the sale: QUIET (main, TE 260: 4.85 h measured)', () => {
-    expect(hours(260, MONDAY)).toBeCloseTo(5.0, 6);
+  it('away from the sale: QUIET (TE 260: 5.0 h, sim5 re-measure 6 Dec 2026)', () => {
+    expect(hours(260, MONDAY)).toBeCloseTo(5.1, 6);
+  });
+  it('from TE 0 (6 Dec 2026, the 0-360 re-measure): QUIET at TE 0, 30 and 55, rounded up plus the margin', () => {
+    expect(hours(0, MONDAY)).toBeCloseTo(42.5, 6); // 42.4 h, clamped (measured over 1,000 h at TE 0-1)
+    expect(hours(1, MONDAY)).toBeCloseTo(42.5, 6);
+    expect(hours(30, MONDAY)).toBeCloseTo(10.3, 6);
+    expect(hours(55, MONDAY)).toBeCloseTo(4.0, 6);
+  });
+  it('the clamp: QUIET TE 0-1 and ENDS TE 0-2 are the nearest ordinary values, not the 1,000 h measures (source pin)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'openingSpan.ts'), 'utf8');
+    const head = (name: string) => new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(src)![1].split(',').slice(0, 4).map(x => x.trim());
+    expect(head('QUIET').slice(0, 3)).toEqual(['424', '424', '424']);
+    expect(head('ENDS').slice(0, 3)).toEqual(['694', '694', '694']);
+    expect(hours(0, MONDAY + 4 * 86400 + 18 * 3600)).toBeCloseTo(91.0, 6); // inside the sale at TE 0: INSIDE (90.9 h) is the longest
+  });
+  it('the table is a TE-0 curve: its first row is TE 0, not 55 (source pin)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'openingSpan.ts'), 'utf8');
+    expect(src).toMatch(/const FROM = 0;/);
+    for (const name of ['QUIET', 'STARTS', 'INSIDE', 'ENDS']) {
+      const m = new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(src)!;
+      expect(m[1].split(',').filter(x => x.trim()).length, name).toBe(361);
+    }
   });
   it('inside the sale with it lasting past the opening: INSIDE (TE 196: 3.20 h measured, 1.35 h away from it)', () => {
     const fridayEvening = MONDAY + 4 * 86400 + 18 * 3600; // Fri 6:00 pm PST, the sale until Sat 9:00 am
-    expect(hours(196, fridayEvening)).toBeCloseTo(3.4, 6);
-    expect(hours(196, MONDAY)).toBeCloseTo(1.5, 6);
+    expect(hours(196, fridayEvening)).toBeCloseTo(3.5, 6);
+    expect(hours(196, MONDAY)).toBeCloseTo(1.6, 6);
   });
   it('the sale starting within it: the longest of the three (TE 196 starting an hour in: 4.26 h)', () => {
     const fridayEight = MONDAY + 4 * 86400 + 8 * 3600; // Fri 8:00 am PST, an hour before the sale
-    expect(hours(196, fridayEight)).toBeCloseTo(4.4, 6);
+    expect(hours(196, fridayEight)).toBeCloseTo(3.9, 6);
   });
   it('above TE 360: 1.2 h', () => {
     expect(hours(400, MONDAY)).toBeCloseTo(1.2, 6);
