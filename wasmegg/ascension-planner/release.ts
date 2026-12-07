@@ -33,6 +33,9 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-07T03:30:02Z', note: 'Instant answers match your gear the same way every time, and some gear sets now get more accurate dates.' },
+  { at: '2026-12-07T03:30:01Z', note: 'The build-up tracker allows a couple of seconds per research, warns 30 minutes before a sale ends, and folds missed check-ins into one ‘Due now’ list.' },
+  { at: '2026-12-07T03:30:00Z', note: 'Choices you change just before leaving the page are now saved.' },
   { at: '2026-12-05T21:00:02Z', note: 'Instant answers now cover more gear at lower TE, including weaker earnings sets from TE 60.' },
   { at: '2026-12-05T21:00:01Z', note: 'The build-up tracker re-times the buys you haven’t made from each newer save. Buys in each check-in are listed in the game’s research order.' },
   { at: '2026-12-05T21:00:00Z', note: 'If a run finishes without being sent to the Leaderboard, it now says so, with Send it now.' },
