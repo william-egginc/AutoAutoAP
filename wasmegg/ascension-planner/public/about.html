@@ -443,8 +443,8 @@
           <li><b>Where:</b> saved online, under the same code as your saved routes and Setup, a code made from your player ID. The ID itself is never sent.</li>
           <li><b>Who can read it:</b> anyone who knows your player ID can make the same code, so they can see it, and change it. The maintainer can see it too. A plan shows what you are planning to buy and when.</li>
           <li><b>Not saved online:</b> your save, your player ID, a name or a route.</li>
-          <li><b>How long it is kept:</b> until you delete it.</li>
-          <li><b>The switch:</b> <b>Save online</b> in Setup covers all of it: your followed routes, Setup and sharing choices, saved answers, starting TE, and Build-up tracker ticks and plan. It is on to start, and it is per device. Off, this browser saves nothing online and shows nothing from online, and what is already saved online stays until you delete it.</li>
+          <li><b>How long it is kept:</b> until you delete it, or until 180 days pass without use (see the storage table).</li>
+          <li><b>The switch:</b> <b>Save online</b> in Setup covers all of it: your followed routes, Setup and sharing choices, saved answers, starting TE, and Build-up tracker ticks and plan. It is on to start, and it is per device. Off, this browser saves nothing online and shows nothing from online, and what is already saved online stays until you delete it, or, for your routes, starting TE, tracker ticks and plan, until 180 days pass without use (see the storage table).</li>
           <li><b>Delete it:</b> <b>Delete everything saved online for this account</b> deletes everything saved online under your code: your followed routes, Setup and sharing choices, instant answers, starting TE, tracker ticks and plan. Your save and everything kept in this browser stay. After it, Save online is off on this device.</li>
         </ul>
       </section>
@@ -589,7 +589,7 @@
             </tr>
             <tr>
               <td>The routes you follow</td>
-              <td>No time limit. The last 5 versions of each goal, for up to 8 goals.</td>
+              <td>Removed after 180 days in which you have not used it (see below). The last 5 versions of each goal, for up to 8 goals.</td>
             </tr>
             <tr>
               <td>Your choices and Setup</td>
@@ -601,7 +601,7 @@
             </tr>
             <tr>
               <td>Your starting TE, tracker ticks and plan</td>
-              <td>No time limit. They stay until you delete them (see Delete it above).</td>
+              <td>Removed after 180 days in which you have not used it (see below). You can also delete them any time (see Delete it above).</td>
             </tr>
             <!-- calendar-feed:begin -->
             <tr>
@@ -637,6 +637,13 @@
             </tr>
           </tbody>
         </table>
+        <ul id="unused-saves">
+          <li><b>What is removed:</b> your followed routes and your starting TE, tracker ticks and plan, after 180 days without use.</li>
+          <li><b>What counts as use:</b> the planner reading or saving your online data, in any browser. One day is enough to start the 180 days again.</li>
+          <li><b>What is not removed:</b> Setup and sharing choices, saved instant answers<!-- calendar-feed:begin -->, and everything for an account with a calendar link in use. A link is in use until a calendar app has gone 90 days without checking it (7 days if it never did)<!-- calendar-feed:end -->.</li>
+          <li>Your own copy in a browser is never touched. After a removal you start fresh the next time you save.</li>
+          <li>For this the planner keeps only your scrambled account code and the time you last used it, never your player ID.</li>
+        </ul>
         <p class="muted">
           Cloudflare, as the host, may keep its own logs. We don't control or see those.
         </p>
