@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AFTER_EXACT_MAX_SCORE,
   AFTER_EXACT_RULE,
+  MAXED_TIE_BAND,
   NEAREST_TIE,
   metronomeTierOf,
   formGHeaderOf,
@@ -438,5 +439,68 @@ describe('nearestCandidates: the tables.json entries that can be scored', () => 
   it('formGHeaderOf: the header fields the form G reads, with the entry’s range', () => {
     const h = formGHeaderOf(entry('gear-a.v2.bin'));
     expect(h).toMatchObject({ from: 75, to: 339, simVersion: 'sim', ...formGHeader });
+  });
+});
+
+describe('the maxed table within a band of the best non-exact one (Jordan, 6 Dec 2026: "yes to the tweak")', () => {
+  // Tables priced the near-maxed T4L-T4E-T4L save at TE 75-119: 17afaedb (score 0.0231) + form G was -1.14% on average (worst -8.6%),
+  // the maxed table + form G (score 0.0345) -0.11%. The score can't tell them apart, so the maxed table wins when its score is within
+  // MAXED_TIE_BAND of the best NON-exact covering table; exact and earnings tables keep priority.
+  const geoOf = (score: number) => Math.exp(-score);
+  const ex = (file: string, from: number, to: number, geo: number): NearestTable => ({ ...t(file, from, to, geo), exact: true });
+  const mx = (score: number) => maxed(geoOf(score));
+  it('the band is one named constant, 0.012', () => {
+    expect(MAXED_TIE_BAND).toBe(0.012);
+  });
+  it.each([75, 100, 119])('the near-maxed LLLL/LEL save at TE %i: 17afaedb (0.0231) vs maxed (0.0345) reads the maxed table', te => {
+    const c = [t('17afaedb', 75, 339, geoOf(0.0231))];
+    expect(pickNearest([...c, mx(0.0345)], te)?.file).toBe('table-v2.bin');
+    expect(files(nearestChain(c, mx(0.0345), te))).toEqual(['table-v2.bin']);
+  });
+  it('board #46: c62371b5 (0.0106) vs maxed (0.0239) is unchanged (a gap of 0.0133 is over the band)', () => {
+    const c = [t('c62371b5', 75, 339, geoOf(0.0106))];
+    expect(pickNearest([...c, mx(0.0239)], 150)?.file).toBe('c62371b5');
+    expect(files(nearestChain(c, mx(0.0239), 150))).toEqual(['c62371b5', 'table-v2.bin']);
+  });
+  it('the edge: a gap just under the band reads the maxed table, just over keeps the table', () => {
+    const c = [t('a', 75, 339, geoOf(0.02))];
+    expect(pickNearest([...c, mx(0.02 + MAXED_TIE_BAND - 0.0001)], 100)?.file).toBe('table-v2.bin');
+    expect(pickNearest([...c, mx(0.02 + MAXED_TIE_BAND + 0.0001)], 100)?.file).toBe('a');
+  });
+  it('the best NON-exact covering score is the yardstick, not the pick: a far table never lowers the bar', () => {
+    const c = [t('near', 75, 339, geoOf(0.005)), t('far', 75, 339, geoOf(0.02))];
+    expect(pickNearest([...c, mx(0.03)], 100)?.file).toBe('near');
+    expect(pickNearest([...c, mx(0.016)], 100)?.file).toBe('table-v2.bin');
+  });
+  it('an exact pick (a tie with a non-exact table) is never replaced by the maxed table within the band', () => {
+    const c = [ex('own', 75, 339, geoOf(0.02)), t('x', 75, 339, geoOf(0.019))];
+    expect(pickNearest([...c, mx(0.03)], 100)?.file).toBe('own');
+  });
+  it('an earnings pick is never replaced', () => {
+    const c = [{ ...t('earn', 75, 339, geoOf(0.02)), earnings: true }];
+    expect(pickNearest([...c, mx(0.021)], 100)?.file).toBe('earn');
+  });
+  it('an exact table beside a non-exact one: the exact one still wins a tie, the band does not touch it', () => {
+    const c = [ex('own', 75, 339, geoOf(0.003)), t('x', 75, 339, geoOf(0.005))];
+    expect(pickNearest([...c, mx(0.012)], 100)?.file).toBe('own');
+  });
+  it('L/R/L: its own a76a3ce7 and e27cf127 stay first even with the maxed table close', () => {
+    const c = [ex('a76a3ce7', 75, 149, 1), ex('e27cf127', 150, 339, 1), t('17afaedb', 75, 339, 0.98)];
+    expect(files(nearestChain(c, mx(0.021), 90))).toEqual(['a76a3ce7', 'e27cf127', 'table-v2.bin']);
+    expect(files(nearestChain(c, mx(0.021), 180))).toEqual(['e27cf127', 'table-v2.bin']);
+  });
+  it('T4C-X-T2E: its own 4f7f8f89 first, then the maxed table, as before', () => {
+    const c = [ex('4f7f8f89', 75, 149, 1), t('4f2e425d', 75, 339, 0.981)];
+    expect(files(nearestChain(c, mx(0.4), 90))).toEqual(['4f7f8f89', 'table-v2.bin']);
+    expect(files(nearestChain(c, mx(0.4), 180))).toEqual(['table-v2.bin']);
+    expect(files(nearestChain(c, mx(0.02), 90))).toEqual(['4f7f8f89', 'table-v2.bin']);
+  });
+  it('a table the maxed one does not cover is not replaced by it', () => {
+    const c = [t('low', 30, 339, geoOf(0.02))];
+    expect(pickNearest([...c, { ...mx(0.02), from: 55 }], 40)?.file).toBe('low');
+  });
+  it('the maxed table never beats itself: with no non-exact table covering, it is read as before', () => {
+    expect(pickNearest([mx(0.0345)], 100)?.file).toBe('table-v2.bin');
+    expect(pickNearest([ex('own', 120, 339, 1), mx(0.0345)], 100)?.file).toBe('table-v2.bin');
   });
 });

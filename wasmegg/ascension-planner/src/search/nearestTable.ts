@@ -23,6 +23,15 @@ import type { TableEntry } from './tableBracket';
 /** Two scores this close are a tie (|ln geo|: about half a percent of delivery). */
 export const NEAREST_TIE = 0.005;
 
+/**
+ * THE MAXED BAND (Jordan, 6 Dec 2026: "yes to the tweak"). Tables priced the near-maxed T4L-T4E-T4L save at TE 75-119: 17afaedb (score 0.0231)
+ * + form G was -1.14% on average (worst -8.6%), the maxed table + form G (score 0.0345) -0.11% (|e| 0.60%); the score can't tell them apart
+ * at that level. So the maxed table wins when its score is at most this far above the best NON-exact table covering the TE, and only when
+ * the plain pick is a non-exact, non-earnings table: exact and earnings tables keep priority. Over the 53 board accounts and 30 synthetic
+ * players of the 6 Dec audit it moves the 11 near-maxed ones (a gap of 0.0114) and leaves c62371b5 at 0.0106 vs maxed 0.0239 (0.0133) alone.
+ */
+export const MAXED_TIE_BAND = 0.012;
+
 /** A table the answer could read, with the form G's move from it for this player. */
 export interface NearestTable {
   file: string;
@@ -75,6 +84,18 @@ export function matchesEntry(
 /** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the one
  *  reaching higher (fewer joins), then the file name. Null when none covers it. */
 export function pickNearest(tables: readonly NearestTable[], te: number): NearestTable | null {
+  const r = pickNearestScore(tables, te);
+  if (!r || r.maxed || r.exact || r.earnings) return r;
+  // The maxed table when its score is within MAXED_TIE_BAND of the best NON-exact table covering the TE (the pick above is one).
+  const mx = tables.find(t => t.maxed && t.from <= te && te <= t.to);
+  if (!mx) return r;
+  const best = Math.min(
+    ...tables.filter(t => !t.maxed && !t.exact && !t.earnings && t.from <= te - reachG(t.shift?.g) && te <= t.to).map(nearestScore)
+  );
+  return nearestScore(mx) <= best + MAXED_TIE_BAND ? mx : r;
+}
+
+function pickNearestScore(tables: readonly NearestTable[], te: number): NearestTable | null {
   // The form G reads the table's row TE - g (precomputedTable.ts gearShiftTable), so a table covers a TE when its first
   // row is at or under that: from <= TE - g (a TE 80 with g 37 reads about row 43, below a table starting at 75). A
   // negative g (earnings above the table's set) reads rows above and counts as 0. The maxed table is the last resort
