@@ -14,7 +14,7 @@ import { ref } from 'vue';
 import { useInitialStateStore } from '@/stores/initialState';
 import { useAutoPlannerStore } from '@/stores/autoPlanner';
 import { useShareNameStore } from '@/stores/shareName';
-import { usePrefsStore, PREFS_DEBOUNCE_MS } from '@/stores/prefs';
+import { usePrefsStore, PREFS_DEBOUNCE_MS, PREFS_RETRY_MAX } from '@/stores/prefs';
 import { hashID } from '@/lib/storage/db';
 import { localAtKey, prefsSig, buildSetupValue, SYNCED_CONSENTS, type CloudSetup } from '@/lib/prefsCloud';
 import { consentAgreed, consentGivenThisVisit, consentKey, consentRecord, resetConsents, setConsent, setConsentAccount } from '@/composables/useConsent';
@@ -416,13 +416,113 @@ describe('quiet failures', () => {
     await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 5);
     expect(puts()).toHaveLength(1);
     expect(prefs.saves.setup).toEqual({ state: 'waiting', why: 'limit' });
-    await vi.advanceTimersByTimeAsync(120_000);
+    // 6 Dec 2026: the pause ends with a send of the latest value (360), no further change needed (the retry; spec below).
     answer = () => ({ status: 200, body: { ok: true, version: 2, updatedAt: AT } });
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(puts()).toHaveLength(2);
+    expect(body(1).value.targetTE).toBe(360);
     search.finalTE = 370;
     await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
-    expect(puts()).toHaveLength(2);
-    expect(body(1).value.targetTE).toBe(370);
+    expect(puts()).toHaveLength(3);
+    expect(body(2).value.targetTE).toBe(370);
     expect(prefs.saves.setup).toEqual({ state: 'saved' });
+  });
+
+  // A 429'd write is sent again (6 Dec 2026, QA R10.14: a 429 on PUT /prefs lost the choice for the account while the page said "Thank you"):
+  // after its retryAfter, up to PREFS_RETRY_MAX times, with its own time; a newer change of the kind goes instead; a pending record that
+  // this browser kept is sent when the account loads.
+  describe('a 429 is retried, and a kept pending change is sent on load', () => {
+    const limited = (retryAfter: number) => (_u: string, method: string) =>
+      method === 'PUT' ? { status: 429, body: { error: 'limit', retryAfter } } : { status: 200, body: { prefs: {} } };
+    const ok = () => ({ status: 200, body: { ok: true, version: 2, updatedAt: AT } });
+    it('sent again after retryAfter with the same value and time, no new change needed', async () => {
+      const { prefs, search } = await loadAccount();
+      answer = limited(30);
+      search.finalTE = 350;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+      expect(puts()).toHaveLength(1);
+      answer = (_u, method) => (method === 'PUT' ? ok() : { status: 200, body: { prefs: {} } });
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(puts()).toHaveLength(2);
+      expect(body(1).value.targetTE).toBe(350);
+      expect(body(1).at ?? body(1).value.at).toBe(body(0).at ?? body(0).value.at);
+      expect(prefs.saves.setup).toEqual({ state: 'saved' });
+    });
+    it('at most PREFS_RETRY_MAX (3) tries after the first, then it stays here as before', async () => {
+      const { prefs, search } = await loadAccount();
+      answer = limited(10);
+      search.finalTE = 350;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS + 10 * 60_000);
+      expect(puts()).toHaveLength(1 + PREFS_RETRY_MAX);
+      expect(PREFS_RETRY_MAX).toBe(3);
+      expect(prefs.saves.setup).toEqual({ state: 'failed', why: 'limit' });
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(puts()).toHaveLength(1 + PREFS_RETRY_MAX);
+    });
+    it('a newer change during the pause is the one sent (once), not the old value as well', async () => {
+      const { prefs, search } = await loadAccount();
+      answer = limited(60);
+      search.finalTE = 350;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
+      search.finalTE = 360;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 3);
+      expect(puts()).toHaveLength(1);
+      answer = (_u, method) => (method === 'PUT' ? ok() : { status: 200, body: { prefs: {} } });
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(puts()).toHaveLength(2);
+      expect(body(1).value.targetTE).toBe(360);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(puts()).toHaveLength(2);
+      expect(prefs.saves.setup).toEqual({ state: 'saved' });
+    });
+    it('a success resets the count: the next 429 gets its own three tries', async () => {
+      const { search } = await loadAccount();
+      answer = limited(10);
+      search.finalTE = 350;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS + 11_000);
+      answer = (_u, method) => (method === 'PUT' ? ok() : { status: 200, body: { prefs: {} } });
+      await vi.advanceTimersByTimeAsync(11_000);
+      const sent = puts().length;
+      answer = limited(10);
+      search.finalTE = 360;
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS + 10 * 60_000);
+      expect(puts().length - sent).toBe(1 + PREFS_RETRY_MAX);
+    });
+    it('on load, a pending record of this browser that matches the value now and is not newer online is sent once', async () => {
+      const h = await hashID(ID);
+      const value = buildSetupValue({ scheduleEnabled: false, fromHour: 7, toHour: 23, days: [0, 1, 2, 3, 4, 5, 6], timeOff: [], noPrestige: [], finalTE: 490, timezone: 'America/Denver' }, AT - 5000);
+      mem.set(localAtKey(h, 'setup'), JSON.stringify({ at: AT - 5000, sig: prefsSig(value), pending: true }));
+      answer = (_u, method) => (method === 'PUT' ? ok() : { status: 200, body: { prefs: {} } });
+      const { prefs } = await loadAccount();
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS + 100);
+      expect(puts()).toHaveLength(1);
+      expect(body(0).kind ?? 'setup').toBe('setup');
+      expect(JSON.parse(mem.get(localAtKey(h, 'setup'))!).pending).toBeUndefined();
+      expect(prefs.saves.setup).toEqual({ state: 'saved' });
+    });
+    it('on load, a record kept while Save online was off (held) is NOT sent: it goes up with the next change (decision a, 8 Nov 2026)', async () => {
+      const h = await hashID(ID);
+      const value = buildSetupValue({ scheduleEnabled: false, fromHour: 7, toHour: 23, days: [0, 1, 2, 3, 4, 5, 6], timeOff: [], noPrestige: [], finalTE: 490, timezone: 'America/Denver' }, AT - 5000);
+      mem.set(localAtKey(h, 'setup'), JSON.stringify({ at: AT - 5000, sig: prefsSig(value), pending: true, held: true }));
+      await loadAccount();
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 3);
+      expect(puts()).toHaveLength(0);
+    });
+    it('on load, a pending record that no longer matches the value now is not sent (the player changed it since)', async () => {
+      const h = await hashID(ID);
+      mem.set(localAtKey(h, 'setup'), JSON.stringify({ at: AT - 5000, sig: 'something else', pending: true }));
+      await loadAccount();
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 3);
+      expect(puts()).toHaveLength(0);
+    });
+    it('on load, a newer value online wins over the pending record and nothing is sent', async () => {
+      const h = await hashID(ID);
+      mem.set(localAtKey(h, 'setup'), JSON.stringify({ at: AT - 5000, sig: 'old', pending: true }));
+      answer = cloudPrefs({ setup: entry({ ...CLOUD_SETUP, at: AT - 1000 }) });
+      await loadAccount();
+      await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS * 3);
+      expect(puts()).toHaveLength(0);
+    });
   });
 
   it('PIN account, old client: 401 on the read and on the write is quiet; the change stays here, no loop, nothing deleted', async () => {

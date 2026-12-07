@@ -12,8 +12,12 @@
  *    the time of the change. Never on a load, never for a value applied from online, never for a value equal to the
  *    last synced one, never for a setup change made by code (a carried-on run's settings: `setupMuted`).
  *  - QUIET: 404 (an older collector: no cloud prefs here) and 503 stop every call for this page load; offline, 5xx,
- *    413 and 429 carry on locally (a 429 pauses that kind's writes for its `retryAfter`). Never a banner, never a retry
- *    loop, never a throw.
+ *    413 and 429 carry on locally. Never a banner, never a throw. A 429 pauses that kind's writes for its `retryAfter` and the
+ *    value is sent again when the pause ends, with its own time, at most PREFS_RETRY_MAX (3) times in a row (6 Dec 2026, QA R10.14:
+ *    a 429 used to drop the choice for the account while the page said "Thank you"); a newer change of the kind is sent instead,
+ *    and a success starts the count again. Any other failure is not retried. A change this browser kept as pending (a 429 past
+ *    the tries, a failed send; not one kept while Save online was off: decision a, 8 Nov 2026) is sent when the account loads, if it still matches the value now and the saved one is
+ *    not newer (`resendKept`).
  *  - NEWER ONLINE (red team C4, 6 Nov 2026): a 409 says the collector holds a newer value of the kind (by `at`) and
  *    sends it; it is put in place as a load puts a newer saved value in place (`takeConsent`, `takeSetup`), nothing
  *    written back. A 400 for an `at` over 10 minutes ahead of the collector's clock is sent again once stamped now
@@ -69,6 +73,8 @@ import type { StudyTicks } from '@/lib/study';
 
 /** The wait after the last edit before a change is saved online. */
 export const PREFS_DEBOUNCE_MS = 2000;
+/** How many times in a row a 429'd write is sent again after its pause (a success or a change of the player's starts the count over). */
+export const PREFS_RETRY_MAX = 3;
 /** How long an account's own copy may take to come in before its saved choices are left for the next load. */
 const LOCAL_WAIT_MS = 30_000;
 const READ_TTL_MS = 60_000;
@@ -151,6 +157,8 @@ export const usePrefsStore = defineStore('prefs', () => {
   const missing = new Set<string>();
   /** Writes of a kind paused until (ms), after a 429. */
   const pausedUntil: Partial<Record<PrefsKind, number>> = {};
+  /** The 429 retries made in a row for the value of a kind (PREFS_RETRY_MAX): reset by a success and by a change of the player's. */
+  const retries: Partial<Record<PrefsKind, number>> = {};
   /** The value (its `prefsSig`) each kind last read, applied or saved for the account on screen: an edit that comes
    *  back to it writes nothing. */
   const synced: Record<PrefsKind, string> = { consent: '', setup: '' };
@@ -485,6 +493,8 @@ export const usePrefsStore = defineStore('prefs', () => {
     } else cloudStatus.value = 'ok';
     const cloud = got.ok ? got : null;
     await Promise.all([prepareConsent(id, h, cloud?.consent?.value, g), prepareSetup(id, h, cloud?.setup?.value, g)]);
+    // Only when the saved value was read: a read that failed says nothing about whether a newer one is online.
+    if (cloud) for (const kind of ['consent', 'setup'] as const) resendKept(kind, h, g);
   }
 
   // The account and the collector: hash, read once, apply, then follow the player's changes.
@@ -540,6 +550,7 @@ export const usePrefsStore = defineStore('prefs', () => {
         return;
       }
       pending[kind] = { hash, key, url, value, sig };
+      retries[kind] = 0;
       timers[kind] = setTimeout(() => void flush(kind), PREFS_DEBOUNCE_MS);
     } catch {
       // quiet: this browser keeps it
@@ -557,9 +568,40 @@ export const usePrefsStore = defineStore('prefs', () => {
       if (!hash || !readyIdRef.value) return;
       const at = Date.now();
       const value = valueNow(kind, at);
-      if (value) writeLocalAt(hash, kind, { at, sig: prefsSig(value), pending: true });
+      if (value) writeLocalAt(hash, kind, { at, sig: prefsSig(value), pending: true, held: true });
     } catch {
       // quiet: this browser keeps the change itself
+    }
+  }
+
+  /** Send `p` again in `ms`, unless the player has changed the kind since (its own pending goes then, and a timer is already set). */
+  function rearm(kind: PrefsKind, p: Pending, ms: number): void {
+    if (pending[kind] || timers[kind]) return;
+    pending[kind] = p;
+    timers[kind] = setTimeout(() => void flush(kind), Math.max(1000, ms));
+  }
+
+  /**
+   * A change this browser kept as pending (it was never saved online: a 429 past its tries, offline, Save online off) is sent when
+   * the account loads, with its own time, if the saved value is not newer (else the load put that one in place and the record is
+   * no longer pending) and it still matches what the page holds now (else the player has changed it since and that change was or
+   * will be sent as one).
+   */
+  function resendKept(kind: PrefsKind, hash: string, g: number): void {
+    try {
+      if (g !== gen || hash !== partition.value || !ready.value[kind] || pending[kind] || !saveOnlineOn()) return;
+      const kept = readLocalAt(hash, kind);
+      const url = prefsUrl();
+      const key = cloudKey.value;
+      // Not a change kept while Save online was off: that one goes up with the next change (decision a, 8 Nov 2026).
+      if (!kept?.pending || kept.held || !url || !key || missing.has(url)) return;
+      const value = valueNow(kind, kept.at);
+      if (!value || prefsSig(value) !== kept.sig) return;
+      pending[kind] = { hash, key, url, value, sig: kept.sig };
+      retries[kind] = 0;
+      timers[kind] = setTimeout(() => void flush(kind), PREFS_DEBOUNCE_MS);
+    } catch {
+      // quiet: it stays here
     }
   }
 
@@ -578,11 +620,13 @@ export const usePrefsStore = defineStore('prefs', () => {
         return;
       }
       if (p.hash === partition.value) synced[kind] = p.sig;
-      writeLocalAt(p.hash, kind, { at: p.value.at, sig: p.sig, pending: true });
+      writeLocalAt(p.hash, kind, { at: p.value.at, sig: p.sig, pending: true, ...(saveOnlineOn() ? {} : { held: true }) });
       // A change still waiting when Save online went off stays in this browser (lib/saveOnline.ts).
       if (missing.has(p.url) || !saveOnlineOn()) return;
       if ((pausedUntil[kind] ?? 0) > Date.now()) {
         saves.value = { ...saves.value, [kind]: { state: 'waiting', why: 'limit' } };
+        // The pause ends with this value sent (not a try: nothing was asked).
+        rearm(kind, p, (pausedUntil[kind] ?? 0) - Date.now() + 1000);
         return;
       }
       // Through the switch: Save online turned off during this PUT, its "ahead" resend never goes.
@@ -599,6 +643,7 @@ export const usePrefsStore = defineStore('prefs', () => {
       if (r.ok) {
         const now = readLocalAt(p.hash, kind);
         if (now && now.at === at) writeLocalAt(p.hash, kind, { at, sig: p.sig });
+        retries[kind] = 0;
         saves.value = { ...saves.value, [kind]: { state: 'saved' } };
         return;
       }
@@ -609,7 +654,14 @@ export const usePrefsStore = defineStore('prefs', () => {
         return;
       }
       if (r.why === 'missing' || r.why === 'off') missing.add(p.url);
-      if (r.why === 'limit') pausedUntil[kind] = Date.now() + Math.max(1, r.retryAfter ?? 60) * 1000;
+      if (r.why === 'limit') {
+        const secs = Math.max(1, r.retryAfter ?? 60);
+        pausedUntil[kind] = Date.now() + secs * 1000;
+        if ((retries[kind] ?? 0) < PREFS_RETRY_MAX) {
+          retries[kind] = (retries[kind] ?? 0) + 1;
+          rearm(kind, p, secs * 1000 + 1000);
+        }
+      }
       saves.value = { ...saves.value, [kind]: { state: 'failed', why: r.why } };
     } catch {
       saves.value = { ...saves.value, [kind]: { state: 'failed', why: 'error' } };

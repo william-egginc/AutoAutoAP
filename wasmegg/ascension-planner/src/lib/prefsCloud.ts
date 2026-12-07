@@ -416,6 +416,8 @@ export interface LocalAt {
   at: number;
   sig: string;
   pending?: boolean;
+  /** Kept while Save online was off: NOT sent when it comes back on (the orchestrator's decision a, 8 Nov 2026); it goes up with the next change. */
+  held?: boolean;
 }
 export const localAtKey = (hash: string, kind: PrefsKind) => `aap.prefsAt.${hash}.${kind}`;
 
@@ -433,7 +435,7 @@ export function readLocalAt(hash: string, kind: PrefsKind): LocalAt | null {
   try {
     const o = JSON.parse(storage()?.getItem(localAtKey(hash, kind)) ?? 'null') as Partial<LocalAt> | null;
     if (!o || typeof o !== 'object' || typeof o.at !== 'number' || !Number.isFinite(o.at) || typeof o.sig !== 'string') return null;
-    return { at: o.at, sig: o.sig, ...(o.pending ? { pending: true } : {}) };
+    return { at: o.at, sig: o.sig, ...(o.pending ? { pending: true } : {}), ...(o.held ? { held: true } : {}) };
   } catch {
     return null;
   }

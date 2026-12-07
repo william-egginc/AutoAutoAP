@@ -274,10 +274,13 @@ describe('flag on, two browsers, a collector that keeps the field', () => {
     expect(setupPuts(c)).toHaveLength(1);
     expect(prefs.saves.setup).toEqual({ state: 'waiting', why: 'limit' });
     limited = false;
+    // 6 Dec 2026: the pause ends with the latest value (240) sent, with no further change (the 429 retry; prefs.cloud.spec.ts).
     await vi.advanceTimersByTimeAsync(600_000);
+    expect(setupPuts(c)).toHaveLength(2);
+    expect(lastSetup(c).progressSends).toEqual({ on: true, everyHours: 4 });
     stepAwayOptions.value = { ...stepAwayOptions.value, autoSendEveryMin: 360 };
     await vi.advanceTimersByTimeAsync(PREFS_DEBOUNCE_MS);
-    expect(setupPuts(c)).toHaveLength(2);
+    expect(setupPuts(c)).toHaveLength(3);
     expect(lastSetup(c).progressSends).toEqual({ on: true, everyHours: 6 });
   });
 });
