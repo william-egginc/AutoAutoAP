@@ -33,6 +33,7 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-09T18:00:00Z', note: 'The build-up tracker now times buying from a played-through run: research is a bit quicker, and habs, vehicles, train cars, silos and artifact swaps now count too.' },
   { at: '2026-12-07T03:30:02Z', note: 'Instant answers match your gear the same way every time, and some gear sets now get more accurate dates.' },
   { at: '2026-12-07T03:30:01Z', note: 'The build-up tracker allows a couple of seconds per research, warns 30 minutes before a sale ends, and folds missed check-ins into one ‘Due now’ list.' },
   { at: '2026-12-07T03:30:00Z', note: 'Choices you change just before leaving the page are now saved.' },
