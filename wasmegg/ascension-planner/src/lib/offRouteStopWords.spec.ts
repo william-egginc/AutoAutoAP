@@ -1,7 +1,7 @@
 /** The off-route Humility line (Words' draft, 9 Dec 2026): the length through stopDurationText, no clause without one. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OFF_ROUTE_STOP_DRAFT, PASS_THROUGH_STOP_DRAFT, offRouteStopLine, passThroughStopLine } from './offRouteStopWords';
+import { OFF_ROUTE_STOP_DRAFT, PASS_THROUGH_STOP_DRAFT, offRouteStopLine, passThroughOn, passThroughStopLine } from './offRouteStopWords';
 
 describe('offRouteStopLine', () => {
   it("names the length in days and hours at the save's rate", () => {
@@ -36,5 +36,19 @@ describe('passThroughStopLine (Words\' draft, with Jordan)', () => {
   });
   it('is still a draft until Jordan approves it', () => {
     expect(PASS_THROUGH_STOP_DRAFT).toBe(true);
+  });
+});
+
+describe('the pass-through case is off while its wording is a draft (orchestrator, 9 Dec 2026: no unapproved wording on beta)', () => {
+  it('passThroughOn is the tick AND an approved line', () => {
+    expect(passThroughOn(false)).toBe(false);
+    expect(passThroughOn(true)).toBe(!PASS_THROUGH_STOP_DRAFT);
+  });
+  it('with the flag true it is off even with the tick on', () => {
+    if (PASS_THROUGH_STOP_DRAFT) expect(passThroughOn(true)).toBe(false);
+  });
+  it('useNowPage reads it before handing the pass-through to humilityStopOf', () => {
+    const page = readFileSync(new URL('../composables/useNowPage.ts', import.meta.url), 'utf8');
+    expect(page).toMatch(/passThroughOn\(sendShipsOn\.value\)/);
   });
 });

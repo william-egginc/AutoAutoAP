@@ -58,6 +58,7 @@ import { hashID } from '@/lib/storage/db';
 import { virtueEggOf } from '@/lib/virtueEggs';
 import { progressOf } from '@/lib/planPace';
 import { actionLegOfSummary, humilityStopOf } from '@/lib/humilityStop';
+import { passThroughOn } from '@/lib/offRouteStopWords';
 import { sendShipsOn } from '@/lib/sendShipsSetting';
 import {
   SAVE_EGG_ORDER,
@@ -2081,7 +2082,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
   /** Humility's next TE after a shift there, the number Your eggs gives for it (lib/nextTeEgg.ts `eggNextTeSeconds`), for a
    *  route visit that passes straight through; given with the send-ships tick on only. */
   const humilityPass = computed(() =>
-    sendShipsOn.value && hasSave.value && onVirtue.value
+    passThroughOn(sendShipsOn.value) && hasSave.value && onVirtue.value
       ? {
           nextTeSeconds: eggNextTeSeconds({
             delivered: saveEggCountsOf(raw.value).delivered['humility'] ?? 0,

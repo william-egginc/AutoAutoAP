@@ -24,3 +24,8 @@ export function passThroughStopLine(when: string, lengthSeconds: number): string
   const lead = `Your route reaches Humility on ${when}, then moves straight on. This plans a longer stay, from then until your next Humility TE`;
   return text ? `${lead}, about ${text} at your save's rate (an estimate).` : `${lead}.`;
 }
+
+/** Whether the pass-through case is on: the send-ships tick, and only once Jordan has OK'd its line (no draft wording ships). */
+export function passThroughOn(sendShipsTick: boolean): boolean {
+  return sendShipsTick && !PASS_THROUGH_STOP_DRAFT;
+}
