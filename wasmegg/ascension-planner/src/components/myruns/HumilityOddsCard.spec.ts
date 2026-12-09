@@ -102,6 +102,11 @@ describe('the body', () => {
     expect(t).toMatch(/Necklace[^A-Z]*0%/);
     expect(t).not.toContain('no estimate');
   });
+  it('the line under the table is the words file\'s, not a string of the component', async () => {
+    expect(await drawBody({ ship: 'bcr', stayDays: 5 })).toContain('Each cell: the share of simulated players who reach T4 / the share who reach M.');
+    expect(body).toContain('ODDS_CELL_LEGEND');
+    expect(body).not.toMatch(/Each cell/);
+  });
   it('is made of the draft words and the lib\'s rows, with no number of its own', () => {
     expect(body).toContain("from '@/lib/humilityOddsWords'");
     expect(body).toContain('oddsFor(');

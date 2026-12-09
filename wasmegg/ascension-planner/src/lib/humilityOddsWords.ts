@@ -15,6 +15,8 @@ export const ODDS_PICK_SHIP = 'Pick your ship';
 export const ODDS_NO_ESTIMATE = 'no estimate';
 export const ODDS_T4_HEAD = 'Reaches T4';
 export const ODDS_M_HEAD = 'Reaches M';
+/** Under the table (Words, 9 Dec 2026). */
+export const ODDS_CELL_LEGEND = 'Each cell: the share of simulated players who reach T4 / the share who reach M.';
 export const ODDS_LOAD_SAVE = 'Load my save';
 
 export const ODDS_PIECE_NAMES: Record<OddsPiece, string> = {

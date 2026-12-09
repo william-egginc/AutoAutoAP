@@ -18,6 +18,7 @@ const all = (): string[] => [
   W.ODDS_NO_ESTIMATE,
   W.ODDS_T4_HEAD,
   W.ODDS_M_HEAD,
+  W.ODDS_CELL_LEGEND,
   W.ODDS_LOAD_SAVE,
   ...W.oddsAssumptions(file),
   W.oddsCollapsedLine('3 days', 'Defihent'),
@@ -68,6 +69,8 @@ describe('the draft', () => {
     expect(W.ODDS_SHIP_LABEL).toBe('Best ship');
     expect(W.ODDS_T4_HEAD).toBe('Reaches T4');
     expect(W.ODDS_M_HEAD).toBe('Reaches M');
+    // The line under the table (Words, 9 Dec 2026), a string of the words file, not of the component.
+    expect(W.ODDS_CELL_LEGEND).toBe('Each cell: the share of simulated players who reach T4 / the share who reach M.');
     expect(W.oddsShipNote(true)).toContain('Your choice');
     expect(W.oddsShipNote(false)).toContain('Pick a ship');
     expect(W.oddsStayLine('3d 2h', 3, 2, false, null)).toBe('Your stop is 3d 2h. The closest length simulated is 2 days.');

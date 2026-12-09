@@ -27,7 +27,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-small text-gray-600">Each cell: {{ ODDS_T4_HEAD }} / {{ ODDS_M_HEAD }}, as a share of the players simulated.</p>
+      <p class="text-small text-gray-600">{{ ODDS_CELL_LEGEND }}</p>
     </template>
     <p v-else class="text-small text-gray-600">{{ oddsShipNote(false) }}</p>
     <p v-if="cost" class="text-small text-gray-600">{{ cost }}</p>
@@ -43,10 +43,9 @@ import { computed } from 'vue';
 import { formatDuration } from '@/lib/format';
 import { oddsFor, type OddsFile } from '@/lib/humilityOdds';
 import {
-  ODDS_M_HEAD,
+  ODDS_CELL_LEGEND,
   ODDS_NO_ESTIMATE,
   ODDS_PIECE_NAMES,
-  ODDS_T4_HEAD,
   oddsAssumptions,
   oddsCostLine,
   oddsShipNote,
