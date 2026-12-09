@@ -69,6 +69,7 @@ import { clockTimeOf } from './timeStyleWords';
 import { getResearchById } from '@/calculations/commonResearch';
 import { resultCode, sameResultCode } from './resultCode';
 import { CHEAP_SWEEP_MARK, SALE_TIGHT_MARK, researchRangeWords, tightSaleWords } from './buildUpWords';
+import { sendShipsLine } from './sendShipsWords';
 import { SALE_END_WORDS, SALE_START_WORDS } from './trackerSaleWords';
 import { hideUnneededSweeps } from './buildUpSweepShown';
 
@@ -100,6 +101,11 @@ export const BUY_SECONDS_SILO_OPEN = 3;
 export const BUY_SECONDS_SILO = 0.8;
 export const BUY_SECONDS_SET_ITEM = 8;
 export const SET_SWAP_ITEMS = 6;
+/** SEND YOUR SHIPS (9 Dec 2026, Jordan: the plan forgot the launches at the Humility stop): an ESTIMATE, nothing is measured on virtue.
+ *  4 s to open the missions screen and 8 s a launch, 3 launches (the study's slots): about 28 s a visit. It moves check-in times only. */
+export const BUY_SECONDS_SHIPS_OPEN = 4;
+export const BUY_SECONDS_SHIP_LAUNCH = 8;
+export const SHIP_LAUNCHES = 3;
 
 /** The buying times other than research's, one object so specs can set them (`TrackerInput.buyRates`). */
 export interface BuyRates {
@@ -112,6 +118,8 @@ export interface BuyRates {
   siloOpen: number;
   silo: number;
   setItem: number;
+  shipsOpen: number;
+  shipLaunch: number;
 }
 export const BUY_RATES: BuyRates = {
   checkIn: BUY_SECONDS_PER_CHECK_IN,
@@ -123,6 +131,8 @@ export const BUY_RATES: BuyRates = {
   siloOpen: BUY_SECONDS_SILO_OPEN,
   silo: BUY_SECONDS_SILO,
   setItem: BUY_SECONDS_SET_ITEM,
+  shipsOpen: BUY_SECONDS_SHIPS_OPEN,
+  shipLaunch: BUY_SECONDS_SHIP_LAUNCH,
 };
 /** Silo cushion before the 2x return (the oracle's 45 min). */
 export const SILO_CUSHION = 45 * 60;
@@ -137,6 +147,7 @@ export type LineKind =
   | 'shift'
   | 'prestige'
   | 'setSwap'
+  | 'sendShips'
   | 'siloTrick'
   | 'back'
   | 'saleStart'
@@ -224,6 +235,8 @@ export interface TrackerInput {
   buySecondsPerName?: number;
   /** Specs: other buying times for everything but research (BUY_RATES). */
   buyRates?: Partial<BuyRates>;
+  /** The "send your ships" line and its time at each Humility stop; default true (the Setup tick, lib/sendShipsSetting.ts, turns it off). */
+  sendShips?: boolean;
   /** How many sales the plan's Smart Buy looks ahead to (BuildUpPlan.saleCount); null: not carried. */
   saleCount?: number | null;
   /** The plan's variant (BuildUpPlan.variantKey): the sale count when `saleCount` is not carried. */
@@ -443,6 +456,7 @@ export function buySeconds(
   let habs = 0;
   let silos = 0;
   let swaps = 0;
+  let arrivals = 0;
   for (const a of items) {
     if (a.kind === 'research') {
       const to = a.level ?? 0;
@@ -456,6 +470,7 @@ export function buySeconds(
     } else if (a.kind === 'hab') habs++;
     else if (a.kind === 'silo') silos += Math.max(1, (a.count ?? 0) - (a.fromLevel ?? (a.count ?? 1) - 1));
     else if (a.kind === 'artifactSet' && ctx.swaps?.has(a)) swaps++;
+    else if (a.kind === 'shift' && a.id === 'humility') arrivals++;
   }
   // The engine climbs vehicle tiers one buy at a time; the player buys the last one straight away: a slot hired in this check-in is one hire.
   for (const s of hired) upgraded.delete(s);
@@ -471,7 +486,8 @@ export function buySeconds(
     carsBy.size * rates.trainRow +
     habs * rates.hab +
     (silos ? rates.siloOpen + silos * rates.silo : 0) +
-    swaps * SET_SWAP_ITEMS * rates.setItem
+    swaps * SET_SWAP_ITEMS * rates.setItem +
+    arrivals * (rates.shipsOpen + SHIP_LAUNCHES * rates.shipLaunch)
   );
 }
 
@@ -720,13 +736,21 @@ interface Draft {
 /** A check-in's lines, in the order to do them. `egg` is the egg the farm is on at its start (updated). */
 function checkInLines(
   items: BuildUpAction[],
-  st: { egg: string; shifted: boolean; shifts: number; trains: Map<number, string>; sameName: Set<string>; dropped: number },
+  st: { egg: string; shifted: boolean; shifts: number; trains: Map<number, string>; sameName: Set<string>; dropped: number; ships: boolean },
   tightOf?: (a: BuildUpAction) => boolean
 ): Draft[] {
   const out: Draft[] = [];
   let i = 0;
+  // SEND YOUR SHIPS: owed after a shift to Humility and the set swap that follows it; said before whatever comes next (the shift off, in
+  // Jordan's H1 check-in) or at the check-in's end (a stay): one line a visit, at arrival.
+  let shipsDue = false;
+  const sendShips = (): void => {
+    out.push({ kind: 'sendShips', text: sendShipsLine(SHIP_LAUNCHES) });
+    shipsDue = false;
+  };
   while (i < items.length) {
     const a = items[i];
+    if (shipsDue && a.kind !== 'artifactSet') sendShips();
     if (a.kind === 'research') {
       let j = i;
       while (j < items.length && items[j].kind === 'research') j++;
@@ -777,6 +801,7 @@ function checkInLines(
       st.egg = a.id ?? st.egg;
       st.shifted = true;
       st.shifts++;
+      if (st.ships && a.id === 'humility') shipsDue = true;
       out.push({
         kind: 'shift',
         text: `shift to ${eggName(a.id) || a.label}`,
@@ -817,6 +842,7 @@ function checkInLines(
     }
     i++;
   }
+  if (shipsDue) sendShips();
   return out;
 }
 
@@ -889,6 +915,7 @@ const BOLD: ReadonlySet<LineKind> = new Set([
   'shift',
   'prestige',
   'setSwap',
+  'sendShips',
   'siloTrick',
   'back',
 ]);
@@ -922,12 +949,13 @@ function dayStartOf(at: number, zone: string): number {
 export function buildUpTracker(input: TrackerInput): TrackerResult {
   const { zone, now } = input;
   const gap = input.gapSeconds ?? CHECK_IN_GAP;
+  const sendShips = input.sendShips !== false;
   const hours = isConstrained(input.hours) ? input.hours : null;
   const actions = buildPart(input.actions);
   const buy = {
     perLevel: input.buySecondsPerLevel ?? BUY_SECONDS_PER_LEVEL,
     perName: input.buySecondsPerName ?? BUY_SECONDS_PER_NAME,
-    rates: { ...BUY_RATES, ...input.buyRates },
+    rates: { ...BUY_RATES, ...input.buyRates, ...(sendShips ? {} : { shipsOpen: 0, shipLaunch: 0 }) },
     ctx: buyContext(actions),
   };
   const groups = regroup(dueActions(actions), gap, hours, buy);
@@ -941,7 +969,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
     }
   const sameName = new Set([...ids.entries()].filter(([, s]) => s.size > 1).map(([n]) => n));
 
-  const st = { egg: input.startEgg ?? 'curiosity', shifted: false, shifts: 0, trains: new Map<number, string>(), sameName, dropped: 0 };
+  const st = { egg: input.startEgg ?? 'curiosity', shifted: false, shifts: 0, trains: new Map<number, string>(), sameName, dropped: 0, ships: sendShips };
   const startSilos = Math.max(1, input.startSilos ?? 1);
   const perSilo = input.siloSeconds && input.siloSeconds > 0 ? input.siloSeconds / startSilos : 0;
   let silos = startSilos;

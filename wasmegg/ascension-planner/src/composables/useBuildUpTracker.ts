@@ -68,6 +68,7 @@ import {
 import { notePlanKept, noteTicksChange, syncedSlots, trackerSyncVersion } from './useTrackerSync';
 import { pruneTrackerKeys } from '@/lib/trackerPrune';
 import { carryTicksByItem, retimePlan } from '@/lib/buildUpRetime';
+import { sendShipsOn } from '@/lib/sendShipsSetting';
 
 /**
  * The switch useNowPage hands to useCurrentSim as `wantBuildUp`: on while a tracker on screen wants a plan. One for
@@ -415,6 +416,7 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
       variantKey: p.variantKey,
       startLevels: p.start?.researchLevels ?? null,
       now,
+      sendShips: sendShipsOn.value,
     });
   }
 
@@ -570,7 +572,7 @@ export function useBuildUpTracker(i: BuildUpTrackerInputs) {
     const zone = i.zone.value;
     const hours = i.hours.value;
     const now = dayOf(i.now.value);
-    const keys = perfStep('buildUpTracker (re-plan keys)', () => buildUpTracker({ actions: p.actions, zone, hours, siloSeconds: p.siloSeconds, startSilos: p.start?.siloCount ?? null, startEgg: p.start?.egg ?? null, now })).lines
+    const keys = perfStep('buildUpTracker (re-plan keys)', () => buildUpTracker({ actions: p.actions, zone, hours, siloSeconds: p.siloSeconds, startSilos: p.start?.siloCount ?? null, startEgg: p.start?.egg ?? null, now, sendShips: sendShipsOn.value })).lines
       .filter(l => l.tickable)
       .map(l => l.key);
     const kept = carryTicks(overrides.value, keys);

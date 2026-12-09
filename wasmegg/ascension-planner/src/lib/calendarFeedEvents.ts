@@ -111,6 +111,8 @@ const KIND_OF: Record<LineKind, CalKind | null> = {
   shift: 'shift',
   setSwap: 'shift',
   siloTrick: 'shift',
+  // "Send your ships" (9 Dec 2026) is a step inside a shift's check-in, with the shift's own event: no event of its own.
+  sendShips: null,
   prestige: 'prestige',
   back: 'note',
   saleStart: 'note',

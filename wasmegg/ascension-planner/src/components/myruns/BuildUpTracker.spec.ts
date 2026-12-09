@@ -17,7 +17,7 @@ import type { TrackerState } from '@/composables/useBuildUpTracker';
 
 const NOW = mt(10, 30, 12, 10);
 const plan = fixturePlan();
-const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, ...NO_BUY_TIME });
+const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, sendShips: false, ...NO_BUY_TIME });
 
 function props(state: TrackerState, over: Record<string, unknown> = {}) {
   const ticks = new Set<string>();

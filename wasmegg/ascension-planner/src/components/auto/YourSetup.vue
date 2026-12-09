@@ -342,6 +342,23 @@
         <p id="your-setup-silo-trick-help" class="ml-8 text-body text-slate-600 max-w-prose">{{ SILO_TRICK_HELP }}</p>
       </fieldset>
 
+      <!-- SEND YOUR SHIPS (Jordan, 9 Dec 2026: the tracker forgot the launches at the Humility stop): on by default, this browser only, and
+           NOT a search input (it changes the tracker's list, never the route; lib/sendShipsSetting.ts). Words lib/sendShipsWords.ts (DRAFT). -->
+      <fieldset class="rounded-xl border border-slate-200 px-4 py-1 min-w-0" data-testid="setup-send-ships">
+        <label class="flex min-h-[44px] items-start gap-3 py-1.5 cursor-pointer">
+          <input
+            id="your-setup-send-ships"
+            type="checkbox"
+            :checked="sendShipsOn"
+            class="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600"
+            aria-describedby="your-setup-send-ships-help"
+            @change="setSendShips(($event.target as HTMLInputElement).checked)"
+          />
+          <span class="text-body font-bold text-slate-800">{{ SEND_SHIPS_LABEL }}</span>
+        </label>
+        <p id="your-setup-send-ships-help" class="ml-8 text-body text-slate-600 max-w-prose">{{ SEND_SHIPS_HELP }}</p>
+      </fieldset>
+
       <!-- SHARING AND PRIVACY (the simpler page, Jordan 9 Nov 2026, Q3): Help improve the planner and Sharing, with What
            is saved online and the Save online switch, under one fold, open by default (21 Nov 2026), whose line names every setting that sends and
            its state (sharingSummaryWords), so nothing that sends is hidden without being named. The words inside are
@@ -918,6 +935,8 @@ import { askTourReplay } from '@/composables/useFirstTour';
 import { FIRST_TOUR_REPLAY } from '@/lib/firstTourWords';
 import { SAVE_ONLINE_FOLD_OFF, SAVE_ONLINE_FOLD_ON, SAVE_ONLINE_FOLD_TITLE } from '@/lib/saveOnlineWords';
 import { SILO_TRICK_HELP, SILO_TRICK_LABEL } from '@/lib/siloTrickWords';
+import { sendShipsOn, setSendShips } from '@/lib/sendShipsSetting';
+import { SEND_SHIPS_HELP, SEND_SHIPS_LABEL } from '@/lib/sendShipsWords';
 
 /** What is remembered and what Reset does, as Reset's title (UX fluff review 2, S3; DRAFT): the line itself is short. */
 const REMEMBERED_TITLE =

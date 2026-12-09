@@ -145,8 +145,9 @@ describe('habs, silos, set swaps, shifts', () => {
     const lead = [prestige(T0 - 7200), shift(T0 - 3600, 'curiosity')];
     expect(at(run([...lead, set(T0, 'elr'), after(T0 + 1)]))).toEqual(at(run([...lead, set(T0, 'elr'), after(T0 + 1)], { buyRates: { setItem: 0 } })));
   });
-  it('shifts cost nothing (not measured on virtue)', () => {
-    expect(took([shift(T0, 'humility')])).toBe(0);
+  it('shifts cost nothing (not measured on virtue); the "send your ships" time at a Humility stop is its own, in buildUpTracker.sendships.spec.ts', () => {
+    expect(took([shift(T0, 'kindness')])).toBe(0);
+    expect(took([{ ...shift(T0, 'humility') }])).toBeCloseTo(28, 6);
   });
 });
 

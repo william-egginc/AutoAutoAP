@@ -14,7 +14,7 @@ export const ZONE = 'America/Denver';
 export const NO_BUY_TIME = {
   buySecondsPerLevel: 0,
   buySecondsPerName: 0,
-  buyRates: { checkIn: 0, vehicleHire: 0, vehicleUpgrade: 0, trainCar: 0, trainRow: 0, hab: 0, siloOpen: 0, silo: 0, setItem: 0 },
+  buyRates: { checkIn: 0, vehicleHire: 0, vehicleUpgrade: 0, trainCar: 0, trainRow: 0, hab: 0, siloOpen: 0, silo: 0, setItem: 0, shipsOpen: 0, shipLaunch: 0 },
 } as const;
 /** The oracle's hours: nothing from 1 am to 7 am. */
 export const HOURS: Availability = { days: [], fromHour: 7, toHour: 1, timezone: ZONE };

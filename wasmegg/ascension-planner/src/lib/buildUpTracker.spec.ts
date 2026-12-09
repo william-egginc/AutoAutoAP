@@ -36,6 +36,7 @@ function run(over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerR
     startSilos: p.start?.siloCount,
     startEgg: p.start?.egg,
     now: NOW,
+    sendShips: false, // the oracle (Jordan's A2 build-up) has no "send your ships" line: its own spec is buildUpTracker.sendships.spec.ts
     ...NO_BUY_TIME, // the oracle's FORMAT is pinned here; the buying times have their own spec (buildUpTracker.buytime.spec.ts)
     ...over,
   });
