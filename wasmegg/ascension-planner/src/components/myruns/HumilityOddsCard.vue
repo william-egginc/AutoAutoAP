@@ -68,6 +68,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import InlineSpinner from 'ui/components/planners/InlineSpinner.vue';
 
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
+import HumilityOddsBody from './HumilityOddsBody.vue';
 import { formatDuration } from '@/lib/format';
 import { humilityOddsOn } from '@/lib/humilityOddsSetting';
 import { highestShip, loadOdds, ODDS_SHIPS, type OddsFile, type OddsShip } from '@/lib/humilityOdds';

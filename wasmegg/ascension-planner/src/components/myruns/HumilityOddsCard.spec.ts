@@ -133,3 +133,12 @@ describe('the Experimental tick (Jordan, 9 Dec 2026: "an experimental box they h
     expect(setup).toContain('ODDS_SETTING_TITLE');
   });
 });
+
+describe('the open card draws the body (QA, 9 Dec 2026: the body was never imported, so production showed an unknown element)', () => {
+  it('the card imports the body it uses in its template', () => {
+    expect(src).toContain('<HumilityOddsBody');
+    expect(src).toMatch(/^import HumilityOddsBody from '\.\/HumilityOddsBody\.vue';$/m);
+  });
+  // The card's open state is internal and this repo has no DOM library, so a spec cannot click it open; componentImports.spec.ts reads every template
+  // against its imports, which is what would have caught this, and the body is drawn on its own above with the file loaded.
+});
