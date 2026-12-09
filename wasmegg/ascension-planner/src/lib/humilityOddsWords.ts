@@ -72,7 +72,7 @@ export function oddsAssumptions(file: OddsFile): string[] {
     'Launches are spread over all ten kinds of artifact. Only Path crafts are counted, and the piece furthest behind is crafted first.',
     'M means T4 Epic or better (T4 Rare for the ankh). For stones, M means enough T4 stones for the full upgrade.',
     'The same ship is used at every stop. In the game, players can move up to a bigger ship as Humility pays.',
-    'Ships still flying when a player leaves are counted at the next stop. This has not been checked in the game.',
+    'Ships still flying when a player leaves Humility are collected at the next stop.',
   ];
 }
 
@@ -87,3 +87,8 @@ export function oddsCostLine(file: OddsFile): string | null {
   const unit = (n: number) => `${num(n)} ${num(n) === '1' ? 'day' : 'days'}`;
   return `In a separate simulation of whole ascensions, each extra day on Humility delays the finish by about ${unit(active)} for an active player and about ${unit(away)} for one who is away.`;
 }
+
+/** The Experimental tick in Setup (Words, 9 Dec 2026), in the Prestige by style: a bold title, then the line. */
+export const ODDS_SETTING_TITLE = 'Artifact odds at a Humility stop';
+export const ODDS_SETTING_HELP =
+  'A card in My runs, next to Plan the rockets, with the chance of reaching T4 and M in each artifact at Humility stops, worked out from simulated players. Still being checked, so it can be wrong.';

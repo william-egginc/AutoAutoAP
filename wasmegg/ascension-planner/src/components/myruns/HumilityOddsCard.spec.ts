@@ -15,6 +15,7 @@ import data from '@/lib/humilityOdds.data.json';
 import type { OddsFile } from '@/lib/humilityOdds';
 import HumilityOddsCard from './HumilityOddsCard.vue';
 import HumilityOddsBody from './HumilityOddsBody.vue';
+import { setHumilityOdds } from '@/lib/humilityOddsSetting';
 
 const src = readFileSync(new URL('./HumilityOddsCard.vue', import.meta.url), 'utf8');
 const body = readFileSync(new URL('./HumilityOddsBody.vue', import.meta.url), 'utf8');
@@ -22,6 +23,7 @@ const view = readFileSync(new URL('../MyRunsView.vue', import.meta.url), 'utf8')
 const file = data as unknown as OddsFile;
 
 const STOP = { arrival: Date.UTC(2027, 4, 14, 5, 4) / 1000, end: Date.UTC(2027, 4, 17, 5, 0) / 1000, lengthSeconds: 71 * 3600 + 56 * 60, current: false, approximate: false };
+setHumilityOdds(true);
 const draw = async (props: Record<string, unknown>) => textOf(await renderHtml(HumilityOddsCard, { zone: 'America/Denver', ...props }, {}, [createPinia()]));
 const drawBody = async (props: Record<string, unknown>) => textOf(await renderHtml(HumilityOddsBody, { file, ...props }, {}, [createPinia()]));
 
@@ -81,7 +83,8 @@ describe('the body', () => {
     const t = await drawBody({ ship: 'bcr', stayDays: 5 });
     expect(t).toContain('300 players');
     expect(t).toContain('3 times a day');
-    expect(t).toContain('has not been checked in the game');
+    expect(t).toContain('are collected at the next stop');
+    expect(t).not.toContain('has not been checked');
   });
   it('says the cost of staying, from the 8 Dec simulation of whole ascensions', async () => {
     expect(await drawBody({ ship: 'bcr', stayDays: 5 })).toContain('delays the finish by about 0.45 days for an active player');
@@ -111,5 +114,22 @@ describe('the body', () => {
     expect(body).toContain("from '@/lib/humilityOddsWords'");
     expect(body).toContain('oddsFor(');
     expect(body).not.toMatch(/[^a-zA-Z.\-]\d{2,3}%/);
+  });
+});
+
+describe('the Experimental tick (Jordan, 9 Dec 2026: "an experimental box they have to check")', () => {
+  it('the card is hidden until the tick is on, and shown when it is', async () => {
+    setHumilityOdds(false);
+    expect(await draw({ stop: STOP })).toBe('');
+    setHumilityOdds(true);
+    expect(await draw({ stop: STOP })).toContain('Artifact odds at a Humility stop');
+  });
+  it('the card reads the tick, and Setup\'s Experimental box holds it next to Prestige by', () => {
+    expect(src).toContain('humilityOddsOn');
+    const setup = readFileSync(new URL('../auto/YourSetup.vue', import.meta.url), 'utf8');
+    const exp = setup.slice(setup.indexOf('data-testid="experimental"'));
+    expect(exp.indexOf('data-testid="prestige-by-box"')).toBeGreaterThan(0);
+    expect(exp).toMatch(/data-testid="humility-odds-box"/);
+    expect(setup).toContain('ODDS_SETTING_TITLE');
   });
 });

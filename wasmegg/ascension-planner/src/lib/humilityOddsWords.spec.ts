@@ -55,7 +55,7 @@ describe('the draft', () => {
     expect(lines).toContain('3 times a day');
     expect(lines).toContain('level 30');
     expect(lines).toContain('full');
-    expect(lines).toMatch(/not been checked|untested/i);
+    expect(lines).toContain('are collected at the next stop');
   });
   it('the stay line says when it is the nearest studied stay and when the stop is beyond them', () => {
     expect(W.oddsStayLine('3d 2h', 3, 2, false, null)).toContain('closest');
@@ -77,7 +77,13 @@ describe('the draft', () => {
     const lines = W.oddsAssumptions(file);
     expect(lines[0]).toBe('Each setting was simulated with 300 players. The numbers are shares of them, not promises.');
     expect(lines.join(' ')).toContain('M means T4 Epic or better');
-    expect(lines.join(' ')).toContain('has not been checked in the game');
+    expect(lines[lines.length - 1]).toBe('Ships still flying when a player leaves Humility are collected at the next stop.');
+    expect(lines.join(' ')).not.toContain('has not been checked');
+    // The Experimental tick's words (Words, 9 Dec 2026).
+    expect(W.ODDS_SETTING_TITLE).toBe('Artifact odds at a Humility stop');
+    expect(W.ODDS_SETTING_HELP).toBe(
+      'A card in My runs, next to Plan the rockets, with the chance of reaching T4 and M in each artifact at Humility stops, worked out from simulated players. Still being checked, so it can be wrong.'
+    );
     expect(W.oddsCostLine(file)).toContain('separate simulation of whole ascensions');
   });
   it('the cost line is the 8 Dec re-run\'s, per extra day, and absent when the file has none', () => {

@@ -827,6 +827,19 @@
                   >
                 </span>
               </label>
+              <!-- Artifact odds card (Jordan, 9 Dec 2026): off by default on beta and live, this browser's (lib/humilityOddsSetting.ts). -->
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  :checked="humilityOddsOn"
+                  class="mt-0.5 rounded border-slate-300 text-indigo-600"
+                  data-testid="humility-odds-box"
+                  @change="setHumilityOdds(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="text-body text-slate-600">
+                  <span class="font-bold text-slate-800">{{ ODDS_SETTING_TITLE }}</span> {{ ODDS_SETTING_HELP }}
+                </span>
+              </label>
               <label v-if="canShareInstant && prestigeBy.enabled.value" class="flex items-start gap-3 cursor-pointer ml-6">
                 <input
                   v-model="prestigeBy.record.value"
@@ -935,6 +948,8 @@ import { askTourReplay } from '@/composables/useFirstTour';
 import { FIRST_TOUR_REPLAY } from '@/lib/firstTourWords';
 import { SAVE_ONLINE_FOLD_OFF, SAVE_ONLINE_FOLD_ON, SAVE_ONLINE_FOLD_TITLE } from '@/lib/saveOnlineWords';
 import { SILO_TRICK_HELP, SILO_TRICK_LABEL } from '@/lib/siloTrickWords';
+import { humilityOddsOn, setHumilityOdds } from '@/lib/humilityOddsSetting';
+import { ODDS_SETTING_HELP, ODDS_SETTING_TITLE } from '@/lib/humilityOddsWords';
 import { sendShipsOn, setSendShips } from '@/lib/sendShipsSetting';
 import { SEND_SHIPS_HELP, SEND_SHIPS_LABEL } from '@/lib/sendShipsWords';
 

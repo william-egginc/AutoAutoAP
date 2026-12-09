@@ -7,7 +7,7 @@
   are a DRAFT for Words and Jordan (lib/humilityOddsWords.ts).
 -->
 <template>
-  <section v-if="stop && initialStateStore.proPermit" class="rounded-lg border border-amber-200 bg-amber-50/40" data-testid="humility-odds">
+  <section v-if="stop && initialStateStore.proPermit && humilityOddsOn" class="rounded-lg border border-amber-200 bg-amber-50/40" data-testid="humility-odds">
     <button
       type="button"
       class="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left min-h-[44px]"
@@ -69,6 +69,7 @@ import InlineSpinner from 'ui/components/planners/InlineSpinner.vue';
 
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
 import { formatDuration } from '@/lib/format';
+import { humilityOddsOn } from '@/lib/humilityOddsSetting';
 import { highestShip, loadOdds, ODDS_SHIPS, type OddsFile, type OddsShip } from '@/lib/humilityOdds';
 import {
   ODDS_HIDE,
