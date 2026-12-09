@@ -12,9 +12,10 @@ export const SEND_SHIPS_KEY = 'aap.sendShips';
 
 /**
  * THE HUMILITY MODE (Jordan, 9 Dec 2026): 'none' (No ships), 'ships' (Ships, then shift) or 'te' (Next TE, then leave). Local only.
- * The tick above was today's setting: its on is the default and keeps the stay card (the pass-through visit planned to the next
- * Humility TE), which belongs to 'te'; it migrates to 'te' while that mode is offered and to 'ships' while it is hidden
- * (TE_MODE_OFFERED). While HUMILITY_MODE_DRAFT is true only the tick is read, so Setup and the behaviour are exactly as before.
+ * The tick above was today's setting. While HUMILITY_MODE_DRAFT is true only the tick is read, so Setup and the behaviour are exactly as
+ * before (tick on keeps the stay card, the pass-through visit planned to the next Humility TE, which belongs to 'te'; to 'ships' if
+ * mode 3 is hidden, TE_MODE_OFFERED). Once the words are approved: a stored mode wins, tick off migrates to 'none', anything else
+ * is 'ships' (Jordan, 9 Dec 2026: "Ships, then shift" is the default).
  */
 export type HumilityMode = 'none' | 'ships' | 'te';
 export const HUMILITY_MODE_KEY = 'aap.humilityMode';
@@ -24,7 +25,8 @@ const isMode = (m: unknown): m is HumilityMode => m === 'none' || m === 'ships' 
 export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean }): HumilityMode {
   if (o.tickOff && (o.draft || !isMode(o.mode))) return 'none';
   if (!o.draft && isMode(o.mode)) return o.mode;
-  return o.teOffered ? 'te' : 'ships';
+  // A draft keeps today's behaviour (tick on = the stay card); once the words are approved the default is Ships, then shift.
+  return o.draft && o.teOffered ? 'te' : 'ships';
 }
 /** The tracker's "send your ships" line: every mode but none. */
 export const sendShipsOfMode = (m: HumilityMode): boolean => m !== 'none';

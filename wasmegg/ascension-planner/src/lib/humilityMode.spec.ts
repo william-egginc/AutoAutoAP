@@ -17,7 +17,7 @@ Object.assign(globalThis, {
 });
 
 import { HUMILITY_MODE_KEY, humilityMode, humilityModeFrom, passThroughCardOn, sendShipsOfMode, sendShipsOn, setHumilityMode, setSendShips, stayCardOfMode } from './sendShipsSetting';
-import { HUMILITY_MODE_DRAFT } from './sendShipsWords';
+import { HUMILITY_MODE_DRAFT, HUMILITY_MODE_HELP, HUMILITY_MODE_LABEL, HUMILITY_MODE_OPTIONS, TE_MODE_OFFERED } from './sendShipsWords';
 
 describe('humilityModeFrom: the mode from what this browser remembers', () => {
   it('draft: only the old tick counts; a stored mode is ignored', () => {
@@ -25,13 +25,13 @@ describe('humilityModeFrom: the mode from what this browser remembers', () => {
     expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: true, teOffered: false })).toBe('ships');
     expect(humilityModeFrom({ mode: 'te', tickOff: true, draft: true, teOffered: true })).toBe('none');
   });
-  it('not a draft: a stored mode wins, else the old tick migrates (off to none, on to the stay card\'s mode)', () => {
+  it('not a draft: a stored mode wins; else the old tick migrates (off to none, on to Ships, then shift: the default)', () => {
     expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: false, teOffered: true })).toBe('ships');
+    expect(humilityModeFrom({ mode: 'te', tickOff: false, draft: false, teOffered: true })).toBe('te');
     expect(humilityModeFrom({ mode: 'none', tickOff: false, draft: false, teOffered: true })).toBe('none');
     expect(humilityModeFrom({ mode: null, tickOff: true, draft: false, teOffered: true })).toBe('none');
-    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: true })).toBe('te');
-    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: false })).toBe('ships');
-    expect(humilityModeFrom({ mode: 'junk', tickOff: false, draft: false, teOffered: true })).toBe('te');
+    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: true })).toBe('ships');
+    expect(humilityModeFrom({ mode: 'junk', tickOff: false, draft: false, teOffered: false })).toBe('ships');
   });
 });
 
@@ -49,6 +49,20 @@ describe('what each mode does', () => {
   });
   it('with mode 3 offered, "ships" skips pass-throughs (no card until the solver can plan one launch per slot)', () => {
     expect(stayCardOfMode('ships', true)).toBe(false);
+  });
+});
+
+describe('Words\' texts (Jordan, 9 Dec 2026)', () => {
+  it('the label, the options and the mode 3 line as given', () => {
+    expect(HUMILITY_MODE_LABEL).toBe('Humility stops');
+    expect(HUMILITY_MODE_OPTIONS).toEqual({ none: 'No ships', ships: 'Ships, then shift', te: 'Next TE, then leave' });
+    expect(HUMILITY_MODE_HELP.te).toBe(
+      "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet."
+    );
+  });
+  it('mode 3 is offered, Ships, then shift is the default, and the flag is still a draft', () => {
+    expect(TE_MODE_OFFERED).toBe(true);
+    expect(HUMILITY_MODE_DRAFT).toBe(true);
   });
 });
 

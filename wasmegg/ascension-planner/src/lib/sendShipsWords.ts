@@ -18,12 +18,12 @@ export const SEND_SHIPS_HELP =
 
 /**
  * THE HUMILITY MODE DROPDOWN (Jordan, 9 Dec 2026). True until Words' texts are approved: Setup then shows the tick above and
- * behaves as today. All strings below are placeholders.
+ * behaves as today. The label, the options and the mode 3 line are Words' (Jordan saw them, 9 Dec 2026); the help lines for No ships and Ships, then shift are still placeholders.
  */
 export const HUMILITY_MODE_DRAFT = true;
 /** Whether "Next TE, then leave" is offered. False hides it: tick-on then migrates to "ships" and keeps the stay card. */
 export const TE_MODE_OFFERED = true;
-export const HUMILITY_MODE_LABEL = 'At Humility stops';
+export const HUMILITY_MODE_LABEL = 'Humility stops';
 export const HUMILITY_MODE_OPTIONS = {
   none: 'No ships',
   ships: 'Ships, then shift',
@@ -32,5 +32,5 @@ export const HUMILITY_MODE_OPTIONS = {
 export const HUMILITY_MODE_HELP = {
   none: 'No "send your ships" line, and no rockets card at a Humility stop you only pass through.',
   ships: 'A "send your ships" line at each Humility stop, then your route carries on. No rockets card at a stop you only pass through.',
-  te: 'The rockets card plans a stay on Humility until its next TE. Your route and its dates do not include that stay yet.',
+  te: "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet.",
 } as const;
