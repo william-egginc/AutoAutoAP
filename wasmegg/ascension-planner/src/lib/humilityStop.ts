@@ -19,6 +19,15 @@ export interface HumilityStop {
   /** The save is on Humility and the route has the player on another egg: this is the stop they are on, from the save
    *  to the next Humility TE at the save's rate (`lengthSeconds` 0 without a rate). Dates are estimates. */
   offRoute?: boolean;
+  /** The route's visit passes straight through Humility (the shift off is at the same moment or soon after); this plans a
+   *  longer stay from its arrival to the next Humility TE at the save's rate (`lengthSeconds` 0 without a rate). */
+  passThrough?: boolean;
+}
+
+/** The Humility next-TE time after a shift there (Your eggs' "after you shift here" number), for planning a pass-through
+ *  visit as a longer stay. Given only with the send-ships tick on; absent: pass-throughs are skipped as before. */
+export interface PassThroughPlan {
+  nextTeSeconds: number | null;
 }
 
 /** The loaded save, for a stop the route does not have: when it was taken and the seconds after it to the next TE of the egg being laid. */
@@ -32,8 +41,14 @@ export interface SaveHumility {
  * Humility and the route does not have the player there now (Jordan, 9 Dec 2026: stopping off-route to send ships), the stop
  * they are on instead, from the save to its next TE: arrival is the save's time, the end is that plus the time to the next TE.
  */
-export function humilityStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null, save?: SaveHumility | null): HumilityStop | null {
-  const route = routeStopOf(leg, now, saveEgg);
+export function humilityStopOf(
+  leg: ActionLeg | null | undefined,
+  now: number,
+  saveEgg?: string | null,
+  save?: SaveHumility | null,
+  pass?: PassThroughPlan | null
+): HumilityStop | null {
+  const route = routeStopOf(leg, now, saveEgg, pass ?? null);
   if (saveEgg !== 'humility' || !save || route?.current) return route;
   const length = save.nextTeSeconds != null && save.nextTeSeconds > 0 ? save.nextTeSeconds : 0;
   const arrival = Math.min(save.at, now);
@@ -42,13 +57,23 @@ export function humilityStopOf(leg: ActionLeg | null | undefined, now: number, s
   return { arrival, end: arrival + length, lengthSeconds: length, current: true, approximate: true, offRoute: true };
 }
 
-function routeStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null): HumilityStop | null {
+/** A visit shorter than this is a pass-through when there is no rate to compare with. */
+const PASS_THROUGH_NO_RATE_SECONDS = 3600;
+
+function routeStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null, pass: PassThroughPlan | null = null): HumilityStop | null {
   if (!leg?.shifts?.length) return null;
   const approximate = !leg.simulated;
   const shifts = [...leg.shifts].sort((a, b) => a.at - b.at);
   for (let i = 0; i < shifts.length; i++) {
     if (shifts[i].egg !== 'humility') continue;
     const end = shifts[i + 1]?.at ?? leg.end;
+    // A visit the route passes straight through (the shift off shares its moment, the simulator buying in 0 s): with the
+    // send-ships tick on, planned as a longer stay to the next Humility TE; the visit must be a minute or more out.
+    const rate = pass?.nextTeSeconds != null && pass.nextTeSeconds > 0 ? pass.nextTeSeconds : 0;
+    if (pass && shifts[i].at - now >= 60 && end - shifts[i].at < (rate || PASS_THROUGH_NO_RATE_SECONDS)) {
+      const at = shifts[i].at;
+      return { arrival: at, end: at + rate, lengthSeconds: rate, current: false, approximate, passThrough: true };
+    }
     if (end <= now || end <= shifts[i].at) continue;
     return { arrival: shifts[i].at, end, lengthSeconds: end - shifts[i].at, current: now >= shifts[i].at, approximate };
   }

@@ -156,3 +156,39 @@ describe('a save on Humility while the route has the player on another egg (Jord
     expect(humilityStopOf(ROUTE, NOW, 'humility', { at: NOW - 900_000, nextTeSeconds: 3600 })?.offRoute).toBeUndefined();
   });
 });
+
+describe('a route visit that passes straight through Humility (Jordan, 9 Dec 2026: shift to Humility and to Kindness at the same moment)', () => {
+  const NOW = 500_000;
+  const FRI = NOW + 90_000;
+  const TE = (6 * 24 + 12) * 3600;
+  // Humility and the shift off it share one `at` (the simulator buys in 0 s); April's stay is long.
+  const ROUTE = leg(
+    [{ at: 1000, egg: 'curiosity' }, { at: FRI, egg: 'humility' }, { at: FRI, egg: 'kindness' }, { at: NOW + 9_000_000, egg: 'humility' }, { at: NOW + 9_000_000 + 18 * 86400, egg: 'resilience' }],
+    NOW + 20_000_000
+  );
+  it('the send-ships tick on: the card plans that visit, from its shift to the next TE, with the tracker\'s own length', () => {
+    const s = humilityStopOf(ROUTE, NOW, 'curiosity', null, { nextTeSeconds: TE });
+    expect(s).toEqual({ arrival: FRI, end: FRI + TE, lengthSeconds: TE, current: false, approximate: false, passThrough: true });
+  });
+  it('a visit of a minute counts too, and the visit must be at least a minute out', () => {
+    const minute = leg([{ at: FRI, egg: 'humility' }, { at: FRI + 60, egg: 'kindness' }], NOW + 20_000_000);
+    expect(humilityStopOf(minute, NOW, 'curiosity', null, { nextTeSeconds: TE })?.passThrough).toBe(true);
+    expect(humilityStopOf(minute, FRI - 30, 'curiosity', null, { nextTeSeconds: TE })?.passThrough).toBeUndefined();
+  });
+  it('the tick off: the pass-through is skipped, as today, and April is the stop', () => {
+    expect(humilityStopOf(ROUTE, NOW, 'curiosity')?.arrival).toBe(NOW + 9_000_000);
+    expect(humilityStopOf(ROUTE, NOW, 'curiosity', null, null)?.arrival).toBe(NOW + 9_000_000);
+  });
+  it('a long stop is unchanged with the tick on', () => {
+    const after = leg([{ at: 1000, egg: 'curiosity' }, { at: NOW + 9_000_000, egg: 'humility' }, { at: NOW + 9_000_000 + 18 * 86400, egg: 'resilience' }], NOW + 20_000_000);
+    expect(humilityStopOf(after, NOW, 'curiosity', null, { nextTeSeconds: TE })).toEqual(humilityStopOf(after, NOW, 'curiosity'));
+  });
+  it('no rate: a zero-length or under-an-hour visit is still the pass-through, with no length', () => {
+    const s = humilityStopOf(ROUTE, NOW, 'curiosity', null, { nextTeSeconds: null });
+    expect(s).toMatchObject({ arrival: FRI, lengthSeconds: 0, passThrough: true });
+  });
+  it('off the route on Humility wins over a later pass-through (the save is on Humility now)', () => {
+    const s = humilityStopOf(ROUTE, NOW, 'humility', { at: NOW - 60, nextTeSeconds: TE }, { nextTeSeconds: TE });
+    expect(s?.offRoute).toBe(true);
+  });
+});

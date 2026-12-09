@@ -58,6 +58,7 @@ import { hashID } from '@/lib/storage/db';
 import { virtueEggOf } from '@/lib/virtueEggs';
 import { progressOf } from '@/lib/planPace';
 import { actionLegOfSummary, humilityStopOf } from '@/lib/humilityStop';
+import { sendShipsOn } from '@/lib/sendShipsSetting';
 import {
   SAVE_EGG_ORDER,
   ascensionFromSave,
@@ -107,7 +108,7 @@ import {
 } from '@/lib/currentAnswer';
 import { pricedWithDays } from '@/lib/pricedWithWords';
 import { eggLines, farmFacts, saveEggCountsOf, saveFarmOf } from '@/lib/farmFacts';
-import { afterShiftLines, afterShiftNote, eggClockLines, eggGoalLines, shiftRates, type EggViewLine } from '@/lib/nextTeEgg';
+import { afterShiftLines, afterShiftNote, eggClockLines, eggGoalLines, eggNextTeSeconds, shiftRates, type EggViewLine } from '@/lib/nextTeEgg';
 import { ascEndLines, planEggGoalLines } from '@/lib/eggGoalTimes';
 import { nextShiftCostAt, plannedShiftsCost } from '@/lib/shiftCost';
 import { soulEggsAfterLine } from '@/lib/soulEggs';
@@ -2077,7 +2078,22 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       ? { at: saveSeconds.value || now.value, nextTeSeconds: eggs.value.find(e => e.current)?.nextInSeconds ?? null }
       : null
   );
-  const humilityStop = computed(() => humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value, saveHumility.value));
+  /** Humility's next TE after a shift there, the number Your eggs gives for it (lib/nextTeEgg.ts `eggNextTeSeconds`), for a
+   *  route visit that passes straight through; given with the send-ships tick on only. */
+  const humilityPass = computed(() =>
+    sendShipsOn.value && hasSave.value && onVirtue.value
+      ? {
+          nextTeSeconds: eggNextTeSeconds({
+            delivered: saveEggCountsOf(raw.value).delivered['humility'] ?? 0,
+            current: false,
+            population: 0,
+            totalTe: teByEgg.value.reduce((a, b) => a + b, 0),
+            rates: fullHabRates.value,
+          }),
+        }
+      : null
+  );
+  const humilityStop = computed(() => humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value, saveHumility.value, humilityPass.value));
   /** NEXT SHIFTS (26 Oct 2026, lib/nextAction.ts `nextShifts`): the next 3 to 5 shifts under the Next step, the
    *  ascension you are in from the simulation, the later ones from the table, ending with a prestige inside the list. */
   const nextShiftLines = computed<NextShiftLine[]>(() =>

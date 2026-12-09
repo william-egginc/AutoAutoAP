@@ -71,8 +71,28 @@ describe('a stop the player is on off the route (Jordan, 9 Dec 2026)', () => {
   });
   it('has its own visit (arrival keys the visit) and useNowPage hands it the save\'s time and next TE', () => {
     expect(src).toContain('offRouteStopLine(');
-    expect(page).toMatch(/humilityStopOf\(actionLegs\.value\[0\] \?\? exactFirstLeg\.value, now\.value, currentEgg\.value, saveHumility\.value\)/);
+    expect(page).toMatch(/humilityStopOf\(actionLegs\.value\[0\] \?\? exactFirstLeg\.value, now\.value, currentEgg\.value, saveHumility\.value, humilityPass\.value\)/);
     expect(page).toContain('nextTeSeconds');
+  });
+});
+
+describe('a route visit that passes through Humility', () => {
+  const PASS = { arrival: Date.UTC(2027, 4, 14, 17, 0) / 1000, end: Date.UTC(2027, 4, 14, 17, 0) / 1000 + (6 * 24 + 12) * 3600, lengthSeconds: (6 * 24 + 12) * 3600, current: false, approximate: false, passThrough: true };
+  it('says the draft line in place of the dates line, with the date and time and the length', async () => {
+    const t = await draw({ stop: PASS });
+    expect(t).toMatch(/Your route reaches Humility on Fri, May 14(, 2027)? at 11:00 AM, then moves straight on\./);
+    expect(t).toContain('about 6d 12h at your save');
+    expect(t).not.toContain(' · ');
+  });
+  it('with no length it ends at the next Humility TE', async () => {
+    const t = await draw({ stop: { ...PASS, end: PASS.arrival, lengthSeconds: 0 } });
+    expect(t).toContain('from then until your next Humility TE.');
+    expect(t).not.toMatch(/undefined|NaN/);
+  });
+  it('the page reads the tick and the Humility next-TE time for it', () => {
+    expect(src).toContain('passThroughStopLine(');
+    expect(page).toContain('sendShipsOn');
+    expect(page).toContain('humilityPass');
   });
 });
 
@@ -92,7 +112,7 @@ describe('where it sits', () => {
     expect(card).toMatch(/v-if="\$slots\.rockets"/);
   });
   it('useNowPage reads the stop off the simulated first ascension', () => {
-    expect(page).toContain('humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value, saveHumility.value)');
+    expect(page).toContain('humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value, saveHumility.value, humilityPass.value)');
     // A followed Fast or Exact run keeps the exact check's legs, for which actionLegs is empty (QA, 23 Nov 2026).
     expect(page).toContain('actionLegOfSummary(');
     // Jordan's shot 1: a followed plan still on the table ("a rough estimate") has no simulated leg; the row shows anyway.

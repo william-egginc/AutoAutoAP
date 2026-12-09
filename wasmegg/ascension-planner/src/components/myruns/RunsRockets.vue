@@ -57,7 +57,7 @@ import AnimatedDots from '@/components/auto/AnimatedDots.vue';
 import { formatDuration } from '@/lib/format';
 import { formatMoment } from '@/lib/clock';
 import { stopDurationText, type HumilityStop } from '@/lib/humilityStop';
-import { offRouteStopLine } from '@/lib/offRouteStopWords';
+import { offRouteStopLine, passThroughStopLine } from '@/lib/offRouteStopWords';
 import { visitForStop } from '@/lib/optimizerStop';
 import { plainError } from '@/lib/plainError';
 import { useHumilityOptimizerStore } from '@/stores/humilityOptimizer';
@@ -88,6 +88,8 @@ const stopLine = computed(() => {
   if (!s) return '';
   // Off the route: the draft words, in place of the dates line (the arrival is the save's, not a planned date).
   if (s.offRoute) return offRouteStopLine(s.lengthSeconds);
+  // The route's visit passes straight through: the draft words, with the visit's day and time (the card's own formatter).
+  if (s.passThrough) return passThroughStopLine(formatMoment(s.arrival * 1000, { zone: props.zone, weekday: true, year: 'auto', at: true }), s.lengthSeconds);
   const at = (t: number) => formatMoment(t * 1000, { zone: props.zone, weekday: true, year: 'auto' });
   const rough = s.approximate ? 'about ' : '';
   return `${s.current ? 'Now on it, until' : at(s.arrival) + ' to'} ${rough}${at(s.end)} · ${rough}${formatDuration(s.lengthSeconds)}`;
