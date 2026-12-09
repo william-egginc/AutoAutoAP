@@ -4,27 +4,69 @@
  * (lib/buildUpTracker.ts `sendShips`), so ticking it never makes the page search again, and nothing under src/search, auto, engine,
  * calculations or workers may import it. A shared ref, so Setup and the tracker read the same one.
  */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+
+import { HUMILITY_MODE_DRAFT, TE_MODE_OFFERED } from './sendShipsWords';
 
 export const SEND_SHIPS_KEY = 'aap.sendShips';
 
-/** On unless this browser remembers off; storage that is blocked or throws reads as on. */
-export function readSendShips(): boolean {
+/**
+ * THE HUMILITY MODE (Jordan, 9 Dec 2026): 'none' (No ships), 'ships' (Ships, then shift) or 'te' (Next TE, then leave). Local only.
+ * The tick above was today's setting: its on is the default and keeps the stay card (the pass-through visit planned to the next
+ * Humility TE), which belongs to 'te'; it migrates to 'te' while that mode is offered and to 'ships' while it is hidden
+ * (TE_MODE_OFFERED). While HUMILITY_MODE_DRAFT is true only the tick is read, so Setup and the behaviour are exactly as before.
+ */
+export type HumilityMode = 'none' | 'ships' | 'te';
+export const HUMILITY_MODE_KEY = 'aap.humilityMode';
+const isMode = (m: unknown): m is HumilityMode => m === 'none' || m === 'ships' || m === 'te';
+
+/** The mode from what this browser remembers: pure. */
+export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean }): HumilityMode {
+  if (o.tickOff && (o.draft || !isMode(o.mode))) return 'none';
+  if (!o.draft && isMode(o.mode)) return o.mode;
+  return o.teOffered ? 'te' : 'ships';
+}
+/** The tracker's "send your ships" line: every mode but none. */
+export const sendShipsOfMode = (m: HumilityMode): boolean => m !== 'none';
+/** The stay card (a pass-through visit planned to the next Humility TE): mode 3's; 'ships' keeps it only while mode 3 is hidden. */
+export const stayCardOfMode = (m: HumilityMode, teOffered: boolean): boolean => m === 'te' || (m === 'ships' && !teOffered);
+
+function readStored(key: string): string | null {
   try {
-    return localStorage.getItem(SEND_SHIPS_KEY) !== '0';
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
   }
 }
+const readTickOff = (): boolean => readStored(SEND_SHIPS_KEY) === '0';
+const readMode = (): HumilityMode =>
+  humilityModeFrom({ mode: readStored(HUMILITY_MODE_KEY), tickOff: readTickOff(), draft: HUMILITY_MODE_DRAFT, teOffered: TE_MODE_OFFERED });
 
-export const sendShipsOn = ref(readSendShips());
+/** On unless this browser remembers off; storage that is blocked or throws reads as on. */
+export function readSendShips(): boolean {
+  return !readTickOff();
+}
+
+export const humilityMode = ref<HumilityMode>(readMode());
+export const sendShipsOn = computed(() => sendShipsOfMode(humilityMode.value));
+/** What useNowPage hands humilityStopOf: whether the stay card (the pass-through visit as a longer stay) is on. */
+export const passThroughCardOn = computed(() => stayCardOfMode(humilityMode.value, TE_MODE_OFFERED));
 
 export function setSendShips(on: boolean): void {
-  sendShipsOn.value = on;
   try {
     if (on) localStorage.removeItem(SEND_SHIPS_KEY);
     else localStorage.setItem(SEND_SHIPS_KEY, '0');
   } catch {
     // a preference for this browser, never a reason to fail
   }
+  humilityMode.value = readMode();
+}
+
+export function setHumilityMode(mode: HumilityMode): void {
+  try {
+    localStorage.setItem(HUMILITY_MODE_KEY, mode);
+  } catch {
+    // as above
+  }
+  humilityMode.value = readMode();
 }

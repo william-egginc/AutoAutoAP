@@ -1,0 +1,82 @@
+/**
+ * THE HUMILITY MODE (Jordan, 9 Dec 2026: "a drop down for either No ships, ONLY ships (then shift), or Next TE and then leave").
+ * Local only, never a search input here (mode 3's route change is a later, separate input). While HUMILITY_MODE_DRAFT is true Setup
+ * shows today's tick and everything behaves as today; today's tick-on (the default) keeps the stay card, which belongs to
+ * "Next TE, then leave" (or to "ships" while that mode is hidden). In 'ships' the rockets card skips pass-throughs.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const store: Record<string, string> = {};
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (k: string) => (k in store ? store[k] : null),
+    setItem: (k: string, v: string) => void (store[k] = v),
+    removeItem: (k: string) => void delete store[k],
+  },
+});
+
+import { HUMILITY_MODE_KEY, humilityMode, humilityModeFrom, passThroughCardOn, sendShipsOfMode, sendShipsOn, setHumilityMode, setSendShips, stayCardOfMode } from './sendShipsSetting';
+import { HUMILITY_MODE_DRAFT } from './sendShipsWords';
+
+describe('humilityModeFrom: the mode from what this browser remembers', () => {
+  it('draft: only the old tick counts; a stored mode is ignored', () => {
+    expect(humilityModeFrom({ mode: 'none', tickOff: false, draft: true, teOffered: true })).toBe('te');
+    expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: true, teOffered: false })).toBe('ships');
+    expect(humilityModeFrom({ mode: 'te', tickOff: true, draft: true, teOffered: true })).toBe('none');
+  });
+  it('not a draft: a stored mode wins, else the old tick migrates (off to none, on to the stay card\'s mode)', () => {
+    expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: false, teOffered: true })).toBe('ships');
+    expect(humilityModeFrom({ mode: 'none', tickOff: false, draft: false, teOffered: true })).toBe('none');
+    expect(humilityModeFrom({ mode: null, tickOff: true, draft: false, teOffered: true })).toBe('none');
+    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: true })).toBe('te');
+    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: false })).toBe('ships');
+    expect(humilityModeFrom({ mode: 'junk', tickOff: false, draft: false, teOffered: true })).toBe('te');
+  });
+});
+
+describe('what each mode does', () => {
+  it('the tracker\'s line is on in every mode but none', () => {
+    expect(sendShipsOfMode('none')).toBe(false);
+    expect(sendShipsOfMode('ships')).toBe(true);
+    expect(sendShipsOfMode('te')).toBe(true);
+  });
+  it('the stay card is mode 3\'s, and ships\' only while mode 3 is hidden', () => {
+    expect(stayCardOfMode('none', true)).toBe(false);
+    expect(stayCardOfMode('te', true)).toBe(true);
+    expect(stayCardOfMode('te', false)).toBe(true);
+    expect(stayCardOfMode('ships', false)).toBe(true);
+  });
+  it('with mode 3 offered, "ships" skips pass-throughs (no card until the solver can plan one launch per slot)', () => {
+    expect(stayCardOfMode('ships', true)).toBe(false);
+  });
+});
+
+describe('the draft switch: until the words are approved Setup and the behaviour are today\'s', () => {
+  it('is a draft now, and the tick drives the mode', () => {
+    expect(HUMILITY_MODE_DRAFT).toBe(true);
+    setSendShips(true);
+    expect(passThroughCardOn.value).toBe(true);
+    expect(sendShipsOn.value).toBe(true);
+    setSendShips(false);
+    expect(passThroughCardOn.value).toBe(false);
+    expect(sendShipsOn.value).toBe(false);
+    setSendShips(true);
+  });
+  it('while a draft the dropdown choice is not read: today\'s tick-on keeps the stay card whatever mode was set', () => {
+    if (HUMILITY_MODE_DRAFT) {
+      setSendShips(true);
+      setHumilityMode('none');
+      expect(store[HUMILITY_MODE_KEY]).toBe('none');
+      expect(humilityMode.value).toBe('te');
+      expect(sendShipsOn.value).toBe(true);
+    }
+  });
+  it('Setup shows the tick while a draft and the dropdown after, and useNowPage reads the card switch', () => {
+    const setup = readFileSync(new URL('../components/auto/YourSetup.vue', import.meta.url), 'utf8');
+    expect(setup).toMatch(/v-if="HUMILITY_MODE_DRAFT"[\s\S]*?data-testid="setup-send-ships"/);
+    expect(setup).toMatch(/v-else[\s\S]*?data-testid="setup-humility-mode"/);
+    const page = readFileSync(new URL('../composables/useNowPage.ts', import.meta.url), 'utf8');
+    expect(page).toMatch(/passThroughOn\(passThroughCardOn\.value\)/);
+  });
+});

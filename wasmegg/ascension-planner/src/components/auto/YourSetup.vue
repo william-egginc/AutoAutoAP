@@ -344,7 +344,7 @@
 
       <!-- SEND YOUR SHIPS (Jordan, 9 Dec 2026: the tracker forgot the launches at the Humility stop): on by default, this browser only, and
            NOT a search input (it changes the tracker's list, never the route; lib/sendShipsSetting.ts). Words lib/sendShipsWords.ts (DRAFT). -->
-      <fieldset class="rounded-xl border border-slate-200 px-4 py-1 min-w-0" data-testid="setup-send-ships">
+      <fieldset v-if="HUMILITY_MODE_DRAFT" class="rounded-xl border border-slate-200 px-4 py-1 min-w-0" data-testid="setup-send-ships">
         <label class="flex min-h-[44px] items-start gap-3 py-1.5 cursor-pointer">
           <input
             id="your-setup-send-ships"
@@ -357,6 +357,21 @@
           <span class="text-body font-bold text-slate-800">{{ SEND_SHIPS_LABEL }}</span>
         </label>
         <p id="your-setup-send-ships-help" class="ml-8 text-body text-slate-600 max-w-prose">{{ SEND_SHIPS_HELP }}</p>
+      </fieldset>
+      <!-- THE HUMILITY MODE (Jordan, 9 Dec 2026): replaces the tick once Words' texts are approved (HUMILITY_MODE_DRAFT); same storage family,
+           local only, not a search input (lib/sendShipsSetting.ts). -->
+      <fieldset v-else class="rounded-xl border border-slate-200 px-4 py-2 min-w-0" data-testid="setup-humility-mode">
+        <label for="your-setup-humility-mode" class="block text-body font-bold text-slate-800">{{ HUMILITY_MODE_LABEL }}</label>
+        <select
+          id="your-setup-humility-mode"
+          class="mt-1 min-h-[44px] w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-body"
+          aria-describedby="your-setup-humility-mode-help"
+          :value="humilityMode"
+          @change="setHumilityMode(($event.target as HTMLSelectElement).value as HumilityMode)"
+        >
+          <option v-for="m in HUMILITY_MODES" :key="m" :value="m">{{ HUMILITY_MODE_OPTIONS[m] }}</option>
+        </select>
+        <p id="your-setup-humility-mode-help" class="mt-1 text-body text-slate-600 max-w-prose">{{ HUMILITY_MODE_HELP[humilityMode] }}</p>
       </fieldset>
 
       <!-- SHARING AND PRIVACY (the simpler page, Jordan 9 Nov 2026, Q3): Help improve the planner and Sharing, with What
@@ -950,8 +965,17 @@ import { SAVE_ONLINE_FOLD_OFF, SAVE_ONLINE_FOLD_ON, SAVE_ONLINE_FOLD_TITLE } fro
 import { SILO_TRICK_HELP, SILO_TRICK_LABEL } from '@/lib/siloTrickWords';
 import { humilityOddsOn, setHumilityOdds } from '@/lib/humilityOddsSetting';
 import { ODDS_SETTING_HELP, ODDS_SETTING_TITLE } from '@/lib/humilityOddsWords';
-import { sendShipsOn, setSendShips } from '@/lib/sendShipsSetting';
-import { SEND_SHIPS_HELP, SEND_SHIPS_LABEL } from '@/lib/sendShipsWords';
+import { humilityMode, sendShipsOn, setHumilityMode, setSendShips, type HumilityMode } from '@/lib/sendShipsSetting';
+import {
+  HUMILITY_MODE_DRAFT,
+  HUMILITY_MODE_HELP,
+  HUMILITY_MODE_LABEL,
+  HUMILITY_MODE_OPTIONS,
+  SEND_SHIPS_HELP,
+  SEND_SHIPS_LABEL,
+} from '@/lib/sendShipsWords';
+
+const HUMILITY_MODES: HumilityMode[] = ['none', 'ships', 'te'];
 
 /** What is remembered and what Reset does, as Reset's title (UX fluff review 2, S3; DRAFT): the line itself is short. */
 const REMEMBERED_TITLE =

@@ -91,7 +91,7 @@ describe('a route visit that passes through Humility', () => {
   });
   it('the page reads the tick and the Humility next-TE time for it', () => {
     expect(src).toContain('passThroughStopLine(');
-    expect(page).toContain('sendShipsOn');
+    expect(page).toContain('passThroughCardOn');
     expect(page).toContain('humilityPass');
   });
 });

@@ -50,6 +50,6 @@ describe('the pass-through case is off while its wording is a draft (orchestrato
   });
   it('useNowPage reads it before handing the pass-through to humilityStopOf', () => {
     const page = readFileSync(new URL('../composables/useNowPage.ts', import.meta.url), 'utf8');
-    expect(page).toMatch(/passThroughOn\(sendShipsOn\.value\)/);
+    expect(page).toMatch(/passThroughOn\(passThroughCardOn\.value\)/);
   });
 });
