@@ -51,16 +51,31 @@ describe('the draft', () => {
   it('the assumptions state the simulation\'s settings from the file, not from memory', () => {
     const lines = W.oddsAssumptions(file).join(' ');
     expect(lines).toContain('300');
-    expect(lines).toContain('3 check-ins a day');
+    expect(lines).toContain('3 times a day');
     expect(lines).toContain('level 30');
     expect(lines).toContain('full');
-    expect(lines).toMatch(/not yet checked|untested/i);
+    expect(lines).toMatch(/not been checked|untested/i);
   });
   it('the stay line says when it is the nearest studied stay and when the stop is beyond them', () => {
     expect(W.oddsStayLine('3d 2h', 3, 2, false, null)).toContain('closest');
     expect(W.oddsStayLine('5d', 5, 5, true, null)).not.toContain('closest');
     expect(W.oddsStayLine('4h', 0.5, 0.5, false, 'short')).toMatch(/shorter/);
     expect(W.oddsStayLine('3 weeks', 10, 10, false, 'long')).toMatch(/longer/);
+  });
+  it('Words pass (9 Dec 2026): plain words, no "study" or "re-run", the heads say what the cells hold, the ship is the player\'s choice', () => {
+    for (const s of all()) expect(s, s).not.toMatch(/\bstudy\b|re-run|\btypically\b/i);
+    expect(W.ODDS_TITLE).toBe('Artifact odds at a Humility stop');
+    expect(W.ODDS_SHIP_LABEL).toBe('Best ship');
+    expect(W.ODDS_T4_HEAD).toBe('Reaches T4');
+    expect(W.ODDS_M_HEAD).toBe('Reaches M');
+    expect(W.oddsShipNote(true)).toContain('Your choice');
+    expect(W.oddsShipNote(false)).toContain('Pick a ship');
+    expect(W.oddsStayLine('3d 2h', 3, 2, false, null)).toBe('Your stop is 3d 2h. The closest length simulated is 2 days.');
+    const lines = W.oddsAssumptions(file);
+    expect(lines[0]).toBe('Each setting was simulated with 300 players. The numbers are shares of them, not promises.');
+    expect(lines.join(' ')).toContain('M means T4 Epic or better');
+    expect(lines.join(' ')).toContain('has not been checked in the game');
+    expect(W.oddsCostLine(file)).toContain('separate simulation of whole ascensions');
   });
   it('the cost line is the 8 Dec re-run\'s, per extra day, and absent when the file has none', () => {
     const line = W.oddsCostLine(file)!;

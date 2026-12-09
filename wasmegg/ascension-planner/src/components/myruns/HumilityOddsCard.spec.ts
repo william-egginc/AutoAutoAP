@@ -31,7 +31,7 @@ describe('the card', () => {
   });
   it('collapsed: its title, the stop\'s length, and a button to show the odds', async () => {
     const t = await draw({ stop: STOP });
-    expect(t).toContain('What a Humility stop typically gets you');
+    expect(t).toContain('Artifact odds at a Humility stop');
     expect(t).toContain('2d 23h');
     expect(t).toContain('Show the odds');
   });
@@ -75,16 +75,16 @@ describe('the body', () => {
   });
   it('says the closest stay when the stop is not a studied one', async () => {
     const t = await drawBody({ ship: 'bcr', stayDays: 3 });
-    expect(t).toContain('closest stay in the study is 2 days');
+    expect(t).toContain('closest length simulated is 2 days');
   });
   it('states its assumptions, from the file', async () => {
     const t = await drawBody({ ship: 'bcr', stayDays: 5 });
     expect(t).toContain('300 players');
-    expect(t).toContain('3 check-ins a day');
-    expect(t).toContain('not yet checked in the game');
+    expect(t).toContain('3 times a day');
+    expect(t).toContain('has not been checked in the game');
   });
-  it('says the cost of staying, from the 8 Dec re-run', async () => {
-    expect(await drawBody({ ship: 'bcr', stayDays: 5 })).toContain('0.45 days at the finish');
+  it('says the cost of staying, from the 8 Dec simulation of whole ascensions', async () => {
+    expect(await drawBody({ ship: 'bcr', stayDays: 5 })).toContain('delays the finish by about 0.45 days for an active player');
   });
   it('a cell the file does not have reads "no estimate", never 0%', async () => {
     const holed = JSON.parse(JSON.stringify(file));
@@ -94,7 +94,7 @@ describe('the body', () => {
   });
   it('with no ship yet it asks for one, and shows no numbers', async () => {
     const t = await drawBody({ ship: null, stayDays: 5 });
-    expect(t).toContain('Pick the biggest ship you can fly');
+    expect(t).toContain('Pick a ship to see its odds');
     expect(t).not.toContain('Necklace');
   });
   it('Chicken One shows 0% (the study: it stops at T3), not "no estimate"', async () => {

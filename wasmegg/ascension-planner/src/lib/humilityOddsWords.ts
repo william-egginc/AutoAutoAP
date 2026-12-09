@@ -7,14 +7,14 @@ import type { OddsFile, OddsPiece } from './humilityOdds';
 
 export const HUMILITY_ODDS_DRAFT = true;
 
-export const ODDS_TITLE = 'What a Humility stop typically gets you';
+export const ODDS_TITLE = 'Artifact odds at a Humility stop';
 export const ODDS_OPEN = 'Show the odds';
 export const ODDS_HIDE = 'Hide';
-export const ODDS_SHIP_LABEL = 'Your best ship';
+export const ODDS_SHIP_LABEL = 'Best ship';
 export const ODDS_PICK_SHIP = 'Pick your ship';
 export const ODDS_NO_ESTIMATE = 'no estimate';
-export const ODDS_T4_HEAD = 'Any T4';
-export const ODDS_M_HEAD = 'M level';
+export const ODDS_T4_HEAD = 'Reaches T4';
+export const ODDS_M_HEAD = 'Reaches M';
 export const ODDS_LOAD_SAVE = 'Load my save';
 
 export const ODDS_PIECE_NAMES: Record<OddsPiece, string> = {
@@ -49,32 +49,32 @@ export function oddsCollapsedLine(stayText: string, shipName: string | null): st
 /** Under the ship choice. */
 export function oddsShipNote(fromSave: boolean): string {
   return fromSave
-    ? 'Picked from the biggest ship your save has launched. Change it if you can fly a bigger one.'
-    : 'Pick the biggest ship you can fly. Load your save to have it picked for you.';
+    ? 'Filled in from the biggest ship your save has launched. Your choice: change it to see another ship.'
+    : 'Pick a ship to see its odds. Load your save to have the biggest ship you have launched filled in.';
 }
 
 /** Which stay the numbers are for: 'Your stop is 3d 2h; the closest stay in the study is 2 days.' */
 export function oddsStayLine(stopText: string, _stopDays: number, studiedDays: number, exact: boolean, beyond: 'short' | 'long' | null): string {
   const studied = `${studiedDays} ${studiedDays === 1 ? 'day' : 'days'}`;
-  if (beyond === 'short') return `Your stop is ${stopText}, shorter than any in the study; these are for ${studied}.`;
-  if (beyond === 'long') return `Your stop is ${stopText}, longer than any in the study; these are for ${studied}.`;
-  return exact ? `Your stop is ${studied}.` : `Your stop is ${stopText}; the closest stay in the study is ${studied}.`;
+  if (beyond === 'short') return `Your stop is ${stopText}, shorter than any length simulated. These numbers are for ${studied}.`;
+  if (beyond === 'long') return `Your stop is ${stopText}, longer than any length simulated. These numbers are for ${studied}.`;
+  return exact ? `Your stop is ${studied}.` : `Your stop is ${stopText}. The closest length simulated is ${studied}.`;
 }
 
 /** The simulation's settings, from the file. */
 export function oddsAssumptions(file: OddsFile): string[] {
   const a = file.assumptions;
   return [
-    `A simulation of ${a.players} players for each setting, not a promise.`,
-    `${a.checkInsPerDay} check-ins a day, crafting level ${a.craftingLevel}, a ${a.tank.startsWith('full') ? 'full fuel tank' : a.tank} at every stop.`,
-    'Launches are spread over all ten kinds, Path crafts only, the piece furthest behind crafted first.',
-    'M level: T4 Epic or better (Rare for the ankh); for stones, enough T4 for the full upgrade.',
-    'Your ship is the same at every stop; a real player moves up as Humility pays.',
-    'Ships still flying when you leave land at the next stop: not yet checked in the game.',
+    `Each setting was simulated with ${a.players} players. The numbers are shares of them, not promises.`,
+    `Players check in ${a.checkInsPerDay} times a day, have crafting level ${a.craftingLevel} and arrive with a ${a.tank.startsWith('full') ? 'full fuel tank' : a.tank} at every stop.`,
+    'Launches are spread over all ten kinds of artifact. Only Path crafts are counted, and the piece furthest behind is crafted first.',
+    'M means T4 Epic or better (T4 Rare for the ankh). For stones, M means enough T4 stones for the full upgrade.',
+    'The same ship is used at every stop. In the game, players can move up to a bigger ship as Humility pays.',
+    'Ships still flying when a player leaves are counted at the next stop. This has not been checked in the game.',
   ];
 }
 
-/** The cost of staying, per extra day, from the file's 8 Dec re-run; null without it. */
+/** The cost of staying, per extra day, from the file's 8 Dec simulation of whole ascensions; null without it. */
 export function oddsCostLine(file: OddsFile): string | null {
   const row = file.cost && Object.values(file.cost)[0];
   if (!row || !row['2'] || !row['10']) return null;
@@ -83,5 +83,5 @@ export function oddsCostLine(file: OddsFile): string | null {
   const active = (row['10'][0] - row['2'][0]) / days;
   const away = (row['10'][1] - row['2'][1]) / days;
   const unit = (n: number) => `${num(n)} ${num(n) === '1' ? 'day' : 'days'}`;
-  return `Each extra day on Humility costs about ${unit(active)} at the finish if you are active, about ${unit(away)} if you are away (8 Dec 2026 re-run).`;
+  return `In a separate simulation of whole ascensions, each extra day on Humility delays the finish by about ${unit(active)} for an active player and about ${unit(away)} for one who is away.`;
 }
