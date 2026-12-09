@@ -11,13 +11,13 @@ import { renderToString } from 'vue/server-renderer';
 import { renderHtml, textWithDots as textOf } from '@/test/renderComponent';
 import BuildUpTracker from './BuildUpTracker.vue';
 import { buildUpTracker, dayView, lineText, trackerSummary } from '@/lib/buildUpTracker';
-import { fixturePlan, HOURS, mt, ZONE } from '@/lib/buildUpTracker.fixture';
+import { fixturePlan, HOURS, mt, NO_BUY_TIME, ZONE } from '@/lib/buildUpTracker.fixture';
 import { boughtFromSave, effectiveTicks, farmOfStart, type SaveFarm } from '@/lib/buildUpBought';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
 
 const NOW = mt(10, 30, 12, 10);
 const plan = fixturePlan();
-const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
+const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, ...NO_BUY_TIME });
 
 function props(state: TrackerState, over: Record<string, unknown> = {}) {
   const ticks = new Set<string>();

@@ -2,8 +2,8 @@
  * THE TRACKER PACKAGE (Jordan, 6 Dec 2026, from notes/review-research-buying-2026-12-06.md): buying takes time, and the
  * last minutes of a sale are protected.
  *
- *  1. BUYING TIME. A check-in lasts BUY_SECONDS_PER_LEVEL (0.5 s, research levels only) per level it buys (+ BUY_SECONDS_PER_NAME,
- *     0, per name). The 60 s gap starts when the buying ENDS; "offline N" counts from there; later check-ins move later. At an
+ *  1. BUYING TIME. A check-in lasts BUY_SECONDS_PER_LEVEL per level it buys (+ BUY_SECONDS_PER_NAME per name, and the other kinds'
+ *     times: buildUpTracker.buytime.spec.ts; here the mechanism runs on its own numbers, half a second a level and nothing else). The 60 s gap starts when the buying ENDS; "offline N" counts from there; later check-ins move later. At an
  *     hours boundary a check-in starts only when awake and is let finish. A buy inside a sale that would fall in the previous
  *     check-in's buying joins it (no two check-ins at once). The sale-end tight test uses the check-in's END.
  *  2. SALE-END PROTECTION. TIGHT_SALE_SECONDS = 30 min. In a tight check-in the sale-priced names go first (ahead of game order)
@@ -20,7 +20,7 @@ import {
   researchParts,
   type TrackerResult,
 } from './buildUpTracker';
-import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
+import { HOURS, mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import { SALE_TIGHT_TAG, tightSaleWords } from './buildUpWords';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -28,27 +28,27 @@ const NOW = mt(10, 29, 12, 0);
 const buy = (t: number, id: string, label: string, from: number, to: number): BuildUpAction => ({ t, kind: 'research', label, id, fromLevel: from, level: to });
 /** The mechanism is specced with explicit numbers (half a second a level, nothing a name), so it holds whatever the calibration
  *  is; the defaults are pinned on their own below. */
-const MECH = { buySecondsPerLevel: 0.5, buySecondsPerName: 0 };
+const MECH = { ...NO_BUY_TIME, buySecondsPerLevel: 0.5 };
 const run = (actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult =>
   buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...MECH, ...over });
 const at = (r: TrackerResult) => r.checkIns.map(c => c.at);
 
 describe('buying time', () => {
-  it('measured on a phone (6 Dec 2026): 0.03 s a level (the hold repeats), 2 s a name (find, scroll, start the hold)', () => {
-    expect(BUY_SECONDS_PER_LEVEL).toBe(0.03);
-    expect(BUY_SECONDS_PER_NAME).toBe(2);
+  it('measured on a played-through ascension (8 Dec 2026): a level every 1/65 s, 1.4 s a name (the rest: buildUpTracker.buytime.spec.ts)', () => {
+    expect(BUY_SECONDS_PER_LEVEL).toBeCloseTo(1 / 65, 10);
+    expect(BUY_SECONDS_PER_NAME).toBe(1.4);
   });
-  it('the defaults: a C1-sized check-in (30 names, 1,418 levels) takes about 1.7 minutes, not 12', () => {
+  it('the defaults: a C1-sized check-in (30 names, 1,418 levels) takes about 1.1 minutes', () => {
     const items = Array.from({ length: 30 }, (_, i) => buy(mt(10, 29, 12, 0), `zz_id_${i}`, `Name ${i}`, 0, i < 29 ? 47 : 55));
     const levels = items.reduce((n, a) => n + ((a.level ?? 0) - (a.fromLevel ?? 0)), 0);
     expect(levels).toBe(1418);
     const next = buy(mt(10, 29, 12, 20), 'zz_after', 'After', 0, 1);
     const r = buildUpTracker({ actions: [...items, next], zone: ZONE, hours: null, now: NOW });
-    // 30 names x 2 s + 1,418 levels x 0.03 s = 102.54 s; the next check-in is 60 s after that, at most (planned 20 minutes later).
-    expect(buySeconds(items, BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME)).toBeCloseTo(102.54, 2);
+    // 1.5 s to open Research + 30 names x 1.4 s + 1,418 levels / 65 = 65.3 s; the next check-in is 60 s after that at most (planned 20 minutes later).
+    expect(buySeconds(items, BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME)).toBeCloseTo(1.5 + 42 + 1418 / 65, 2);
     expect(at(r)).toEqual([mt(10, 29, 12, 0), mt(10, 29, 12, 20)]);
     const dense = buildUpTracker({ actions: [...items, buy(mt(10, 29, 12, 1), 'zz_after', 'After', 0, 1)], zone: ZONE, hours: null, now: NOW });
-    expect(at(dense)[1] - at(dense)[0]).toBeCloseTo(102.54 + 60, 1);
+    expect(at(dense)[1] - at(dense)[0]).toBeCloseTo(1.5 + 42 + 1418 / 65 + 60, 1);
   });
   const T0 = mt(10, 29, 12, 0, 0);
   const a120 = buy(T0, 'comfy_nests', 'Comfortable Nests', 0, 120); // 120 levels = 60 s

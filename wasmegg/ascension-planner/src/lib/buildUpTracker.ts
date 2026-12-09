@@ -76,14 +76,54 @@ export { CHEAP_SWEEP_MARK };
 
 /** The minimum gap between check-ins, seconds: offline time, counted from the END of a check-in's buying. */
 export const CHECK_IN_GAP = 60;
-/** What buying takes a person, measured on Jordan's co-op through iPhone Mirroring (6 Dec 2026, notes/aaap-research-2026-12-06/
- *  REPORT.md): one tap buys one level, but press-and-hold REPEATS fast (a 1.5 s hold took Comfortable Nests from x1 to x50, a
- *  0.5 s hold bought 28 levels), so a level costs the repeat rate, 0.03 s; and each research line costs finding it, scrolling
- *  (rows are about 51 pt, about 5 to a screen, scrolling 1:1) and starting the hold, 2 s. Research levels only: nothing else
- *  costs time here. Both are to be calibrated from Jordan's recordings. The simulator buys in 0 s, so the route's dates do not
- *  move: only the check-in times do. */
-export const BUY_SECONDS_PER_LEVEL = 0.03;
-export const BUY_SECONDS_PER_NAME = 2;
+/** What buying takes a person, recalibrated 8 Dec 2026 from the game-hands replay of a full fresh ascension (notes/aaap-sync-2026-12-08/V1.md:
+ *  every phase of the plan's buy list on a contract farm, human estimates per phase, checked against the saves). Before (6 Dec,
+ *  Jordan's co-op through iPhone Mirroring) it charged research only: 2 s a line and 0.03 s a level. Now:
+ *   - RESEARCH, fitted on 746 s over 183 check-in sittings, 312 lines and 1,896 levels: 1.5 s to open and close Research (once per
+ *     check-in that buys research), 1.4 s a line to find it, and a level every 1/65 s (a hold buys 65 to 72 levels a second; a
+ *     one-line check-in is about 3 s).
+ *   - VEHICLES: a hire 3 s, an upgrade 1.5 s. TRAIN CARS: 0.4 s a car and 1.4 s a train row (K2: 51 cars about 45 s; K3: 17 cars about 30 s).
+ *   - HABS 4.5 s a lot. SILOS 3 s to open the screen and 0.8 s a silo.
+ *   - SET SWAPS 8 s an item switched on or off, for a person who knows where the items are: a swap is taken as 6 (3 off and 3 on,
+ *     H1 about 50 s). The set's contents are not in the plan, so the count is fixed (`SET_SWAP_ITEMS`).
+ *   - SHIFTS are not measured on virtue: 0.
+ *  The simulator buys in 0 s, so the route's dates do not move: only the check-in times do. */
+export const BUY_SECONDS_PER_LEVEL = 1 / 65;
+export const BUY_SECONDS_PER_NAME = 1.4;
+export const BUY_SECONDS_PER_CHECK_IN = 1.5;
+export const BUY_SECONDS_VEHICLE_HIRE = 3;
+export const BUY_SECONDS_VEHICLE_UPGRADE = 1.5;
+export const BUY_SECONDS_TRAIN_CAR = 0.4;
+export const BUY_SECONDS_TRAIN_ROW = 1.4;
+export const BUY_SECONDS_HAB = 4.5;
+export const BUY_SECONDS_SILO_OPEN = 3;
+export const BUY_SECONDS_SILO = 0.8;
+export const BUY_SECONDS_SET_ITEM = 8;
+export const SET_SWAP_ITEMS = 6;
+
+/** The buying times other than research's, one object so specs can set them (`TrackerInput.buyRates`). */
+export interface BuyRates {
+  checkIn: number;
+  vehicleHire: number;
+  vehicleUpgrade: number;
+  trainCar: number;
+  trainRow: number;
+  hab: number;
+  siloOpen: number;
+  silo: number;
+  setItem: number;
+}
+export const BUY_RATES: BuyRates = {
+  checkIn: BUY_SECONDS_PER_CHECK_IN,
+  vehicleHire: BUY_SECONDS_VEHICLE_HIRE,
+  vehicleUpgrade: BUY_SECONDS_VEHICLE_UPGRADE,
+  trainCar: BUY_SECONDS_TRAIN_CAR,
+  trainRow: BUY_SECONDS_TRAIN_ROW,
+  hab: BUY_SECONDS_HAB,
+  siloOpen: BUY_SECONDS_SILO_OPEN,
+  silo: BUY_SECONDS_SILO,
+  setItem: BUY_SECONDS_SET_ITEM,
+};
 /** Silo cushion before the 2x return (the oracle's 45 min). */
 export const SILO_CUSHION = 45 * 60;
 
@@ -182,6 +222,8 @@ export interface TrackerInput {
   /** Specs: another buying time per research level / per name (BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME). */
   buySecondsPerLevel?: number;
   buySecondsPerName?: number;
+  /** Specs: other buying times for everything but research (BUY_RATES). */
+  buyRates?: Partial<BuyRates>;
   /** How many sales the plan's Smart Buy looks ahead to (BuildUpPlan.saleCount); null: not carried. */
   saleCount?: number | null;
   /** The plan's variant (BuildUpPlan.variantKey): the sale count when `saleCount` is not carried. */
@@ -378,17 +420,88 @@ export function tightTail(l: Pick<TrackerLine, 'tight'>): string {
   return l.tight?.length && l.tight.every(Boolean) ? SALE_TIGHT_MARK : '';
 }
 
-/** Seconds a group of buys takes a person: research levels (a range counts every level) and names. */
-export function buySeconds(items: readonly BuildUpAction[], perLevel: number, perName: number): number {
+/** What the plan knows that one check-in's buys can't say alone: the vehicle buys that are hires (the slot's first in the plan)
+ *  and the first action of each set swap the player does (after a shift, on Humility: `checkInLines`' rule). */
+export interface BuyContext {
+  hires?: ReadonlySet<BuildUpAction>;
+  swaps?: ReadonlySet<BuildUpAction>;
+}
+
+/** Seconds a group of buys takes a person: research (levels, names, 1.5 s once for the check-in), then every other kind at its rate. */
+export function buySeconds(
+  items: readonly BuildUpAction[],
+  perLevel: number,
+  perName: number,
+  rates: BuyRates = BUY_RATES,
+  ctx: BuyContext = {}
+): number {
   let levels = 0;
   const names = new Set<string>();
+  const hired = new Set<number>();
+  const upgraded = new Set<number>();
+  const carsBy = new Map<number, number>();
+  let habs = 0;
+  let silos = 0;
+  let swaps = 0;
   for (const a of items) {
-    if (a.kind !== 'research') continue;
-    const to = a.level ?? 0;
-    levels += Math.max(1, to - (a.fromLevel ?? to - 1));
-    names.add(a.id ?? a.label);
+    if (a.kind === 'research') {
+      const to = a.level ?? 0;
+      levels += Math.max(1, to - (a.fromLevel ?? to - 1));
+      names.add(a.id ?? a.label);
+    } else if (a.kind === 'vehicle') {
+      (ctx.hires?.has(a) ? hired : upgraded).add(a.slot ?? 0);
+    } else if (a.kind === 'trainCar') {
+      const slot = a.slot ?? 0;
+      carsBy.set(slot, (carsBy.get(slot) ?? 0) + Math.max(1, (a.level ?? 0) - (a.fromLevel ?? (a.level ?? 1) - 1)));
+    } else if (a.kind === 'hab') habs++;
+    else if (a.kind === 'silo') silos += Math.max(1, (a.count ?? 0) - (a.fromLevel ?? (a.count ?? 1) - 1));
+    else if (a.kind === 'artifactSet' && ctx.swaps?.has(a)) swaps++;
   }
-  return levels * perLevel + names.size * perName;
+  // The engine climbs vehicle tiers one buy at a time; the player buys the last one straight away: a slot hired in this check-in is one hire.
+  for (const s of hired) upgraded.delete(s);
+  let cars = 0;
+  for (const n of carsBy.values()) cars += n;
+  return (
+    (names.size ? rates.checkIn : 0) +
+    levels * perLevel +
+    names.size * perName +
+    hired.size * rates.vehicleHire +
+    upgraded.size * rates.vehicleUpgrade +
+    cars * rates.trainCar +
+    carsBy.size * rates.trainRow +
+    habs * rates.hab +
+    (silos ? rates.siloOpen + silos * rates.silo : 0) +
+    swaps * SET_SWAP_ITEMS * rates.setItem
+  );
+}
+
+/** The plan's hires and swaps (`BuyContext`): a vehicle buy is a hire when it is its slot's first; a run of set actions is a swap when
+ *  a shift came before it and the egg was Humility (a swap before any shift is the starting set, free; anywhere else it is left out). */
+export function buyContext(actions: readonly BuildUpAction[]): Required<BuyContext> {
+  const hires = new Set<BuildUpAction>();
+  const swaps = new Set<BuildUpAction>();
+  const slots = new Set<number>();
+  let egg = '';
+  let shifted = false;
+  let inRun = false;
+  for (const a of actions) {
+    if (a.kind === 'artifactSet') {
+      if (!inRun && shifted && egg === 'humility') swaps.add(a);
+      inRun = true;
+      continue;
+    }
+    if (!PLAYER_KINDS.has(a.kind)) continue;
+    inRun = false;
+    if (a.kind === 'vehicle') {
+      const slot = a.slot ?? 0;
+      if (!slots.has(slot)) hires.add(a);
+      slots.add(slot);
+    } else if (a.kind === 'shift') {
+      shifted = true;
+      egg = a.id ?? egg;
+    } else if (a.kind === 'prestige') egg = a.id ?? 'curiosity';
+  }
+  return { hires, swaps };
 }
 
 /**
@@ -554,11 +667,11 @@ function regroup(
   dues: Due[],
   gap: number,
   hours: Availability | null,
-  buy: { perLevel: number; perName: number }
+  buy: { perLevel: number; perName: number; rates: BuyRates; ctx: BuyContext }
 ): Group[] {
   const awake = (t: number) => (hours ? nextAvailable(t, hours) : t);
   const groups: Group[] = [];
-  const endOf = (g: Group) => g.at + buySeconds(g.items, buy.perLevel, buy.perName);
+  const endOf = (g: Group) => g.at + buySeconds(g.items, buy.perLevel, buy.perName, buy.rates, buy.ctx);
   for (const { a, due } of dues) {
     const cur = groups[groups.length - 1];
     if (cur && due <= cur.at) {
@@ -811,7 +924,12 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
   const gap = input.gapSeconds ?? CHECK_IN_GAP;
   const hours = isConstrained(input.hours) ? input.hours : null;
   const actions = buildPart(input.actions);
-  const buy = { perLevel: input.buySecondsPerLevel ?? BUY_SECONDS_PER_LEVEL, perName: input.buySecondsPerName ?? BUY_SECONDS_PER_NAME };
+  const buy = {
+    perLevel: input.buySecondsPerLevel ?? BUY_SECONDS_PER_LEVEL,
+    perName: input.buySecondsPerName ?? BUY_SECONDS_PER_NAME,
+    rates: { ...BUY_RATES, ...input.buyRates },
+    ctx: buyContext(actions),
+  };
   const groups = regroup(dueActions(actions), gap, hours, buy);
 
   // Names two research items share (the tier tells them apart).

@@ -21,7 +21,7 @@ import {
   clock12,
   type TrackerResult,
 } from './buildUpTracker';
-import { fixtureActions, fixturePlan, HOURS, mt, ZONE } from './buildUpTracker.fixture';
+import { fixtureActions, fixturePlan, HOURS, mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
 const NOW = mt(10, 30, 12, 10);
@@ -36,6 +36,7 @@ function run(over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerR
     startSilos: p.start?.siloCount,
     startEgg: p.start?.egg,
     now: NOW,
+    ...NO_BUY_TIME, // the oracle's FORMAT is pinned here; the buying times have their own spec (buildUpTracker.buytime.spec.ts)
     ...over,
   });
 }
