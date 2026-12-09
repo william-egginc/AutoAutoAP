@@ -128,6 +128,8 @@
         <!-- The optimizer at the Humility stop, read-only, right under Next step (myruns/RunsRockets.vue). -->
         <template #rockets>
           <RunsRockets :stop="page.humilityStop.value" :now="page.now.value" :zone="page.zone.value" />
+          <!-- What a typical player holds after 1, 2 and 6 stops of this length (myruns/HumilityOddsCard.vue; draft words). -->
+          <HumilityOddsCard :stop="page.humilityStop.value" :zone="page.zone.value" />
         </template>
         <template #buildUp>
           <BuildUpTracker
@@ -432,6 +434,7 @@ import { useMinuteClock } from '@/composables/useMinuteClock';
 import { useAutoSaveStrip } from '@/composables/useAutoSaveStrip';
 import RightNowCard from './myruns/RightNowCard.vue';
 import RunsRockets from './myruns/RunsRockets.vue';
+import HumilityOddsCard from './myruns/HumilityOddsCard.vue';
 import YourEggs from './myruns/YourEggs.vue';
 import SoulEggWarning from './SoulEggWarning.vue';
 import SavedTile from './myruns/SavedTile.vue';
