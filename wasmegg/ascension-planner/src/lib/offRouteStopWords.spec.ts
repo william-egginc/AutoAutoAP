@@ -34,8 +34,8 @@ describe('passThroughStopLine (Words\' draft, with Jordan)', () => {
       expect(t).toBe("Your route reaches Humility on Fri, Dec 11 at 10:00 AM, then moves straight on. This plans a longer stay, from then until your next Humility TE.");
     }
   });
-  it('is still a draft until Jordan approves it', () => {
-    expect(PASS_THROUGH_STOP_DRAFT).toBe(true);
+  it('is approved (Jordan, 9 Dec 2026), no longer a draft', () => {
+    expect(PASS_THROUGH_STOP_DRAFT).toBe(false);
   });
 });
 
@@ -44,8 +44,9 @@ describe('the pass-through case is off while its wording is a draft (orchestrato
     expect(passThroughOn(false)).toBe(false);
     expect(passThroughOn(true)).toBe(!PASS_THROUGH_STOP_DRAFT);
   });
-  it('with the flag true it is off even with the tick on', () => {
-    if (PASS_THROUGH_STOP_DRAFT) expect(passThroughOn(true)).toBe(false);
+  it('with the flag false and the tick on the case is on; with the tick off it is off', () => {
+    expect(passThroughOn(true)).toBe(true);
+    expect(passThroughOn(false)).toBe(false);
   });
   it('useNowPage reads it before handing the pass-through to humilityStopOf', () => {
     const page = readFileSync(new URL('../composables/useNowPage.ts', import.meta.url), 'utf8');

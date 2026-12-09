@@ -15,8 +15,8 @@ export function offRouteStopLine(lengthSeconds: number): string {
   return text ? `${LEAD}, about ${text} at your save's rate (an estimate).` : `${LEAD}.`;
 }
 
-/** True until the orchestrator relays Jordan's OK on the pass-through wording (Words' draft, 9 Dec 2026). */
-export const PASS_THROUGH_STOP_DRAFT = true;
+/** Jordan OK'd the pass-through wording (9 Dec 2026, about 2:56 PM). */
+export const PASS_THROUGH_STOP_DRAFT = false;
 
 /** `when` is the visit's day and time in the browser's format ("Fri, Dec 11 at 10:00 AM"); the length as above. */
 export function passThroughStopLine(when: string, lengthSeconds: number): string {

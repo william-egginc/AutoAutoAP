@@ -154,8 +154,9 @@ export const SALE_TIGHT_MARK = ` (${SALE_TIGHT_TAG})`;
 export const tightSaleWords = (time: string): string =>
   `Tight: the sale ends at ${time}. Buy the marked ones first: after that they cost 3.3 times as much.`;
 export const DATE_TIGHT_NOTE = 'This date needs the sale buys above. If you miss them, it moves later.';
-/** The footnote's new second sentence (Words' F1, 6 Dec 2026, placeholder): buying takes a little time, about 2 s a research. */
-export const BUY_TIME_NOTE = 'Times include a couple of seconds for each research you buy.';
+/** The footnote's second sentence (Words' F1; Jordan OK'd this text 9 Dec 2026): buying takes a little time, for every kind of buy and the set swap. */
+export const BUY_TIME_NOTE =
+  'Times include a little time for each thing you buy, such as research, habs, vehicles and silos, and for each artifact set swap.';
 
 /** THE "DUE NOW" BATCH (6 Dec 2026; Words' draft 1b + sub-line s1, placeholders): overdue research check-ins joined into one list. */
 export const dueNowWords = (n: number): string => `Due now (${n} check-in${n === 1 ? '' : 's'}): buy each of these once, top to bottom`;
