@@ -96,6 +96,13 @@ describe('a route visit that passes through Humility', () => {
   });
 });
 
+describe('an off-route stop with no settings of its own starts from the stay\'s pass-through visit', () => {
+  it('RunsRockets tries the carry before seeding the days, only for an off-route stop', () => {
+    expect(src).toMatch(/props\.stop\.offRoute && store\.carryFromStay\(c\.visit, props\.stop\.arrival\)/);
+    expect(src.indexOf('carryFromStay(')).toBeLessThan(src.indexOf('stopDurationText(left)'));
+  });
+});
+
 describe('where it sits', () => {
   it('MyRunsView passes it into Right now\'s rockets slot, with the stop and the minute clock', () => {
     expect(view).toMatch(/<template #rockets>\s*(?:<!--[\s\S]*?-->\s*)?<RunsRockets[^>]*:stop="page\.humilityStop\.value"/);

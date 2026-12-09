@@ -103,6 +103,27 @@ export const useHumilityOptimizerStore = defineStore('humilityOptimizer', () => 
   }
 
   /**
+   * An off-route Humility stop (a save on Humility, the route elsewhere) starts from the settings of the route's pass-through
+   * visit of the same stay, if that visit began up to 24 h before the save: Jordan plans on the pass-through card before the
+   * stay, then loads a Humility save, where the visit id (keyed by the save's time) is new. Copies ALL its settings, once,
+   * and only for a visit with none of its own; the nearest earlier visit wins. True when it copied.
+   */
+  function carryFromStay(visit: HumilityVisit, saveAt: number): boolean {
+    if (hasSettings(visit)) return false;
+    let best: { at: number; id: string } | null = null;
+    for (const id of Object.keys(persisted.value.visits)) {
+      const m = /^myruns-humility-(\d+(?:\.\d+)?)$/.exec(id);
+      if (!m || id === visit.visitId) continue;
+      const at = Number(m[1]);
+      if (at > saveAt || at < saveAt - 86400) continue;
+      if (!best || at > best.at) best = { at, id };
+    }
+    if (!best) return false;
+    update(visit, { ...persisted.value.visits[best.id] });
+    return true;
+  }
+
+  /**
    * Gives the visit its own copy of the settings it is showing. Called once a question is posed for it,
    * so that what it was solved for stays put when another visit's choices move the template.
    */
@@ -189,6 +210,7 @@ export const useHumilityOptimizerStore = defineStore('humilityOptimizer', () => 
     saveError,
     loadSave,
     hasSettings,
+    carryFromStay,
     playerSavedAt,
     outNow,
     solved,

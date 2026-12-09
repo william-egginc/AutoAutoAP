@@ -103,6 +103,8 @@ watch(
   c => {
     if (!c || !props.stop || !open.value) return;
     if (!store.hasSettings(c.visit)) {
+      // Off the route, after planning on the pass-through card: the same stay's settings come across, the days as typed.
+      if (props.stop.offRoute && store.carryFromStay(c.visit, props.stop.arrival)) return;
       const left = props.stop.end - Math.max(openedAt.value || props.now, props.stop.arrival);
       store.update(c.visit, { duration: stopDurationText(left) });
     }
