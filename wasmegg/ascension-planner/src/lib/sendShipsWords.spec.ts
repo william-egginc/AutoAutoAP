@@ -8,9 +8,9 @@ import { HUMILITY_SHIPS_DRAFT, SEND_SHIPS_HELP, SEND_SHIPS_LABEL, sendShipsLine 
 
 const all = [sendShipsLine(3), sendShipsLine(1), SEND_SHIPS_LABEL, SEND_SHIPS_HELP];
 
-describe('the draft', () => {
-  it('says it is a draft', () => {
-    expect(HUMILITY_SHIPS_DRAFT).toBe(true);
+describe('the words', () => {
+  it('are approved (Jordan, 9 Dec 2026), no longer a draft', () => {
+    expect(HUMILITY_SHIPS_DRAFT).toBe(false);
   });
   it('the line says the launches, singular and plural', () => {
     expect(sendShipsLine(3)).toBe('send your ships (3 launches)');

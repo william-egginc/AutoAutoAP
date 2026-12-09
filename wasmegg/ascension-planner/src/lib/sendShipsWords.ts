@@ -1,10 +1,10 @@
 /**
- * THE "SEND YOUR SHIPS" WORDS (9 Dec 2026). A DRAFT for Words, then Jordan: HUMILITY_SHIPS_DRAFT stays true until both have seen them.
+ * THE "SEND YOUR SHIPS" WORDS (9 Dec 2026). Words drafted them and Jordan approved them (9 Dec 2026), so HUMILITY_SHIPS_DRAFT is false.
  * Three strings: the tracker line at a Humility stop, and the Setup row's label and note. They say what the line is and that the time
  * on it is an estimate; they never say what to launch. Words-only file: the result-code hash leaves it out (lib/resultCodeHash.ts
  * `isWordingOnly`).
  */
-export const HUMILITY_SHIPS_DRAFT = true;
+export const HUMILITY_SHIPS_DRAFT = false;
 
 /** The tracker line, at each Humility stop, after the set swap: 'send your ships (3 launches)'. */
 export function sendShipsLine(launches: number): string {
