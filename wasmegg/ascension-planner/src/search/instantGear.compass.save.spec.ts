@@ -20,7 +20,7 @@ import '../../scripts/node-shims';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { markRaw } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { resolveColleggtibleContracts } from 'lib';
@@ -42,10 +42,16 @@ const MAXED = join(TOOLS, 'fixtures/maxed-v2-k3.json');
 const ENTRIES = join(TOOLS, 'fixtures/iron-and-4f2e-entries.json');
 
 describe.skipIf(![A, B, ENTRY, MAXED, ENTRIES].every(existsSync) || !process.env.AAP_SLOW_SPECS)('Iron’s table, the compass (saves A and B)', () => {
-  const entry = JSON.parse(readFileSync(ENTRY, 'utf8'));
-  const iron = { ...entry.formGHeader, from: entry.from, to: entry.to, simVersion: 'x' } as unknown as TableHeader;
-  const mh = JSON.parse(readFileSync(MAXED, 'utf8'));
-  const maxed = { ...mh, k3: { ...mh.k3, peak: 3.3e12 }, simVersion: 'x' } as unknown as TableHeader;
+  // Read in beforeAll, not the describe body: vitest runs describe bodies even when skipIf skips them, so a body-level read
+  // fails the file with ENOENT wherever the fixtures aren't there (the PC gate).
+  let iron: TableHeader;
+  let maxed: TableHeader;
+  beforeAll(() => {
+    const entry = JSON.parse(readFileSync(ENTRY, 'utf8'));
+    iron = { ...entry.formGHeader, from: entry.from, to: entry.to, simVersion: 'x' } as unknown as TableHeader;
+    const mh = JSON.parse(readFileSync(MAXED, 'utf8'));
+    maxed = { ...mh, k3: { ...mh.k3, peak: 3.3e12 }, simVersion: 'x' } as unknown as TableHeader;
+  });
   /** Iron's shift for a save when the tables are scored in this order (the maxed one is what the page scores too). */
   async function ironShift(path: string, order: 'iron-first' | 'maxed-first'): Promise<GearShift> {
     setActivePinia(createPinia());
