@@ -6,27 +6,28 @@
  */
 import { computed, ref } from 'vue';
 
-import { HUMILITY_MODE_DRAFT, TE_MODE_OFFERED } from './sendShipsWords';
+import { HUMILITY_MODE_DRAFT, TE_MODE_CHANGES_ROUTE, TE_MODE_OFFERED } from './sendShipsWords';
 
 export const SEND_SHIPS_KEY = 'aap.sendShips';
 
 /**
  * THE HUMILITY MODE (Jordan, 9 Dec 2026): 'none' (No ships), 'ships' (Ships, then shift) or 'te' (Next TE, then leave). Local only.
  * The tick above was today's setting. While HUMILITY_MODE_DRAFT is true only the tick is read, so Setup and the behaviour are exactly as
- * before (tick on keeps the stay card, the pass-through visit planned to the next Humility TE, which belongs to 'te'; to 'ships' if
- * mode 3 is hidden, TE_MODE_OFFERED). Once the words are approved: a stored mode wins, tick off migrates to 'none', anything else
- * is 'ships' (Jordan, 9 Dec 2026: "Ships, then shift" is the default).
+ * before. Once the words are approved: a stored mode wins, tick off migrates to 'none', and an absent key or tick on is 'te' (the stay
+ * card, the pass-through visit planned to the next Humility TE) while mode 3 is the interim, so nobody's card changes under them;
+ * 'ships' if mode 3 is hidden (TE_MODE_OFFERED) or once it changes the route (TE_MODE_CHANGES_ROUTE): a route-changing default is not OK.
  */
 export type HumilityMode = 'none' | 'ships' | 'te';
 export const HUMILITY_MODE_KEY = 'aap.humilityMode';
 const isMode = (m: unknown): m is HumilityMode => m === 'none' || m === 'ships' || m === 'te';
 
 /** The mode from what this browser remembers: pure. */
-export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean }): HumilityMode {
+export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean; teChangesRoute: boolean }): HumilityMode {
   if (o.tickOff && (o.draft || !isMode(o.mode))) return 'none';
   if (!o.draft && isMode(o.mode)) return o.mode;
-  // A draft keeps today's behaviour (tick on = the stay card); once the words are approved the default is Ships, then shift.
-  return o.draft && o.teOffered ? 'te' : 'ships';
+  // An absent key or tick on keeps today's stay card ('te') while mode 3 is the interim (it changes the rockets card only). A mode that
+  // changes the ROUTE is never the default (Jordan, via the orchestrator, 9 Dec 2026): once it does, an absent key is 'ships'.
+  return o.teOffered && !o.teChangesRoute ? 'te' : 'ships';
 }
 /** The tracker's "send your ships" line: every mode but none. */
 export const sendShipsOfMode = (m: HumilityMode): boolean => m !== 'none';
@@ -42,7 +43,7 @@ function readStored(key: string): string | null {
 }
 const readTickOff = (): boolean => readStored(SEND_SHIPS_KEY) === '0';
 const readMode = (): HumilityMode =>
-  humilityModeFrom({ mode: readStored(HUMILITY_MODE_KEY), tickOff: readTickOff(), draft: HUMILITY_MODE_DRAFT, teOffered: TE_MODE_OFFERED });
+  humilityModeFrom({ mode: readStored(HUMILITY_MODE_KEY), tickOff: readTickOff(), draft: HUMILITY_MODE_DRAFT, teOffered: TE_MODE_OFFERED, teChangesRoute: TE_MODE_CHANGES_ROUTE });
 
 /** On unless this browser remembers off; storage that is blocked or throws reads as on. */
 export function readSendShips(): boolean {

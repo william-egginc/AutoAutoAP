@@ -17,21 +17,31 @@ Object.assign(globalThis, {
 });
 
 import { HUMILITY_MODE_KEY, humilityMode, humilityModeFrom, passThroughCardOn, sendShipsOfMode, sendShipsOn, setHumilityMode, setSendShips, stayCardOfMode } from './sendShipsSetting';
-import { HUMILITY_MODE_DRAFT, HUMILITY_MODE_HELP, HUMILITY_MODE_LABEL, HUMILITY_MODE_OPTIONS, TE_MODE_OFFERED } from './sendShipsWords';
+import { HUMILITY_MODE_DRAFT, HUMILITY_MODE_HELP, HUMILITY_MODE_HELP_ROUTE, HUMILITY_MODE_INSTANT_OFF, HUMILITY_MODE_LABEL, HUMILITY_MODE_OPTIONS, TE_MODE_CHANGES_ROUTE, TE_MODE_OFFERED } from './sendShipsWords';
 
 describe('humilityModeFrom: the mode from what this browser remembers', () => {
+  const base = { mode: null as unknown, tickOff: false, draft: false, teOffered: true, teChangesRoute: false };
   it('draft: only the old tick counts; a stored mode is ignored', () => {
-    expect(humilityModeFrom({ mode: 'none', tickOff: false, draft: true, teOffered: true })).toBe('te');
-    expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: true, teOffered: false })).toBe('ships');
-    expect(humilityModeFrom({ mode: 'te', tickOff: true, draft: true, teOffered: true })).toBe('none');
+    expect(humilityModeFrom({ ...base, mode: 'none', draft: true })).toBe('te');
+    expect(humilityModeFrom({ ...base, mode: 'ships', draft: true, teOffered: false })).toBe('ships');
+    expect(humilityModeFrom({ ...base, mode: 'te', tickOff: true, draft: true })).toBe('none');
   });
-  it('not a draft: a stored mode wins; else the old tick migrates (off to none, on to Ships, then shift: the default)', () => {
-    expect(humilityModeFrom({ mode: 'ships', tickOff: false, draft: false, teOffered: true })).toBe('ships');
-    expect(humilityModeFrom({ mode: 'te', tickOff: false, draft: false, teOffered: true })).toBe('te');
-    expect(humilityModeFrom({ mode: 'none', tickOff: false, draft: false, teOffered: true })).toBe('none');
-    expect(humilityModeFrom({ mode: null, tickOff: true, draft: false, teOffered: true })).toBe('none');
-    expect(humilityModeFrom({ mode: null, tickOff: false, draft: false, teOffered: true })).toBe('ships');
-    expect(humilityModeFrom({ mode: 'junk', tickOff: false, draft: false, teOffered: false })).toBe('ships');
+  it('not a draft: an explicit choice wins; tick off is none; an absent key or tick on keeps today\'s stay card while mode 3 is the interim', () => {
+    expect(humilityModeFrom({ ...base, mode: 'ships' })).toBe('ships');
+    expect(humilityModeFrom({ ...base, mode: 'te' })).toBe('te');
+    expect(humilityModeFrom({ ...base, mode: 'none' })).toBe('none');
+    expect(humilityModeFrom({ ...base, tickOff: true })).toBe('none');
+    expect(humilityModeFrom({ ...base })).toBe('te');
+    expect(humilityModeFrom({ ...base, mode: 'junk' })).toBe('te');
+    expect(humilityModeFrom({ ...base, teOffered: false })).toBe('ships');
+  });
+  it('a route-changing mode 3 is never the default: once it changes the route, an absent key is Ships, then shift', () => {
+    expect(humilityModeFrom({ ...base, teChangesRoute: true })).toBe('ships');
+    expect(humilityModeFrom({ ...base, tickOff: false, mode: 'junk', teChangesRoute: true })).toBe('ships');
+    // An explicit choice of it still wins.
+    expect(humilityModeFrom({ ...base, mode: 'te', teChangesRoute: true })).toBe('te');
+    // Today mode 3 is the interim (the card only), and the flag says so.
+    expect(TE_MODE_CHANGES_ROUTE).toBe(false);
   });
 });
 
@@ -60,7 +70,15 @@ describe('Words\' texts (Jordan, 9 Dec 2026)', () => {
       "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet."
     );
   });
-  it('mode 3 is offered, Ships, then shift is the default, and the flag is still a draft', () => {
+  it('the help lines for modes 1 and 2, and the two kept for the real mode 3 (unused until it lands)', () => {
+    expect(HUMILITY_MODE_HELP.none).toBe('No "send your ships" line in the tracker. This changes the tracker, not your route.');
+    expect(HUMILITY_MODE_HELP.ships).toBe(
+      'Adds a "send your ships" line at each Humility stop, and the route carries on as planned. The ships keep flying after you leave, but their drops come home only when you next visit Humility. This changes the tracker, not your route.'
+    );
+    expect(HUMILITY_MODE_HELP_ROUTE).toBe('Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.');
+    expect(HUMILITY_MODE_INSTANT_OFF).toBe('While this is on, instant answers are off. The page works your route out exactly, and that takes longer.');
+  });
+  it('mode 3 is offered, and the flag is still a draft', () => {
     expect(TE_MODE_OFFERED).toBe(true);
     expect(HUMILITY_MODE_DRAFT).toBe(true);
   });

@@ -18,11 +18,14 @@ export const SEND_SHIPS_HELP =
 
 /**
  * THE HUMILITY MODE DROPDOWN (Jordan, 9 Dec 2026). True until Words' texts are approved: Setup then shows the tick above and
- * behaves as today. The label, the options and the mode 3 line are Words' (Jordan saw them, 9 Dec 2026); the help lines for No ships and Ships, then shift are still placeholders.
+ * behaves as today. All of it is Words' (Jordan saw the label, options and mode 3 line, 9 Dec 2026).
  */
 export const HUMILITY_MODE_DRAFT = true;
 /** Whether "Next TE, then leave" is offered. False hides it: tick-on then migrates to "ships" and keeps the stay card. */
 export const TE_MODE_OFFERED = true;
+/** Whether "Next TE, then leave" changes the ROUTE. False while it is the interim (the rockets card only). When the Joo patch lands and this turns true,
+ *  the default for an absent key becomes Ships, then shift: a route-changing default is not OK. */
+export const TE_MODE_CHANGES_ROUTE = false;
 export const HUMILITY_MODE_LABEL = 'Humility stops';
 export const HUMILITY_MODE_OPTIONS = {
   none: 'No ships',
@@ -30,7 +33,11 @@ export const HUMILITY_MODE_OPTIONS = {
   te: 'Next TE, then leave',
 } as const;
 export const HUMILITY_MODE_HELP = {
-  none: 'No "send your ships" line, and no rockets card at a Humility stop you only pass through.',
-  ships: 'A "send your ships" line at each Humility stop, then your route carries on. No rockets card at a stop you only pass through.',
+  none: 'No "send your ships" line in the tracker. This changes the tracker, not your route.',
+  ships:
+    'Adds a "send your ships" line at each Humility stop, and the route carries on as planned. The ships keep flying after you leave, but their drops come home only when you next visit Humility. This changes the tracker, not your route.',
   te: "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet.",
 } as const;
+/** For the real mode 3 (the route changes); unused until it lands. */
+export const HUMILITY_MODE_HELP_ROUTE = 'Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.';
+export const HUMILITY_MODE_INSTANT_OFF = 'While this is on, instant answers are off. The page works your route out exactly, and that takes longer.';
