@@ -37,10 +37,14 @@ export function humilityStopOf(leg: ActionLeg | null | undefined, now: number, s
   return null;
 }
 
-/** A stop's length as the optimizer's "Time on Humility" field reads it: whole hours, at least one; '' for none. */
+/** A stop's length as the optimizer's "Time on Humility" field reads it: days then hours ("18d 9h"), floored to the hour, at least 1h; '' for none. */
 export function stopDurationText(seconds: number): string {
   if (!(seconds > 0)) return '';
-  return `${Math.max(1, Math.floor(seconds / 3600))}h`;
+  const hours = Math.max(1, Math.floor(seconds / 3600));
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  if (days === 0) return `${rest}h`;
+  return rest === 0 ? `${days}d` : `${days}d ${rest}h`;
 }
 
 /**

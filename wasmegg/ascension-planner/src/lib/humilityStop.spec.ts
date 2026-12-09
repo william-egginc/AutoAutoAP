@@ -4,6 +4,7 @@
  * the ascension being followed; nothing for later ascensions (their fuel and farm are not known).
  */
 import { describe, expect, it } from 'vitest';
+import { parseDurationDays } from 'lib';
 import { actionLegOfSummary, humilityStopOf, stopDurationText } from './humilityStop';
 import type { ActionLeg } from './nextAction';
 
@@ -95,10 +96,18 @@ describe('a plan that kept the exact check\'s legs', () => {
 });
 
 describe('stopDurationText', () => {
-  it('whole hours the duration field reads back, at least one', () => {
-    expect(stopDurationText(52 * 3600)).toBe('52h');
-    expect(stopDurationText(52 * 3600 + 1800)).toBe('52h');
+  it('days then hours, floored to the hour; under a day stays hours; whole days drop the 0h; at least 1h', () => {
+    expect(stopDurationText(441 * 3600)).toBe('18d 9h');
+    expect(stopDurationText(441 * 3600 + 3599)).toBe('18d 9h');
+    expect(stopDurationText(52 * 3600 + 1800)).toBe('2d 4h');
+    expect(stopDurationText(24 * 3600)).toBe('1d');
+    expect(stopDurationText(72 * 3600 + 600)).toBe('3d');
+    expect(stopDurationText(23 * 3600 + 3599)).toBe('23h');
+    expect(stopDurationText(9 * 3600)).toBe('9h');
     expect(stopDurationText(600)).toBe('1h');
     expect(stopDurationText(0)).toBe('');
+  });
+  it('the box parses it back to the same seconds (spaces are stripped)', () => {
+    for (const h of [1, 9, 23, 24, 72, 441]) expect(parseDurationDays(stopDurationText(h * 3600))).toBe(h * 3600);
   });
 });
