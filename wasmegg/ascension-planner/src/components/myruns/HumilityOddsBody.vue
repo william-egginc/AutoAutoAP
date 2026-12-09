@@ -21,7 +21,7 @@
               <th class="py-1 pr-2 text-left font-normal" scope="row">{{ ODDS_PIECE_NAMES[row.piece] }}</th>
               <td v-for="s in row.stops" :key="s.stop" class="py-1 px-2 tabular-nums">
                 <template v-if="s.t4 !== null && s.m !== null">{{ s.t4 }}% / {{ s.m }}%</template>
-                <span v-else class="text-gray-500">{{ ODDS_NO_ESTIMATE }}</span>
+                <span v-else class="text-gray-600">{{ ODDS_NO_ESTIMATE }}</span>
               </td>
             </tr>
           </tbody>
