@@ -16,10 +16,33 @@ export interface HumilityStop {
   current: boolean;
   /** From the table, not the simulation of the save: dates are estimates. */
   approximate: boolean;
+  /** The save is on Humility and the route has the player on another egg: this is the stop they are on, from the save
+   *  to the next Humility TE at the save's rate (`lengthSeconds` 0 without a rate). Dates are estimates. */
+  offRoute?: boolean;
 }
 
-/** The first Humility stop that has not finished at `now`, or null: no simulated shifts, or none left. */
-export function humilityStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null): HumilityStop | null {
+/** The loaded save, for a stop the route does not have: when it was taken and the seconds after it to the next TE of the egg being laid. */
+export interface SaveHumility {
+  at: number;
+  nextTeSeconds: number | null;
+}
+
+/**
+ * The first Humility stop that has not finished at `now`, or null: no simulated shifts, or none left. When the save is on
+ * Humility and the route does not have the player there now (Jordan, 9 Dec 2026: stopping off-route to send ships), the stop
+ * they are on instead, from the save to its next TE: arrival is the save's time, the end is that plus the time to the next TE.
+ */
+export function humilityStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null, save?: SaveHumility | null): HumilityStop | null {
+  const route = routeStopOf(leg, now, saveEgg);
+  if (saveEgg !== 'humility' || !save || route?.current) return route;
+  const length = save.nextTeSeconds != null && save.nextTeSeconds > 0 ? save.nextTeSeconds : 0;
+  const arrival = Math.min(save.at, now);
+  // A next TE the save's own rate put in the past: no longer a stop to plan, so the route's.
+  if (length > 0 && arrival + length <= now) return route;
+  return { arrival, end: arrival + length, lengthSeconds: length, current: true, approximate: true, offRoute: true };
+}
+
+function routeStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: string | null): HumilityStop | null {
   if (!leg?.shifts?.length) return null;
   const approximate = !leg.simulated;
   const shifts = [...leg.shifts].sort((a, b) => a.at - b.at);

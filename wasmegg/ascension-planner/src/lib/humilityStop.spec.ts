@@ -111,3 +111,48 @@ describe('stopDurationText', () => {
     for (const h of [1, 9, 23, 24, 72, 441]) expect(parseDurationDays(stopDurationText(h * 3600))).toBe(h * 3600);
   });
 });
+
+describe('a save on Humility while the route has the player on another egg (Jordan, 9 Dec 2026)', () => {
+  const NOW = 500_000;
+  const SAVE = { at: NOW - 600, nextTeSeconds: (6 * 24 + 12) * 3600 };
+  // The route is on Curiosity now and goes to Humility on 1 Apr.
+  const ROUTE = leg([{ at: 1000, egg: 'curiosity' }, { at: NOW + 9_000_000, egg: 'humility' }, { at: NOW + 10_000_000, egg: 'resilience' }], NOW + 20_000_000);
+  it('the stop is the one the player is on: from the save to its next TE, current, approximate, off route', () => {
+    const s = humilityStopOf(ROUTE, NOW, 'humility', SAVE);
+    expect(s).toEqual({ arrival: SAVE.at, end: SAVE.at + SAVE.nextTeSeconds, lengthSeconds: SAVE.nextTeSeconds, current: true, approximate: true, offRoute: true });
+  });
+  it('the same with no route leg at all', () => {
+    expect(humilityStopOf(null, NOW, 'humility', SAVE)?.offRoute).toBe(true);
+  });
+  it('no rate, or already at the TE: a stop with no length, so the box stays blank', () => {
+    for (const nextTeSeconds of [null, 0, -5]) {
+      const s = humilityStopOf(ROUTE, NOW, 'humility', { at: SAVE.at, nextTeSeconds });
+      expect(s).toMatchObject({ arrival: SAVE.at, lengthSeconds: 0, current: true, offRoute: true });
+      expect(stopDurationText(s!.end - Math.max(NOW, s!.arrival))).toBe('');
+    }
+  });
+  it('on the route\'s Humility stop now: unchanged, not off route', () => {
+    const onRoute = leg([{ at: 1000, egg: 'curiosity' }, { at: NOW - 3600, egg: 'humility' }, { at: NOW + 7200, egg: 'resilience' }], NOW + 20_000);
+    const s = humilityStopOf(onRoute, NOW, 'humility', SAVE);
+    expect(s).toEqual(humilityStopOf(onRoute, NOW, 'humility'));
+    expect(s?.offRoute).toBeUndefined();
+    expect(s?.arrival).toBe(NOW - 3600);
+  });
+  it('the ascension began on Humility and no shift has gone yet: the old fallback, not off route', () => {
+    const s = humilityStopOf(leg([{ at: NOW + 5000, egg: 'curiosity' }], NOW + 90_000, { start: NOW - 1000 }), NOW, 'humility', SAVE);
+    expect(s?.offRoute).toBeUndefined();
+    expect(s?.arrival).toBe(NOW - 1000);
+  });
+  it('not on Humility: the route\'s next stop as before, whatever the save says', () => {
+    const s = humilityStopOf(ROUTE, NOW, 'curiosity', SAVE);
+    expect(s).toEqual(humilityStopOf(ROUTE, NOW, 'curiosity'));
+    expect(s?.arrival).toBe(NOW + 9_000_000);
+    expect(humilityStopOf(ROUTE, NOW, null, SAVE)?.offRoute).toBeUndefined();
+  });
+  it('no save details given: as today', () => {
+    expect(humilityStopOf(ROUTE, NOW, 'humility')?.arrival).toBe(NOW + 9_000_000);
+  });
+  it('a save so old its next TE is already past: the route\'s stop', () => {
+    expect(humilityStopOf(ROUTE, NOW, 'humility', { at: NOW - 900_000, nextTeSeconds: 3600 })?.offRoute).toBeUndefined();
+  });
+});

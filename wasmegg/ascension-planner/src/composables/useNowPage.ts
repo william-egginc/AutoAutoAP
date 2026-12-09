@@ -2071,7 +2071,13 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const first = p?.legs?.[0];
     return p && first ? actionLegOfSummary(first, p.chain[0]) : undefined;
   });
-  const humilityStop = computed(() => humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value));
+  /** The save's own time to the next TE of the egg being laid (the Your eggs line's `nextInSeconds`), for a Humility stop the route lacks. */
+  const saveHumility = computed(() =>
+    hasSave.value && currentEgg.value === 'humility'
+      ? { at: saveSeconds.value || now.value, nextTeSeconds: eggs.value.find(e => e.current)?.nextInSeconds ?? null }
+      : null
+  );
+  const humilityStop = computed(() => humilityStopOf(actionLegs.value[0] ?? exactFirstLeg.value, now.value, currentEgg.value, saveHumility.value));
   /** NEXT SHIFTS (26 Oct 2026, lib/nextAction.ts `nextShifts`): the next 3 to 5 shifts under the Next step, the
    *  ascension you are in from the simulation, the later ones from the table, ending with a prestige inside the list. */
   const nextShiftLines = computed<NextShiftLine[]>(() =>
