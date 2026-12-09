@@ -12,6 +12,6 @@ export function sendShipsLine(launches: number): string {
 }
 
 /** The Setup row. */
-export const SEND_SHIPS_LABEL = 'Add "send your ships" to Humility stops';
+export const SEND_SHIPS_LABEL = 'Show "send your ships" at Humility stops';
 export const SEND_SHIPS_HELP =
-  'A line at each Humility stop, with about 30 seconds added to that check-in (an estimate, not measured). It changes the list only, never the route.';
+  'Adds a line at each Humility stop, and about 30 seconds to that check-in (an estimate, not measured). It changes the list only, never the route.';

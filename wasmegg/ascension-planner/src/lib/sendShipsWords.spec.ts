@@ -20,6 +20,10 @@ describe('the draft', () => {
     expect(SEND_SHIPS_HELP).toMatch(/estimate/i);
     expect(SEND_SHIPS_HELP).toMatch(/never the route|not the route|only the list/i);
   });
+  it('Words pass (9 Dec 2026): the label says what the row shows, the note says what it adds, that the time is an estimate, and that the route is untouched', () => {
+    expect(SEND_SHIPS_LABEL).toBe('Show "send your ships" at Humility stops');
+    expect(SEND_SHIPS_HELP).toBe('Adds a line at each Humility stop, and about 30 seconds to that check-in (an estimate, not measured). It changes the list only, never the route.');
+  });
   it('keeps to the glossary, short, and without any advice on what to launch', () => {
     for (const s of all) {
       expect(s.length, s).toBeLessThan(170);
