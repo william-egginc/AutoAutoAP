@@ -21,6 +21,7 @@ import {
 } from './nearestTable';
 import type { TableEntry } from './tableBracket';
 import { formGBelowReach, type TableHeader } from './precomputedTable';
+import { stonesOf } from './instantGear';
 
 const t = (file: string, from: number, to: number, geo: number, exact = false): NearestTable => ({
   file,
@@ -547,5 +548,50 @@ describe('pickNearest: a tie on score goes to the smaller |g| before the later l
     const u = { ...c('a', 50, 75, 1, 0), shift: null };
     expect(pickNearest([u, c('z', 50, 75, 1, 0.01)], 60)?.file).toBe('a');
     expect(pickNearest([{ ...u, file: 'b' }, u], 60)?.file).toBe('a');
+  });
+});
+
+describe('pickNearest: after equal |g|, the table whose delivery stones match the player\'s (Tables, set 3, 10 Dec 2026)', () => {
+  // Tachyon-heavy and mid stone mixes on one trio score the same (geo 1, g 0) both ways, so the file name decided: the T2C mid save read
+  // T2C 3xT3T, 3.1% too long (max 3.8%). The stones are in tables.json (formGHeader.k3.delivery); compared as a multiset across the
+  // delivery set, not artifact by artifact: the headers keep the compass (stamped at the table's own research), the player's maxed stamp
+  // drops it, and the holder (T4L or T4E totem) is not stable.
+  const T3T = 'tachyon-stone-3,tachyon-stone-3,tachyon-stone-3';
+  const MID = 'quantum-stone-3,tachyon-stone-3,tachyon-stone-3';
+  const s = (file: string, table: string, player: string): NearestTable => ({ file, from: 50, to: 75, shift: { geo: 1, g: 0, cap: 1, k: 1, stones: { table, player } }, exact: false });
+  const t3t = (player: string) => s('gear-1f5a72c08951f257f53d4060.v2.bin', T3T, player);
+  const mid = (player: string) => s('gear-4284e521e334f9c0fb2d0988.v2.bin', MID, player);
+  it('the T2C mid save reads T2C mid, though 1f5a72c0 sorts first by file name', () => {
+    expect(pickNearest([t3t(MID), mid(MID)], 60)?.file).toBe('gear-4284e521e334f9c0fb2d0988.v2.bin');
+    expect(pickNearest([mid(MID), t3t(MID)], 60)?.file).toBe('gear-4284e521e334f9c0fb2d0988.v2.bin');
+  });
+  it('the T2C 3xT3T save reads T2C 3xT3T', () => {
+    expect(pickNearest([t3t(T3T), mid(T3T)], 68)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+    expect(pickNearest([mid(T3T), t3t(T3T)], 68)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+  });
+  it('the T1C pair the same way (8fb62c78 mid, 1b03acb3 3xT3T; the T3T one sorts first by name)', () => {
+    const a = (p: string) => s('gear-1b03acb3ae24cb11cd808a5c.v2.bin', T3T, p);
+    const b = (p: string) => s('gear-8fb62c780efc8c5f82273bd3.v2.bin', MID, p);
+    expect(pickNearest([a(MID), b(MID)], 58)?.file).toBe('gear-8fb62c780efc8c5f82273bd3.v2.bin');
+    expect(pickNearest([b(T3T), a(T3T)], 64)?.file).toBe('gear-1b03acb3ae24cb11cd808a5c.v2.bin');
+  });
+  it('neither matches, or the stones are unknown on either side: the later last TE, then the file name, as before', () => {
+    expect(pickNearest([t3t('x'), mid('x')], 60)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+    const plain = (file: string) => ({ ...s(file, T3T, MID), shift: { geo: 1, g: 0, cap: 1, k: 1 } });
+    expect(pickNearest([plain('b'), plain('a')], 60)?.file).toBe('a');
+  });
+  it('|g| and the score still come first: a stone match never beats a nearer table', () => {
+    const far = { ...mid(MID), shift: { geo: 1, g: -3, cap: 1, k: 1, stones: { table: MID, player: MID } } };
+    expect(pickNearest([far, t3t(MID)], 60)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+    const off = { ...mid(MID), shift: { geo: 0.9, g: 0, cap: 1, k: 0.9, stones: { table: MID, player: MID } } };
+    expect(pickNearest([off, t3t(MID)], 60)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+  });
+  it('exact still comes first, whatever the stones', () => {
+    expect(pickNearest([{ ...t3t(MID), exact: true }, mid(MID)], 60)?.file).toBe('gear-1f5a72c08951f257f53d4060.v2.bin');
+  });
+  it('stonesOf: the multiset of a set\'s stones, sorted, whichever artifact holds them; empty slots left out', () => {
+    expect(stonesOf([{ artifactId: 'lunar-totem-4-3', stones: ['tachyon-stone-3', null, 'quantum-stone-3', 'tachyon-stone-3'] }])).toBe(MID);
+    expect(stonesOf([{ artifactId: 'a', stones: ['tachyon-stone-3'] }, { artifactId: 'b', stones: ['quantum-stone-3', 'tachyon-stone-3'] }])).toBe(MID);
+    expect(stonesOf([{ artifactId: 'gusset-2-0', stones: [] }])).toBe('');
   });
 });

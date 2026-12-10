@@ -81,7 +81,7 @@ export function matchesEntry(
   return header.from === entry.from && header.to === entry.to && (!header.builtAt || !entry.builtAt || header.builtAt === entry.builtAt);
 }
 
-/** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the smaller |g|, then the one
+/** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the smaller |g|, then the table with the player's stones, then the one
  *  reaching higher (fewer joins), then the file name. Null when none covers it. */
 export function pickNearest(tables: readonly NearestTable[], te: number): NearestTable | null {
   const r = pickNearestScore(tables, te);
@@ -106,7 +106,15 @@ function pickNearestScore(tables: readonly NearestTable[], te: number): NearestT
   if (!covering.length) return null;
   const best = Math.min(...covering.map(nearestScore));
   const tied = covering.filter(t => nearestScore(t) <= best + NEAREST_TIE);
-  return [...tied].sort((a, b) => Number(b.exact) - Number(a.exact) || tieG(a) - tieG(b) || b.to - a.to || (a.file < b.file ? -1 : 1))[0];
+  return [...tied].sort((a, b) => Number(b.exact) - Number(a.exact) || tieG(a) - tieG(b) || tieStones(a) - tieStones(b) || b.to - a.to || (a.file < b.file ? -1 : 1))[0];
+}
+
+/** A tie's second break (Tables, set 3, 10 Dec 2026): 0 when the table's delivery stones are the player's, 1 when they differ or either is
+ *  unknown. Tachyon-heavy and mid stone mixes on one trio score the same (geo 1, g 0) both ways; the file name decided and the T2C mid save
+ *  read T2C 3xT3T, 3.1% too long (max 3.8%). */
+function tieStones(t: Pick<NearestTable, 'shift'>): number {
+  const s = t.shift?.stones;
+  return s && s.table === s.player ? 0 : 1;
 }
 
 /** A tie's first break after their own set (Tables, 10 Dec 2026): how far the table's earnings set is from the player's, |g| (a g inside the
