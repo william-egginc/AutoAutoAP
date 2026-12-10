@@ -61,8 +61,21 @@ export interface GearShift {
   /** The metronome's tier in the table's set and in the player's (null when none): the after-exact rule's alternative to the score
    *  (search/nearestTable.ts `AFTER_EXACT_RULE`). */
   metronome?: { table: number | null; player: number | null };
+  /** The stones slotted in the table's delivery set and in the player's (`stonesOf`): the nearest-table tie-break after equal |g|
+   *  (search/nearestTable.ts; Tables, set 3, 10 Dec 2026). */
+  stones?: { table: string; player: string };
   /** The parts of `g`, for the record. */
   parts: { artifacts: number; colleggtibles: number; lab: number };
+}
+
+/** The stones in a delivery set as one text: every stone id, sorted, whichever artifact holds it; empty slots left out. Compared across
+ *  the whole set, not artifact by artifact: a table's header keeps the compass (stamped at its own research), the player's maxed stamp
+ *  drops it, and the holder (a T4L or a T4E totem) is not stable. */
+export function stonesOf(set: readonly { artifactId?: string | null; stones: readonly (string | null)[] }[]): string {
+  return set
+    .flatMap(a => a.stones.filter((s): s is string => !!s))
+    .sort()
+    .join(',');
 }
 
 /** Only the gear shift's numbers, rounded for a url (the worker builds the wrapper from these). */
@@ -127,6 +140,7 @@ export function instantGearShift(inputs: SearchInputs, header: TableHeader): Gea
     lambda,
     sigma,
     metronome: { table: metronomeTierOf(k3.delivery as { artifactId?: string | null }[]), player: metronomeTierOf(mineSet) },
+    stones: { table: stonesOf(k3.delivery as EquippedArtifact[]), player: stonesOf(mineSet) },
     parts: { artifacts, colleggtibles, lab },
   };
 }
