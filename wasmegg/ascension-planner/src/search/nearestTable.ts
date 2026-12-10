@@ -81,7 +81,7 @@ export function matchesEntry(
   return header.from === entry.from && header.to === entry.to && (!header.builtAt || !entry.builtAt || header.builtAt === entry.builtAt);
 }
 
-/** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the one
+/** The nearest table covering `te`; ties (within NEAREST_TIE of the lowest) go to their own set's table, then the smaller |g|, then the one
  *  reaching higher (fewer joins), then the file name. Null when none covers it. */
 export function pickNearest(tables: readonly NearestTable[], te: number): NearestTable | null {
   const r = pickNearestScore(tables, te);
@@ -106,7 +106,15 @@ function pickNearestScore(tables: readonly NearestTable[], te: number): NearestT
   if (!covering.length) return null;
   const best = Math.min(...covering.map(nearestScore));
   const tied = covering.filter(t => nearestScore(t) <= best + NEAREST_TIE);
-  return [...tied].sort((a, b) => Number(b.exact) - Number(a.exact) || b.to - a.to || (a.file < b.file ? -1 : 1))[0];
+  return [...tied].sort((a, b) => Number(b.exact) - Number(a.exact) || tieG(a) - tieG(b) || b.to - a.to || (a.file < b.file ? -1 : 1))[0];
+}
+
+/** A tie's first break after their own set (Tables, 10 Dec 2026): how far the table's earnings set is from the player's, |g| (a g inside the
+ *  rounding tolerance, or unknown, is 0). Grid stone mixes on one trio tie on geo; the tie fell to the file name and a T1C 3xT3Q save read
+ *  "T1C none" (g -3.02, median 10.3% off, max 15.9%) over its own table (g about 0, 0.0% off). */
+function tieG(t: Pick<NearestTable, 'shift'>): number {
+  const g = Math.abs(t.shift?.g ?? 0);
+  return g > G_REACH_TOLERANCE ? g : 0;
 }
 
 /** What the answer reads from `te` up: the nearest at `te`, then the nearest covering the TE past its last, until the
