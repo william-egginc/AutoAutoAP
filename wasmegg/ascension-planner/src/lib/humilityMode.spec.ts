@@ -78,33 +78,27 @@ describe('Words\' texts (Jordan, 9 Dec 2026)', () => {
     expect(HUMILITY_MODE_HELP_ROUTE).toBe('Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.');
     expect(HUMILITY_MODE_INSTANT_OFF).toBe('While this is on, instant answers are off. The page works your route out exactly, and that takes longer.');
   });
-  it('mode 3 is offered, and the flag is still a draft', () => {
+  it('mode 3 is offered, and the words are approved (Jordan, 9 Dec 2026: yes to the dropdown wording)', () => {
     expect(TE_MODE_OFFERED).toBe(true);
-    expect(HUMILITY_MODE_DRAFT).toBe(true);
+    expect(HUMILITY_MODE_DRAFT).toBe(false);
   });
 });
 
-describe('the draft switch: until the words are approved Setup and the behaviour are today\'s', () => {
-  it('is a draft now, and the tick drives the mode', () => {
-    expect(HUMILITY_MODE_DRAFT).toBe(true);
-    setSendShips(true);
-    expect(passThroughCardOn.value).toBe(true);
-    expect(sendShipsOn.value).toBe(true);
-    setSendShips(false);
-    expect(passThroughCardOn.value).toBe(false);
+describe('the dropdown is live: the stored mode drives the tracker and the stay card', () => {
+  it('is no longer a draft; each mode sets the two switches', () => {
+    expect(HUMILITY_MODE_DRAFT).toBe(false);
+    setHumilityMode('none');
+    expect(humilityMode.value).toBe('none');
     expect(sendShipsOn.value).toBe(false);
-    setSendShips(true);
+    expect(passThroughCardOn.value).toBe(false);
+    setHumilityMode('ships');
+    expect(sendShipsOn.value).toBe(true);
+    expect(passThroughCardOn.value).toBe(false);
+    setHumilityMode('te');
+    expect(sendShipsOn.value).toBe(true);
+    expect(passThroughCardOn.value).toBe(true);
   });
-  it('while a draft the dropdown choice is not read: today\'s tick-on keeps the stay card whatever mode was set', () => {
-    if (HUMILITY_MODE_DRAFT) {
-      setSendShips(true);
-      setHumilityMode('none');
-      expect(store[HUMILITY_MODE_KEY]).toBe('none');
-      expect(humilityMode.value).toBe('te');
-      expect(sendShipsOn.value).toBe(true);
-    }
-  });
-  it('Setup shows the tick while a draft and the dropdown after, and useNowPage reads the card switch', () => {
+  it('Setup keeps the tick only behind the draft flag and shows the dropdown now, and useNowPage reads the card switch', () => {
     const setup = readFileSync(new URL('../components/auto/YourSetup.vue', import.meta.url), 'utf8');
     expect(setup).toMatch(/v-if="HUMILITY_MODE_DRAFT"[\s\S]*?data-testid="setup-send-ships"/);
     expect(setup).toMatch(/v-else[\s\S]*?data-testid="setup-humility-mode"/);

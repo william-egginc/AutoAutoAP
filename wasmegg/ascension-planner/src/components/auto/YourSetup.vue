@@ -364,7 +364,7 @@
         <label for="your-setup-humility-mode" class="block text-body font-bold text-slate-800">{{ HUMILITY_MODE_LABEL }}</label>
         <select
           id="your-setup-humility-mode"
-          class="mt-1 min-h-[44px] w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-body"
+          class="mt-1 min-h-[44px] w-full min-w-0 max-w-full sm:max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-body"
           aria-describedby="your-setup-humility-mode-help"
           :value="humilityMode"
           @change="setHumilityMode(($event.target as HTMLSelectElement).value as HumilityMode)"

@@ -17,10 +17,10 @@ export const SEND_SHIPS_HELP =
   'Adds a line at each Humility stop, and about 30 seconds to that check-in (an estimate, not measured). It changes the list only, never the route.';
 
 /**
- * THE HUMILITY MODE DROPDOWN (Jordan, 9 Dec 2026). True until Words' texts are approved: Setup then shows the tick above and
- * behaves as today. All of it is Words' (Jordan saw the label, options and mode 3 line, 9 Dec 2026).
+ * THE HUMILITY MODE DROPDOWN (Jordan, 9 Dec 2026). False: Words' texts are approved (Jordan, 9 Dec 2026, about 8:00 PM: yes to the
+ * dropdown wording), so Setup shows the dropdown. True would show the old tick and behave as before.
  */
-export const HUMILITY_MODE_DRAFT = true;
+export const HUMILITY_MODE_DRAFT = false;
 /** Whether "Next TE, then leave" is offered. False hides it: tick-on then migrates to "ships" and keeps the stay card. */
 export const TE_MODE_OFFERED = true;
 /** Whether "Next TE, then leave" changes the ROUTE. False while it is the interim (the rockets card only). When the Joo patch lands and this turns true,
