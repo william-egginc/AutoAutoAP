@@ -504,3 +504,48 @@ describe('the maxed table within a band of the best non-exact one (Jordan, 6 Dec
     expect(pickNearest([ex('own', 120, 339, 1), mx(0.0345)], 100)?.file).toBe('table-v2.bin');
   });
 });
+
+describe('pickNearest: a tie on score goes to the smaller |g| before the later last TE and the file name (Tables, 10 Dec 2026)', () => {
+  // Grid stone mixes on one trio tie on geo; the tie used to fall to the file name. The T1C 3xT3Q save (TE 70) read "T1C none"
+  // (g -3.02, median 10.3% off, max 15.9%) instead of its own de7dc24e (g 0.004, 0.0% off). Numbers: Tables' gpick run on the
+  // staged grid2 tables.json (nearestCandidates with instantGearShift), no table aliased so none is exact.
+  const c = (file: string, from: number, to: number, geo: number, g: number): NearestTable => ({ file, from, to, shift: { geo, g, cap: 1, k: geo }, exact: false });
+  const q3 = [
+    c('gear-de7dc24e11224589db831b52.v2.bin', 50, 75, 1, 0.004374998518883899),
+    c('gear-2841b6f79d1b2031a4ac6c37.v2.bin', 50, 75, 1, -3.015625001481112),
+    c('gear-06a17f888dac60212fb34e62.v2.bin', 50, 75, 0.9475204564768374, -3.015625001481112),
+    c('gear-4284e521e334f9c0fb2d0988.v2.bin', 50, 75, 0.8581244226476225, 0.004374998518883899),
+    c('gear-4f2e425db912ae1e96c1a851.v2.bin', 20, 339, 0.7338191287564219, 48.82437499851888),
+    c('gear-b889f4f3743be273885dfbff.v2.bin', 60, 339, 0.6573408518894933, 48.82437499851888),
+  ];
+  it('the q3 save: its own de7dc24e (g about 0) beats T1C none (g -3.02) at every TE 55 to 74', () => {
+    for (const te of [55, 62, 70, 74]) expect(pickNearest(q3, te)?.file).toBe('gear-de7dc24e11224589db831b52.v2.bin');
+  });
+  it('the order of the list does not decide it', () => {
+    expect(pickNearest([...q3].reverse(), 70)?.file).toBe('gear-de7dc24e11224589db831b52.v2.bin');
+  });
+  it('the light save still reads L1 (06a17f88: score 0, g 0.0028; de7dc24e is inside the tie at 0.0049 with g 3.02)', () => {
+    const light = [
+      c('gear-06a17f888dac60212fb34e62.v2.bin', 50, 75, 1, 0.0028),
+      c('gear-de7dc24e11224589db831b52.v2.bin', 50, 75, Math.exp(0.0049), 3.02),
+      c('gear-2841b6f79d1b2031a4ac6c37.v2.bin', 50, 75, Math.exp(0.0295), 3.0),
+    ];
+    expect(pickNearest(light, 62)?.file).toBe('gear-06a17f888dac60212fb34e62.v2.bin');
+    expect(pickNearest([...light].reverse(), 62)?.file).toBe('gear-06a17f888dac60212fb34e62.v2.bin');
+  });
+  it('a g inside the rounding tolerance counts as 0, so those still go by the later last TE, then the file name', () => {
+    const a = c('a', 50, 75, 1, 0.004);
+    const b = c('b', 50, 99, 1, 0.04);
+    expect(pickNearest([a, b], 60)?.file).toBe('b');
+    expect(pickNearest([c('b', 50, 75, 1, 0.04), a], 60)?.file).toBe('a');
+  });
+  it('exact still comes first, whatever the g', () => {
+    const own = { ...c('own', 50, 75, 1, -3), exact: true };
+    expect(pickNearest([own, c('other', 50, 75, 1, 0)], 60)?.file).toBe('own');
+  });
+  it('an unknown g (no shift) is not preferred to a known small one, and two unknowns fall through as before', () => {
+    const u = { ...c('a', 50, 75, 1, 0), shift: null };
+    expect(pickNearest([u, c('z', 50, 75, 1, 0.01)], 60)?.file).toBe('a');
+    expect(pickNearest([{ ...u, file: 'b' }, u], 60)?.file).toBe('a');
+  });
+});
