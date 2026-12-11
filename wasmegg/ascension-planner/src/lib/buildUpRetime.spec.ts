@@ -211,6 +211,56 @@ describe('the kept order of the player\'s actions survives a re-time, whatever t
   });
 });
 
+describe('the times, not only the order: a re-time never lands an action later than the fresh plan puts it (QA, 11 Dec 2026: 5bba10ed9 read 9:27 PM where the fresh plan said 7:53 PM)', () => {
+  // Willsalt-shaped save, Dec 4 7:46 PM: the fresh plan holds every unbought buy, so each takes the fresh time exactly.
+  it('nothing held: every unbought buy takes the fresh plan\'s time, to the second', () => {
+    const k = [buy(at(19, 41), 'atomic_purification', 28, 29), buy(at(21, 4), 'eggsistor', 24, 25), buy(at(23, 59), 'eggsistor', 25, 26)];
+    const f = [buy(at(19, 53), 'atomic_purification', 28, 29), buy(at(21, 16), 'eggsistor', 24, 25), buy(at(0, 11) + 24 * 3600, 'eggsistor', 25, 26)];
+    const r = retimeActions(k, f);
+    expect(r.actions.map(a => a.t)).toEqual(f.map(a => a.t));
+  });
+  it('the same with an action the fresh plan lacks in front: the first buy is still the fresh 7:53 PM, not pushed later', () => {
+    const shift: BuildUpAction = { t: at(19, 41), kind: 'shift', label: 'humility', id: 'humility', detail: 'curiosity' };
+    const k = [shift, buy(at(19, 41, 1), 'atomic_purification', 28, 29), buy(at(21, 4), 'eggsistor', 24, 25)];
+    const f = [buy(at(19, 53), 'atomic_purification', 28, 29), buy(at(21, 16), 'eggsistor', 24, 25)];
+    const r = retimeActions(k, f);
+    expect(r.actions.filter(a => a.kind === 'research').map(a => a.t)).toEqual(f.map(a => a.t));
+  });
+  it('property: no action ends later than the latest of its own kept and fresh times and every earlier action\'s', () => {
+    // The floor may lift an unmatched action to the buys before it, never past them. Whatever the fresh plan holds.
+    const lvl = (t: number, id: string, to: number): BuildUpAction => ({ t, kind: 'research', label: id, id, fromLevel: to - 1, level: to });
+    const sh = (t: number, egg: string): BuildUpAction => ({ t, kind: 'shift', label: egg, id: egg, detail: 'x' });
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const base = [lvl(at(9, 0), 'a', 1), lvl(at(9, 5), 'b', 1), sh(at(9, 6), 'humility'), lvl(at(9, 10), 'c', 1), lvl(at(9, 20), 'd', 1), sh(at(9, 30), 'kindness')];
+    for (let n = 0; n < 300; n++) {
+      const k = base.map(a => ({ ...a }));
+      const shiftBy = Math.round(rnd() * 7200);
+      const fresh = k.filter(a => a.kind === 'research' && rnd() < 0.7).map(a => ({ ...a, t: a.t + shiftBy + Math.round(rnd() * 60) }));
+      const r = retimeActions(k, fresh);
+      const freshT = new Map(fresh.map(a => [a.id + ':' + a.level, a.t]));
+      let bound = -Infinity;
+      r.actions.forEach((a, i) => {
+        const own = freshT.get(a.id + ':' + a.level);
+        bound = Math.max(bound, k[i].t, own ?? -Infinity);
+        expect(a.t, `case ${n} action ${i}`).toBeLessThanOrEqual(bound);
+      });
+    }
+  });
+  it('when the fresh plan holds all of them, in the kept order, the result times are exactly the fresh times (property)', () => {
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let n = 0; n < 200; n++) {
+      let t = at(19, 0);
+      const k = [0, 1, 2, 3, 4].map(i => buy((t += 60 + Math.round(rnd() * 900)), 'r' + i, 1, 2));
+      const delta = Math.round((rnd() - 0.4) * 6000);
+      const f = k.map(a => ({ ...a, t: a.t + delta }));
+      const r = retimeActions(k, f);
+      expect(r.actions.map(a => a.t), `case ${n}`).toEqual(f.map(a => a.t));
+    }
+  });
+});
+
 describe('retimePlan', () => {
   const plan = (): BuildUpPlan => ({
     startedAt: at(14, 29),
