@@ -8017,7 +8017,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   async function startDeadline(playerId: string, spec: DeadlineRunSpec): Promise<void> {
     if (busy.value) return;
     if (refuseUnsettledSave()) return;
-    // Held until `runDeadline` takes over (it sets `deadlineRunning` before its first await): the
+    // Held until `runDeadline` takes over (it holds `preparing` over its first await, then sets `deadlineRunning`): the
     // save below is an IndexedDB write of megabytes, and a second click in that gap started a
     // second run on top of the first.
     preparing.value = true;
@@ -8211,9 +8211,14 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // The leg spill cut back to the checkpoint's length (a fresh run: emptied). Bounded (spec-stuck3): a spill that never
     // answers leaves no run rather than a page waiting for good.
     const startLimit = runStorageLimit('opening the search detail file');
+    // Busy across this await (code review 22 Nov 2026, rel-chainsearch-2-6): `deadlineRunning` is set only after it,
+    // and the step-away carry-on or a click in the other box could start a second run in the gap. Not by setting
+    // `deadlineRunning` sooner: the run watcher would fire before the run takes its carried phone link.
+    preparing.value = true;
     try {
       await startLimit.within(restoreLegSpill('deadline', seed ? seed.spillBytes : 0));
     } catch {
+      preparing.value = false;
       return abandonRunStart('deadline');
     } finally {
       startLimit.done();
@@ -8221,6 +8226,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // Until its result is saved, a run that ends is a run that failed (search/stepAway.ts `failed`).
     runEnd = 'failed';
     deadlineRunning.value = true;
+    preparing.value = false;
     // The first ascension as these inputs price it: a carry-on's stored inputs keep their own.
     deadlineSettings = { ...snapshotSettings(), firstAscension: readFirstAscension(inputs) };
     // Held locally as well: the result and the checkpoint take THIS, whatever touches the shared one.
