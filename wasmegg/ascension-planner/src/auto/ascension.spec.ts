@@ -264,3 +264,77 @@ describe('runContinueCurrent with humilityStay (a save mid-ascension)', () => {
     expect(off.summary.teEarned.humility ?? 0).toBe(0);
   });
 });
+
+describe('runContinueCurrent with humilityStay: a save on ANOTHER egg (mid-ascension on Curiosity, about TE 160)', () => {
+  // A made-up save (the planner's zero id, EI0000000000000000; no real account): on Curiosity, every egg at 33 TE but
+  // Humility at 30, so 162 passed, and a goal of 168 gives Humility more than its next TE (the Continue route goes through it).
+  const counts: Record<VirtueEgg, number> = { curiosity: 33, integrity: 33, resilience: 33, humility: 30, kindness: 33 };
+  const passedTotal = Object.values(counts).reduce((a, b) => a + b, 0);
+  const GOAL = 168;
+  const ELR = 1e15;
+  const save = () =>
+    fakeState({
+      currentEgg: 'curiosity',
+      te: passedTotal,
+      eggsDelivered: Object.fromEntries(Object.entries(counts).map(([e, n]) => [e, TE_BREAKPOINTS[n - 1]])) as Record<VirtueEgg, number>,
+      teEarned: { ...counts },
+      lastStepTime: 0,
+    });
+  type Act = { type: string; payload?: { egg?: string; targetTE?: number; toEgg?: string } };
+  const shiftsTo = (actions: Act[]) => actions.filter(a => a.type === 'shift').map(a => a.payload?.toEgg);
+
+  test('the setup: Humility\'s share of the goal is more than its next TE (so its visit is where the stay differs)', () => {
+    expect(passedTotal).toBe(162);
+    const share = distributeTargetTE(save().eggsDelivered, GOAL, [], { humility: 1 }).humility;
+    expect(share).toBeGreaterThan(counts.humility + 1);
+  });
+
+  test('flag on: the Humility visit is the stay (right after its own egg, a wait ending at its next TE, then the next shift), and the goal still lands', () => {
+    const on = runContinueCurrent(save(), fakeContext(), 0, ELR, GOAL, 'asc_continue', undefined, true);
+    const acts = on.actions as Act[];
+    // Its own egg (Curiosity) first, as always; then the shift to Humility is the route's next step (Jordan's alt: "shift to
+    // Humility, then straight on"), not wherever the cheapest-first order would put it (last, here).
+    expect(shiftsTo(acts)[0]).toBe('humility');
+    const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
+    const nextShift = acts.findIndex((a, i) => i > toH && a.type === 'shift');
+    expect(nextShift).toBeGreaterThan(toH);
+    const waits = acts.slice(toH, nextShift).filter(a => a.type === 'wait_for_te' && a.payload?.egg === 'humility');
+    expect(waits.length).toBeGreaterThan(0);
+    // The wait on Humility before the following shift ends at its NEXT TE (passed + 1), not its whole share.
+    expect(waits[waits.length - 1].payload?.targetTE).toBe(counts.humility + 1);
+    expect(acts[nextShift].payload?.toEgg).not.toBe('humility');
+    // Humility's share is more than one TE, so it is not locked: the route comes back for the rest of it.
+    expect(shiftsTo(acts).filter(e => e === 'humility').length).toBe(2);
+    expect(on.summary.endTE).toBe(GOAL);
+    expect(Object.values(on.summary.finalTE).reduce((a, b) => a + b, 0)).toBe(GOAL);
+  });
+
+  test('flag off (false) is identical to the run without the parameter', () => {
+    const plain = runContinueCurrent(save(), fakeContext(), 0, ELR, GOAL, 'asc_continue');
+    const off = runContinueCurrent(save(), fakeContext(), 0, ELR, GOAL, 'asc_continue', undefined, false);
+    // Action ids are random and the start action carries the clock: both left out.
+    const same = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'id' || k === 'at' ? undefined : v));
+    expect(same(off)).toBe(same(plain));
+  });
+
+  test('a share of one TE or less: the stay is the whole Humility visit (one visit, Humility at passed + 1)', () => {
+    // The smallest goal above what is passed whose Humility share is at most its next TE.
+    let goal = 0;
+    for (let g = passedTotal + 1; g < passedTotal + 20; g++) {
+      if (distributeTargetTE(save().eggsDelivered, g, [], { humility: 1 }).humility <= counts.humility + 1) goal = g;
+      else break;
+    }
+    expect(goal).toBeGreaterThan(passedTotal);
+    const on = runContinueCurrent(save(), fakeContext(), 0, ELR, goal, 'asc_continue', undefined, true);
+    expect(shiftsTo(on.actions as Act[]).filter(e => e === 'humility').length).toBe(1);
+    expect(shiftsTo(on.actions as Act[])[0]).toBe('humility');
+    expect(on.summary.finalTE.humility).toBe(counts.humility + 1);
+    expect(on.summary.endTE).toBe(goal);
+  });
+
+  test('a deadline: the stay is clipped to the time left and the plan never runs past it', () => {
+    const deadline = 30 * 86400;
+    const on = runContinueCurrent(save(), fakeContext(), 0, ELR, undefined, 'asc_continue', deadline, true);
+    expect(on.summary.endTime).toBeLessThanOrEqual(deadline + 1e-6);
+  });
+});
