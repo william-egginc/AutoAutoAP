@@ -98,10 +98,11 @@ describe('the dropdown is live: the stored mode drives the tracker and the stay 
     expect(sendShipsOn.value).toBe(true);
     expect(passThroughCardOn.value).toBe(true);
   });
-  it('Setup keeps the tick only behind the draft flag and shows the dropdown now, and useNowPage reads the card switch', () => {
+  it('the dropdown is on My runs, not in Setup (11 Dec 2026), and useNowPage reads the card switch', () => {
     const setup = readFileSync(new URL('../components/auto/YourSetup.vue', import.meta.url), 'utf8');
-    expect(setup).toMatch(/v-if="HUMILITY_MODE_DRAFT"[\s\S]*?data-testid="setup-send-ships"/);
-    expect(setup).toMatch(/v-else[\s\S]*?data-testid="setup-humility-mode"/);
+    expect(setup).not.toMatch(/setup-send-ships|setup-humility-mode/);
+    const view = readFileSync(new URL('../components/MyRunsView.vue', import.meta.url), 'utf8');
+    expect(view).toMatch(/<HumilityModeSelect/);
     const page = readFileSync(new URL('../composables/useNowPage.ts', import.meta.url), 'utf8');
     expect(page).toMatch(/passThroughOn\(passThroughCardOn\.value\)/);
   });

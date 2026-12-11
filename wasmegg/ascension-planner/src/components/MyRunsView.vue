@@ -132,6 +132,9 @@
           <HumilityOddsCard :stop="page.humilityStop.value" :zone="page.zone.value" />
         </template>
         <template #buildUp>
+          <!-- The Humility stops dropdown (Jordan, 11 Dec 2026: moved here from Setup): above the build-up tracker, and alone where there is a
+               Humility stop but no tracker, so it is always within reach (myruns/HumilityModeSelect.vue; lib/sendShipsSetting.ts). -->
+          <HumilityModeSelect v-if="!(tracker.state.value === 'notBuilding' && !tracker.finishChosen.value) || page.humilityStop.value" class="mb-2" />
           <BuildUpTracker
             v-if="!(tracker.state.value === 'notBuilding' && !tracker.finishChosen.value)"
             :state="tracker.state.value"
@@ -434,6 +437,7 @@ import { useMinuteClock } from '@/composables/useMinuteClock';
 import { useAutoSaveStrip } from '@/composables/useAutoSaveStrip';
 import RightNowCard from './myruns/RightNowCard.vue';
 import RunsRockets from './myruns/RunsRockets.vue';
+import HumilityModeSelect from './myruns/HumilityModeSelect.vue';
 import HumilityOddsCard from './myruns/HumilityOddsCard.vue';
 import YourEggs from './myruns/YourEggs.vue';
 import SoulEggWarning from './SoulEggWarning.vue';

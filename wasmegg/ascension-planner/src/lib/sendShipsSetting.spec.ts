@@ -65,13 +65,15 @@ describe('where it is kept', () => {
       expect(() => readFileSync(join(root, f), 'utf8')).not.toThrow();
     for (const f of ['lib/prefsCloud.ts', 'stores/prefs.ts', 'lib/setupMemory.ts']) expect(readFileSync(join(root, f), 'utf8')).not.toMatch(/sendShips/);
   });
-  it('the tracker composable passes it to both builds of the list, and the Setup row is bound to it, not to a store field', () => {
+  it('the tracker composable passes it to both builds of the list, and the My runs dropdown is bound to the shared ref, not to a store field (moved from Setup, 11 Dec 2026)', () => {
     const comp = readFileSync(join(root, 'composables/useBuildUpTracker.ts'), 'utf8');
     expect(comp.match(/sendShips: sendShipsOn\.value/g)?.length).toBe(2);
+    const select = readFileSync(join(root, 'components/myruns/HumilityModeSelect.vue'), 'utf8');
+    expect(select).toContain('data-testid="myruns-humility-mode"');
+    expect(select).toMatch(/humilityMode/);
+    expect(select).toContain('setHumilityMode(');
+    expect(select).not.toMatch(/store\.sendShips/);
     const setup = readFileSync(join(root, 'components/auto/YourSetup.vue'), 'utf8');
-    expect(setup).toContain('data-testid="setup-send-ships"');
-    expect(setup).toMatch(/sendShipsOn/);
-    expect(setup).toContain('setSendShips(');
-    expect(setup).not.toMatch(/store\.sendShips/);
+    expect(setup).not.toContain('setup-send-ships');
   });
 });
