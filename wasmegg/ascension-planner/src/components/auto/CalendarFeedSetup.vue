@@ -18,7 +18,7 @@
         data-testid="calendar-feed-switch"
         :checked="feed.enabled.value"
         :disabled="feed.busy.value"
-        @change="toggle(($event.target as HTMLInputElement).checked)"
+        @change="toggle($event.target as HTMLInputElement)"
       />
       <span class="text-body text-slate-600"><span class="font-bold text-slate-800">{{ CAL_LABEL }}</span></span>
     </label>
@@ -246,8 +246,10 @@ watch(
       });
   }
 );
-function toggle(on: boolean): void {
-  if (on) feed.turnOn();
-  else void feed.turnOff();
+function toggle(box: HTMLInputElement): void {
+  if (box.checked) feed.turnOn();
+  // Off can be refused now (the revoke failed: code review 22 Nov 2026, rel-composables-gaps-3). The switch stays on, so
+  // the box is put back: Vue would not touch it, as `enabled` never changed.
+  else void feed.turnOff().then(() => (box.checked = feed.enabled.value));
 }
 </script>

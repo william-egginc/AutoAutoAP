@@ -236,6 +236,41 @@ describe('Reset and turning off revoke every link', () => {
   });
 });
 
+describe('turning it off while the collector cannot be reached (code review 22 Nov 2026, rel-composables-gaps-3)', () => {
+  for (const how of ['503', 'thrown'] as const)
+    it(`keeps the switch on, the link and its marker, and says offline (revoke ${how})`, async () => {
+      const { m, st } = memStore();
+      const col = collector();
+      let down = false;
+      const f: SyncFetch = async (url, init) => {
+        if (down && url.endsWith('/cal/revoke')) {
+          if (how === 'thrown') throw new TypeError('Failed to fetch');
+          return { ok: false, status: 503, json: async () => ({}), headers: { get: () => null } };
+        }
+        return col.f(url, init);
+      };
+      const c = createCalendarFeed({ storage: st, env: ENV, fetch: f });
+      c.turnOn();
+      await c.getLink();
+      expect(c.linked.value).toBe(true);
+      down = true;
+      await c.turnOff();
+      expect(c.enabled.value).toBe(true);
+      expect(c.linked.value).toBe(true);
+      expect(c.error.value).toBe('offline');
+      expect(c.busy.value).toBe(false);
+      expect(m.get('aap.calFeed.acct1.linked')).toBe('1');
+      expect(m.get('aap.calFeed.acct1')).toBe('1');
+      // Back online: off works, and only then is '0' written.
+      down = false;
+      await c.turnOff();
+      expect(c.enabled.value).toBe(false);
+      expect(c.linked.value).toBe(false);
+      expect(c.error.value).toBe('');
+      expect(m.get('aap.calFeed.acct1')).toBe('0');
+    });
+});
+
 describe('the plan goes up only when it changed', () => {
   it('not while off, nor on without a link', async () => {
     const { st } = memStore();

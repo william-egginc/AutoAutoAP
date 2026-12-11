@@ -236,6 +236,21 @@ export function createCalendarFeed(o: {
   }
   async function turnOff(): Promise<void> {
     if (!CALENDAR_FEED.enabled) return;
+    error.value = '';
+    // Code review 22 Nov 2026, rel-composables-gaps-3: revoke first. Offline (or a 503), turning off used to forget the
+    // link here and leave it live on the collector, and the card said "Off. Nothing is shared." The switch stays on with
+    // the error (shown only while on), so the player can try again; '0' is written only once the revoke went through.
+    if (linked.value) {
+      busy.value = true;
+      try {
+        if (!(await revokeAll().catch(() => false))) {
+          error.value = o.env.target() ? 'offline' : 'off';
+          return;
+        }
+      } finally {
+        busy.value = false;
+      }
+    }
     on.value = false;
     // '0', not a removed key: off has to survive a reload now that a missing key means on.
     write(key(), '0');
@@ -243,8 +258,6 @@ export function createCalendarFeed(o: {
     if (timer) clearTimeout(timer);
     timer = null;
     phase.value = 'idle';
-    error.value = '';
-    if (linked.value) await revokeAll();
     forget();
   }
   async function getLink(): Promise<void> {
