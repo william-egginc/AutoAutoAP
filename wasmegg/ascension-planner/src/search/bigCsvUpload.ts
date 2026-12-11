@@ -48,7 +48,14 @@ export async function gzipCsvTo(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) return;
-      await sink.write(value);
+      // Code review 22 Nov 2026, coll-gaps-b-4: a sink that fails (OPFS quota, a full disk) stops this loop, and the
+      // writer below then waited for good on the stream's backpressure. Cancel the stream so it fails too.
+      try {
+        await sink.write(value);
+      } catch (e) {
+        await reader.cancel(e).catch(() => {});
+        throw e;
+      }
       out += value.byteLength;
       onBytes?.(out);
     }

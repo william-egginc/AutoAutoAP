@@ -103,6 +103,28 @@ describe('the full CSV, gzipped and scrubbed a chunk at a time', () => {
   });
 });
 
+describe('a sink that fails mid-file (code review 22 Nov 2026, coll-gaps-b-4)', () => {
+  it('makes gzipCsvTo reject, instead of waiting for good on the stream', async () => {
+    let writes = 0;
+    const sink: BigCsvSink = {
+      write: () => {
+        if (++writes >= 2) throw new Error('disk full (quota)');
+      },
+      close: () => ({ size: 0, read: () => new Uint8Array() }),
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const hung = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('gzipCsvTo hung')), 5000);
+    });
+    try {
+      // A few hundred KB of random digits: more than the stream holds, so the writer has to wait on the reader.
+      await expect(Promise.race([gzipCsvTo(csv(40_000), sink, scrub), hung])).rejects.toThrow(/disk full/);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+});
+
 describe('uploadBigCsv against the contract', () => {
   it('starts, sends every part in order (the last the remainder) and completes', async () => {
     const src = await file();
