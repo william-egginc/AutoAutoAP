@@ -51,4 +51,45 @@ describe('humility-stay in the cache keys', () => {
     expect(instantKey({ ...i, humilityStay: false })).toBe(instantKey(i));
     expect(instantKey({ ...i, humilityStay: true })).not.toBe(instantKey(i));
   });
+
+  test('the ships stay (humilityStayForSeconds): absent is the old key with the boolean on or off, set differs by value', () => {
+    const base = { playerId: 'EI0000000000000000', planStart: 1_800_000_000, currentTE: 160, final: 200 };
+    for (const humilityStay of [undefined, true]) {
+      const b = { ...base, humilityStay };
+      expect(fingerprintRun({ ...b, humilityStayForSeconds: undefined })).toBe(fingerprintRun(b));
+      const a = fingerprintRun({ ...b, humilityStayForSeconds: 3600 });
+      expect(a).not.toBe(fingerprintRun(b));
+      expect(a).not.toBe(fingerprintRun({ ...b, humilityStayForSeconds: 7200 }));
+      expect(fingerprintSettings(a)?.humilityStayForSeconds).toBe(3600);
+      expect(fingerprintSettings(a)?.availability).toBeNull();
+      expect(settingsChanges(fingerprintRun(b), a)).toEqual(['the Humility stay setting changed']);
+    }
+    expect(fingerprintSettings(fingerprintRun(base))?.humilityStayForSeconds).toBeUndefined();
+
+    const s = { availability: null, useHours: false, timeOff: [], noPrestige: [], firstAscension: 'auto', deferShifts: false, humilityStay: true };
+    expect(simSetupKey({ ...s, humilityStayForSeconds: undefined })).toBe(simSetupKey(s));
+    expect(simSetupKey({ ...s, humilityStayForSeconds: 3600 })).not.toBe(simSetupKey(s));
+    const p = { ...s, zone: 'UTC', target: 200 };
+    expect(pricingSetupKey({ ...p, humilityStayForSeconds: undefined })).toBe(pricingSetupKey(p));
+    expect(pricingSetupKey({ ...p, humilityStayForSeconds: 3600 })).not.toBe(pricingSetupKey(p));
+    const e = { rawBackup: null, backupTime: 1, chain: [170, 200], hours: null, deferShifts: false, firstAscension: 'auto', planStart: 1 };
+    expect(instantExactKey({ ...e, humilityStayForSeconds: undefined })).toBe(instantExactKey(e));
+    expect(instantExactKey({ ...e, humilityStayForSeconds: 3600 })).not.toBe(instantExactKey(e));
+    const i = {
+      playerId: 'EI0000000000000000',
+      finalTE: 200,
+      currentTE: 160,
+      eggsDelivered: {},
+      artifacts: [],
+      stones: [],
+      epic: {},
+      availability: null,
+      timeOff: null,
+      milestones: null,
+      useHours: false,
+      maxAscensions: null,
+    } as unknown as InstantKeyInput;
+    expect(instantKey({ ...i, humilityStayForSeconds: undefined })).toBe(instantKey(i));
+    expect(instantKey({ ...i, humilityStayForSeconds: 3600 })).not.toBe(instantKey(i));
+  });
 });

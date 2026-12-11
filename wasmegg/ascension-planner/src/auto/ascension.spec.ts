@@ -338,3 +338,131 @@ describe('runContinueCurrent with humilityStay: a save on ANOTHER egg (mid-ascen
     expect(on.summary.endTime).toBeLessThanOrEqual(deadline + 1e-6);
   });
 });
+
+describe('humilityStayForSeconds (ships): the Humility visit sends ships and waits on Humility until they are back', () => {
+  type Act = { type: string; payload?: { egg?: string; targetTE?: number; toEgg?: string; timeSeconds?: number; autoShiftName?: string } };
+  const shiftsTo = (actions: Act[]) => actions.filter(a => a.type === 'shift').map(a => a.payload?.toEgg);
+  /** The Humility waits from index `from` up to the next shift after it, and their total time. */
+  const humilityWaitFrom = (acts: Act[], from: number) => {
+    const next = acts.findIndex((a, i) => i > from && a.type === 'shift');
+    const waits = acts.slice(from, next === -1 ? acts.length : next).filter(a => a.type === 'wait_for_te' && a.payload?.egg === 'humility');
+    return { next, seconds: waits.reduce((n, a) => n + (a.payload?.timeSeconds ?? 0), 0), waits };
+  };
+  const same = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'id' || k === 'at' ? undefined : v));
+
+  describe('runAscension, H1 (a fresh leg)', () => {
+    const te = { curiosity: 39, integrity: 40, humility: 39, resilience: 39, kindness: 40 };
+    const delivered = Object.fromEntries(Object.entries(te).map(([e, n]) => [e, TE_BREAKPOINTS[n - 1]]));
+    const setup = () => {
+      const state = deriveNextStartState(
+        { finalTE: te, endSoulEggs: 1e30, endShiftCount: 0, eggsDelivered: delivered } as unknown as AscensionSummary,
+        maxedBaseState()
+      );
+      const start = 1_793_368_800;
+      const context = contextAt(maxedContext(), start);
+      const preC3 = runUntilShift(state, context, 'C3');
+      const variant = variantsFrom(preC3, context, 197)[0];
+      variant.result.endState.vehicles = variant.result.endState.vehicles.slice(0, 1).map(v => ({ ...v, trainLength: 1 }));
+      return { state, start, context, preC3, variant };
+    };
+    const SHIPS = 2 * 86400;
+
+    test('after H1 the farm waits on Humility for the ships (the seconds given), then K3; the goal still lands', () => {
+      const { state, start, context, preC3, variant } = setup();
+      const on = runAscensionFromC3Variant(state, preC3, variant, context, start, 'a', 401, undefined, { humilityStayForSeconds: SHIPS });
+      const acts = on.actions as Act[];
+      const h1 = acts.findIndex(a => a.type === 'shift' && a.payload?.autoShiftName === 'H1');
+      expect(h1).toBeGreaterThan(-1);
+      const { next, seconds } = humilityWaitFrom(acts, h1);
+      expect(acts[next].payload?.autoShiftName).toBe('K3');
+      expect(Math.abs(seconds - SHIPS)).toBeLessThan(1);
+      expect(on.summary.endTE).toBe(401);
+      expect(on.summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
+    }, 120000);
+
+    test('humilityStay true with no seconds is the "Next TE, then leave" route it was', () => {
+      const a = setup();
+      const t = runAscensionFromC3Variant(a.state, a.preC3, a.variant, a.context, a.start, 'a', 401, undefined, { humilityStay: true });
+      const b = setup();
+      const u = runAscensionFromC3Variant(b.state, b.preC3, b.variant, b.context, b.start, 'a', 401, undefined, {
+        humilityStay: true,
+        humilityStayForSeconds: undefined,
+      });
+      // The route (each action's kind, egg and TE) and the summary; a fresh build's actions carry other run-to-run ids.
+      const route = (r: { actions: unknown[] }) =>
+        (r.actions as Act[]).map(x => [x.type, x.payload?.toEgg ?? x.payload?.egg ?? null, x.payload?.targetTE ?? null, x.payload?.timeSeconds ?? null]);
+      expect(route(u)).toEqual(route(t));
+      expect(same(u.summary)).toBe(same(t.summary));
+    }, 120000);
+  });
+
+  describe('runContinueCurrent (a save mid-ascension)', () => {
+    const counts: Record<VirtueEgg, number> = { curiosity: 33, integrity: 33, resilience: 33, humility: 30, kindness: 33 };
+    const passedTotal = Object.values(counts).reduce((a, b) => a + b, 0);
+    const GOAL = 168;
+    const ELR = 1e15;
+    const save = (currentEgg: VirtueEgg = 'curiosity') =>
+      fakeState({
+        currentEgg,
+        te: passedTotal,
+        eggsDelivered: Object.fromEntries(Object.entries(counts).map(([e, n]) => [e, TE_BREAKPOINTS[n - 1]])) as Record<VirtueEgg, number>,
+        teEarned: { ...counts },
+        lastStepTime: 0,
+      });
+    const run = (egg: VirtueEgg, goal: number | undefined, deadline: number | undefined, stay?: boolean, ships?: number) =>
+      runContinueCurrent(save(egg), fakeContext(), 0, ELR, goal, 'asc_continue', deadline, stay, ships);
+
+    test('on another egg: Humility right after its own egg, waiting there for the ships, then on; the goal still lands', () => {
+      // 1000 s on Humility earns it more than its share of 168 (3 TE in 570 s here): the others get the rest.
+      const on = run('curiosity', GOAL, undefined, undefined, 1000);
+      const acts = on.actions as Act[];
+      expect(shiftsTo(acts)[0]).toBe('humility');
+      const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
+      const { next, seconds } = humilityWaitFrom(acts, toH);
+      // The goal is met on Humility before the ships are back, so it ends there: no need to wait on.
+      expect(seconds).toBeLessThanOrEqual(1000 + 1e-6);
+      expect(on.summary.endTE).toBe(GOAL);
+      if (next !== -1) expect(acts[next].payload?.toEgg).not.toBe('humility');
+    });
+
+    test('on another egg, ships back before the goal: the full wait, then the rest of the route; the goal lands', () => {
+      const on = run('curiosity', GOAL, undefined, undefined, 300);
+      const acts = on.actions as Act[];
+      expect(shiftsTo(acts)[0]).toBe('humility');
+      const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
+      const { next, seconds } = humilityWaitFrom(acts, toH);
+      expect(Math.abs(seconds - 300)).toBeLessThan(1e-6);
+      expect(next).toBeGreaterThan(toH);
+      expect(acts[next].payload?.toEgg).not.toBe('humility');
+      expect(on.summary.endTE).toBe(GOAL);
+      expect(Object.values(on.summary.finalTE).reduce((a, b) => a + b, 0)).toBe(GOAL);
+    });
+
+    test('a save already on Humility: it waits there for the ships already out first, then goes on', () => {
+      const on = run('humility', GOAL, undefined, undefined, 300);
+      const acts = on.actions as Act[];
+      const first = acts.findIndex(a => a.type === 'shift');
+      const before = acts.slice(0, first).filter(a => a.type === 'wait_for_te' && a.payload?.egg === 'humility');
+      expect(Math.abs(before.reduce((n, a) => n + (a.payload?.timeSeconds ?? 0), 0) - 300)).toBeLessThan(1e-6);
+      expect(acts[first].payload?.toEgg).not.toBe('humility');
+      expect(on.summary.endTE).toBe(GOAL);
+    });
+
+    test('a deadline: the stay is clipped to it and the plan never runs past it', () => {
+      const deadline = 600;
+      const on = run('curiosity', undefined, deadline, undefined, 10_000);
+      expect(on.summary.endTime).toBeLessThanOrEqual(deadline + 1e-6);
+      expect(on.actions.some(a => a.type === 'wait_for_te' && a.payload.egg === 'humility')).toBe(true);
+    });
+
+    test('the goal already met: no stay', () => {
+      const on = run('curiosity', passedTotal, undefined, undefined, 1000);
+      expect(on.actions.some(a => a.type === 'wait_for_te')).toBe(false);
+    });
+
+    test('humilityStay true with no seconds is what it was, and both off is the run without them', () => {
+      expect(same(run('curiosity', GOAL, undefined, true, undefined))).toBe(same(run('curiosity', GOAL, undefined, true)));
+      expect(same(run('curiosity', GOAL, undefined, undefined, undefined))).toBe(same(run('curiosity', GOAL, undefined)));
+    });
+  });
+});
