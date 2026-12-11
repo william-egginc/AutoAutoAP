@@ -4756,20 +4756,25 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    */
   function resultKey(): string {
     const sp = searchSpace.value;
+    // The run's own target, start TE, Hold shifts and silo trick, not the live boxes (code review 22 Nov 2026,
+    // rel-chainsearch-1-4): a Setup change after a send unlocked Submit and stranded the kept copy. At a run's end they
+    // equal the live values, so keys written before still match.
+    const used = usedSettings();
     return [
-      finalTE.value,
+      bestChain.value.at(-1) ?? finalTE.value,
       bestChain.value.join(' '),
       Math.round(bestDays.value * 1e4),
       // The route start the submission itself carries (see buildRunSubmission).
       resultsPlanStart(),
-      currentTE.value,
+      runTEUsed ?? currentTE.value,
       // 'fresh' was this key's tag for Fastest (the boolean off) before 9 Oct, so Fastest keeps it and
       // Prestige Now gets one of its own: results already sent still read as sent. Continue my
       // build-up (10 Oct) likewise.
-      { continue: 'fc', auto: 'fresh', fresh: 'now', buildup: 'bu' }[usedSettings().firstAscension],
-      deferShifts.value ? 'hold' : 'free',
+      { continue: 'fc', auto: 'fresh', fresh: 'now', buildup: 'bu' }[used.firstAscension],
+      used.deferShifts ? 'hold' : 'free',
       // Only when on, so every key written before stays as it was.
-      ...(siloTrick.value ? ['trick'] : []),
+      ...(used.siloTrick ? ['trick'] : []),
+      // Humility-stay is a browser setting, not one of the run's settings: read live, as before.
       ...(humilityStay.value ? ['humility'] : []),
       // What makes it a different ROW on the board even with the same answer: a different space or
       // sweep, or a partial run versus the finished one.
