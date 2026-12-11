@@ -141,7 +141,8 @@ describe('only the player’s own edits', () => {
     expect(src).toMatch(
       /function applyRunSettings\(fp: string\): void \{[\s\S]{0,200}muteSetupMemory\(\(\) => applyRunSettingsNow\(fp\)\)/
     );
-    expect(src).toMatch(/return muteSetupMemory\(\(\) => prepareToCarryOnNow\(playerId, record\)\)/);
+    // R9.4 (code review 22 Nov 2026, rel-chainsearch-1-6) awaits it to clear what a refusal read: still muted.
+    expect(src).toMatch(/const r = await muteSetupMemory\(\(\) => prepareToCarryOnNow\(playerId, record\)\)/);
     expect(src).toMatch(/muteSetupMemory\(\(\) => applyStoredSettingsNow\(st\)\)/);
     const sweep = fs.readFileSync(path.join(__dirname, '../components/science/SweepRunner.vue'), 'utf8');
     expect(sweep).toContain('store.muteSetupMemory(() => store.setFirstAscension(request.firstAscension!))');
