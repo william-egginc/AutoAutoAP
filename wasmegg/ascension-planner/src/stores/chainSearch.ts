@@ -6030,6 +6030,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         }
       }
       if (!payload || !key) return;
+      // The yes read again after the CSV awaits (code review 22 Nov 2026, rel-chainsearch-1-7): a withdrawal while the
+      // table gzipped found nothing kept yet to clear, and the old yes was then stored with the result. What
+      // withdrawShareConsent clears is read, not consentDeclined, an account-wide no that would drop this run's own yes.
+      if (kind === 'deadline') {
+        if (!deadlineSubmitIntent()) consent = null;
+      } else if (!submitsWhenDone.value && !(bestSoFar.value?.kind === 'fastest' && bestSoFar.value.consent)) consent = null;
       // The run's own diagnostics, as they are now, for a send after a reload (bounded in size).
       const diagnostics = diagnosticsToKeep(diagnosticsLine({ kind: kind === 'deadline' ? 'by-date' : undefined }));
       const held = provisionalRows.value[kind];
