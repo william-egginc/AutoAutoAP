@@ -106,8 +106,10 @@ export const SIM_SOURCES = [
  *  cells: the generator's builds and every table file are as they were. No SIM_VERSION bump.
  *  11 Dec 2026 (humility-stay, beta): re-pasted for auto/ascension.ts, shifts/c3.ts and shifts/te-wait.ts (Joo's round 3
  *  patch plus the Continue-leg stay). Every change sits behind the humilityStay flag, off by default and never set by the
- *  generator, so no cell can move (not bitchecked on the PC). No SIM_VERSION bump. */
-export const SIM_SOURCE_HASH = '6b79c6ea562814a76a864b93d24ad85988507cedc340cb22bf5d0622a108abb7';
+ *  generator, so no cell can move (not bitchecked on the PC). No SIM_VERSION bump.
+ *  11 Dec 2026 (humility-stay ships, beta): re-pasted for auto/ascension.ts and shifts/c3.ts (the ships stay,
+ *  humilityStayForSeconds). Behind its own setting, unset by default and never set by the generator: no cell can move. No SIM_VERSION bump. */
+export const SIM_SOURCE_HASH = 'f97e7a64d28d54075928b95a51d4c3051a59934897d895e78b2dd1ebeee6a8f0';
 
 /**
  * Why a table's cells may not match this page's simulator, or null when they do. A table with no
