@@ -103,8 +103,11 @@ export const SIM_SOURCES = [
  *  No SIM_VERSION bump.
  *  22 Nov 2026 (code review round 2, T2): re-pasted for precomputedLeg.ts kindnessAtK3 and its use in tailTo and
  *  sweepTails (K3's share from kindness at its shift, a stopgap). It moves how a cell's builds are PRICED, not the
- *  cells: the generator's builds and every table file are as they were. No SIM_VERSION bump. */
-export const SIM_SOURCE_HASH = '2efe15b4a2833e8331bdced41cfa50d70c5cfeda200c7745d2ee8eaf0bf414ea';
+ *  cells: the generator's builds and every table file are as they were. No SIM_VERSION bump.
+ *  11 Dec 2026 (humility-stay, beta): re-pasted for auto/ascension.ts, shifts/c3.ts and shifts/te-wait.ts (Joo's round 3
+ *  patch plus the Continue-leg stay). Every change sits behind the humilityStay flag, off by default and never set by the
+ *  generator, so no cell can move (not bitchecked on the PC). No SIM_VERSION bump. */
+export const SIM_SOURCE_HASH = '6b79c6ea562814a76a864b93d24ad85988507cedc340cb22bf5d0622a108abb7';
 
 /**
  * Why a table's cells may not match this page's simulator, or null when they do. A table with no
