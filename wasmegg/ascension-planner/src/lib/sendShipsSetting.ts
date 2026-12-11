@@ -1,8 +1,9 @@
 /**
  * THE "SEND YOUR SHIPS" TICK (Setup, 9 Dec 2026): ON until the player turns it off. LOCAL ONLY: it lives in this browser and nothing
- * is sent to the collector (no synced pref, so no collector change). It is NOT a search input: it only changes the tracker's list
- * (lib/buildUpTracker.ts `sendShips`), so ticking it never makes the page search again, and nothing under src/search, auto, engine,
- * calculations or workers may import it. A shared ref, so Setup and the tracker read the same one.
+ * is sent to the collector (no synced pref, so no collector change). The tick and the modes 'none' and 'ships' are NOT search inputs: they only
+ * change the tracker's list (lib/buildUpTracker.ts `sendShips`), so they never make the page search again. The mode 'te' is one once its words
+ * flag is on (`humilityStayOn` below, SearchInputs.humilityStay). Either way nothing under src/search, auto, engine, calculations or workers
+ * may import this file: the store passes the input in. A shared ref, so Setup and the tracker read the same one.
  */
 import { computed, ref } from 'vue';
 

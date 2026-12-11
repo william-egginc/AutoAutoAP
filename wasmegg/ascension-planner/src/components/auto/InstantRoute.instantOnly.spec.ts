@@ -57,9 +57,9 @@ describe('the box never changes while a search runs', () => {
   });
   it('the answer is set only by working it out, its polish, or a saved one put back', () => {
     const sets = script.match(/\bresult\.value = /g) ?? [];
-    // run (none at the target, none below the table, the answer, none while waiting), the polish, applySnapshot, and
-    // dropStale (a stale answer of another key goes when the work fails: cached answers first, 27 Oct 2026).
-    expect(sets).toHaveLength(7);
+    // run (none at the target, none while "Next TE, then leave" is on (11 Dec 2026), none below the table, the answer, none while waiting), the
+    // polish, applySnapshot, and dropStale (a stale answer of another key goes when the work fails: cached answers first, 27 Oct 2026).
+    expect(sets).toHaveLength(8);
     expect(fn('function dropStale(')).toMatch(/if \(staleAt\.value !== null && staleOther\) \{\s*result\.value = null;/);
     // The saved answer, its fastest row relinked (search/relinkFound.ts, 29 Nov 2026 review).
     expect(fn('function applySnapshot(')).toContain('result.value = relinkFound(s.result);');
