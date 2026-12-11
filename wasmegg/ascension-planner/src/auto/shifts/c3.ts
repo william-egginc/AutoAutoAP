@@ -46,6 +46,10 @@ export interface C3Params {
    *  seconds from its arrival (until they are back), then carries on. Set (a finite number above 0), it takes the place of the
    *  `humilityStay` next-TE stay; absent, `humilityStay` is exactly what it was. */
   humilityStayForSeconds?: number;
+  /** AAAP (humility-stay, ships): when the last ship already out is back, unix seconds (like `targetEndTime`). H1 waits on Humility
+   *  until then, counted from its arrival: the stay is the longer of this and `humilityStayForSeconds`. Back by the arrival (a wait
+   *  at or below 0): no ships-out wait. Absent: as it was. */
+  humilityShipsBackAt?: number;
 }
 
 // MULTI_LAYERING_ID comes from './helpers/earningsEventDeferral' (shared with its own deferral logic).

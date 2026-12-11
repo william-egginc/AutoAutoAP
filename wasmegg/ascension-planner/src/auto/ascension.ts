@@ -733,7 +733,11 @@ export function runAscension(
       // peak delivery rate, so H1 does K3's build-phase wait on Humility rather than shifting to
       // Kindness first. K3 then becomes a plain TE wait like C4, and H2 drops out (Humility is done).
       const h1Shift = h1.actions.find(a => a.type === 'shift');
-      const shipsSeconds = shipsStaySeconds(c3Params?.humilityStayForSeconds);
+      const shipsSeconds = shipsWaitAt(
+        c3Params?.humilityStayForSeconds,
+        c3Params?.humilityShipsBackAt,
+        startTime + totalElapsedSeconds + h1.elapsedSeconds
+      );
       if ((c3Params?.humilityStay || shipsSeconds) && h1Shift?.type === 'shift') {
         // AAAP (humility-stay): stay on Humility for ITS NEXT TE only, then carry on with the usual route, build included. K3 still waits
         // out whatever is left of the build phase on Kindness. Humility is locked (so H2 drops out) only when its share of the goal is at
@@ -940,9 +944,21 @@ export function runAscensionFromC3Variant(
 /** AAAP (humility-stay, ships): the most TE an egg can have. */
 const TE_CAP = TE_BREAKPOINTS.length;
 
-/** AAAP (humility-stay, ships): the ships stay's seconds when set (a finite number above 0), else undefined (no ships stay). */
+/** AAAP (humility-stay, ships): the launch plan's seconds when set (a finite number above 0), else undefined. */
 function shipsStaySeconds(x: number | undefined): number | undefined {
   return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : undefined;
+}
+
+/** AAAP (humility-stay, ships): whether the ships stay is asked for at all (a launch plan, or ships already out). */
+function shipsSet(forSeconds: number | undefined, backAt: number | undefined): boolean {
+  return shipsStaySeconds(forSeconds) !== undefined || (typeof backAt === 'number' && Number.isFinite(backAt));
+}
+
+/** AAAP (humility-stay, ships): the wait on Humility for an arrival at `arrivedAt` (unix seconds): the longer of the launch plan's
+ *  seconds (from arrival) and the time until the ships already out are back. Undefined when that is at or below 0 (no ships wait). */
+function shipsWaitAt(forSeconds: number | undefined, backAt: number | undefined, arrivedAt: number): number | undefined {
+  const out = typeof backAt === 'number' && Number.isFinite(backAt) ? backAt - arrivedAt : 0;
+  return shipsStaySeconds(Math.max(shipsStaySeconds(forSeconds) ?? 0, out));
 }
 
 /**
@@ -978,10 +994,14 @@ export function runContinueCurrent(
   /** AAAP (humility-stay, ships): the Humility visit sends the ships and waits on Humility this many seconds from its arrival
    *  (until they are back), then the route goes on. Set (a finite number above 0), it takes the place of `humilityStay`'s
    *  next-TE stay; absent, everything is as it was. */
-  humilityStayForSeconds?: number
+  humilityStayForSeconds?: number,
+  /** AAAP (humility-stay, ships): when the last ship already out is back, unix seconds. The Humility visit waits until then,
+   *  counted from its arrival (a save on Humility: from the start); the stay is the longer of this and `humilityStayForSeconds`.
+   *  Back by the arrival: no ships-out wait. Absent: as it was. */
+  humilityShipsBackAt?: number
 ): { actions: Action[]; summary: AscensionSummary } {
-  const ships = shipsStaySeconds(humilityStayForSeconds);
-  const anyStay = !!humilityStay || ships !== undefined;
+  const shipsOn = shipsSet(humilityStayForSeconds, humilityShipsBackAt);
+  const anyStay = !!humilityStay || shipsOn;
   const actualStartState: EngineState = JSON.parse(JSON.stringify(startState));
 
   // Catch-up: add eggs laid since the farm's last sync (lastStepTime) up to the plan
@@ -1056,7 +1076,7 @@ export function runContinueCurrent(
   // deadline the stay is clipped to the time left. Off: the list and the loop are exactly what they were.
   // Ships, by a deadline: the visit is made even where the deadline's share gives Humility nothing (the ships go out); the stay
   // is clipped to the time left, and so is every visit after it.
-  if (ships !== undefined && hasDeadline && !eggsToVisit.includes('humility') && currentTEs.humility < TE_CAP) {
+  if (shipsOn && hasDeadline && !eggsToVisit.includes('humility') && currentTEs.humility < TE_CAP) {
     targets.humility = currentTEs.humility + 1;
     eggsToVisit.push('humility');
   }
@@ -1084,6 +1104,7 @@ export function runContinueCurrent(
       const passed = (e: VirtueEgg) => countTEThresholdsPassed(currentState.eggsDelivered[e] || 0);
       const passedNow = allEggs.reduce((n, e) => n + passed(e), 0);
       const next = passed('humility') + 1;
+      const ships = shipsOn ? shipsWaitAt(humilityStayForSeconds, humilityShipsBackAt, startTime + totalElapsedSeconds) : undefined;
       if (ships !== undefined && (!targetTE || passedNow < targetTE)) {
         // AAAP (humility-stay, ships): wait on Humility until the ships are back, or until the goal would be met on Humility
         // alone, whichever is first; by a deadline, no later than it. Then the rest of the goal is shared again from where the
@@ -1104,7 +1125,7 @@ export function runContinueCurrent(
         eggsToVisit.sort((a, b) => need(a) - need(b));
         continue;
       }
-      if (ships === undefined && (!targetTE || passedNow < targetTE) && next < targets.humility) {
+      if (humilityStay && ships === undefined && (!targetTE || passedNow < targetTE) && next < targets.humility) {
         const left = hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity;
         const stay = runTEWaitShift(currentState, context, 'humility', next, currentELR, left);
         currentActions.push(...stay.actions);
@@ -1127,7 +1148,7 @@ export function runContinueCurrent(
       targets[egg],
       currentELR,
       // Ships by a deadline only: the stay took time the deadline's shares did not plan, so no visit runs past it. Else Infinity, the default.
-      ships !== undefined && hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity
+      shipsOn && hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity
     );
 
     currentActions.push(...result.actions);
