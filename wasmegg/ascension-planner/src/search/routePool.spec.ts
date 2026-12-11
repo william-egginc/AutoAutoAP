@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTE_WORKER_NOT_STARTED, RoutePool } from './routePool';
 import { tableLoadFailed } from './tableFetch';
 
@@ -200,5 +200,68 @@ describe('RoutePool priceChain (a followed route on My Runs, lib/followEstimate.
     const m = made[0].inbox.shift()!;
     made[0].onmessage?.({ data: { kind: 'error', id: m.id, message: 'no table' } } as MessageEvent);
     await expect(priced).rejects.toThrow('no table');
+  });
+});
+
+describe('RoutePool when a started worker goes silent (code review 22 Nov 2026, rel-search-7)', () => {
+  const ready = (w: FakeWorker) => w.onmessage?.({ data: { kind: 'ready', id: 0 } } as MessageEvent);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a request a started worker never answers fails after about ten minutes, and the next request starts fresh', async () => {
+    vi.useFakeTimers();
+    const { p, made } = pool(2);
+    const header = p.header('t.bin');
+    ready(made[0]);
+    let failure: unknown = null;
+    void header.catch(err => (failure = err));
+    await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
+    expect(failure).toBe(null);
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(String(failure)).toMatch(/route worker stopped/);
+    expect(p.idle).toBe(true);
+    expect(made.slice(0, 2).every(w => w.terminated)).toBe(true);
+    const again = p.header('t.bin');
+    made[2].answer();
+    await expect(again).resolves.toEqual({ from: 1 });
+  });
+
+  it('a worker that keeps answering is never cut off, however long the search runs', async () => {
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    ready(made[0]);
+    for (let i = 0; i < 30; i++) {
+      const header = p.header('t.bin');
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+      made[0].answer();
+      await expect(header).resolves.toEqual({ from: 1 });
+    }
+  });
+
+  it('forgives a suspended page: the first tick after a long freeze kills nothing', async () => {
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    const header = p.header('t.bin');
+    ready(made[0]);
+    let failure: unknown = null;
+    void header.catch(err => (failure = err));
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    // Timers and workers frozen together for five hours, then one tick.
+    vi.setSystemTime(Date.now() + 5 * 60 * 60 * 1000);
+    await vi.advanceTimersByTimeAsync(30 * 1000);
+    expect(failure).toBe(null);
+    made[0].answer();
+    await expect(header).resolves.toEqual({ from: 1 });
+  });
+
+  it('stops looking once idle: no timer is left running', async () => {
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    const header = p.header('t.bin');
+    ready(made[0]);
+    made[0].answer();
+    await header;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -55,6 +55,20 @@ export const ROUTE_WORKER_START_MS = 20_000;
  *  `tableLoadFailed` reads "route worker"). */
 export const ROUTE_WORKER_NOT_STARTED = 'A route worker didn’t start (the browser may be short of memory).';
 
+/**
+ * Silence this long from every started route worker, with requests waiting, means one is gone (code review 22 Nov 2026,
+ * rel-search-7): a worker killed from outside fires no event, so its request waited for good, the instant answer said
+ * "Loading", and the index it held kept later runs waiting too. A route step answers in seconds; ten minutes is far
+ * past any of them. The chain-search pool's watchdog (search/pool.ts) is the model: coarse, and a frozen page forgiven.
+ */
+export const ROUTE_WORKER_STALL_MS = 10 * 60 * 1000;
+/** How often the route watchdog looks. Coarse on purpose: it is checking a ten-minute threshold. */
+const ROUTE_WATCHDOG_MS = 30 * 1000;
+/** A gap between ticks longer than this means the page was suspended (search/pool.ts SUSPEND_GAP_MS). */
+const ROUTE_SUSPEND_GAP_MS = 3 * ROUTE_WATCHDOG_MS;
+/** What a silent worker's requests fail with: the crash's words, which the instant answer's Retry card reads. */
+const ROUTE_WORKER_STOPPED = 'A route worker stopped (it crashed or ran out of memory).';
+
 export class RoutePool {
   /** Null while asleep (`sleep`): spawned again, all of them, by the next request. */
   private workers: Worker[] | null = null;
@@ -73,6 +87,14 @@ export class RoutePool {
   private started = new WeakSet<Worker>();
   /** A start limit running for a worker a request waits on (`ROUTE_WORKER_START_MS`). */
   private startTimers = new Map<Worker, ReturnType<typeof setTimeout>>();
+  /** The watchdog (`ROUTE_WORKER_STALL_MS`): running only while a request is in flight. */
+  private watchdog: ReturnType<typeof setInterval> | null = null;
+  /** When the page last heard any worker, or the pool went busy: the silence is measured from here. */
+  private lastHeardAt = 0;
+  /** When the watchdog last ran, and the first message since then (null: none): a long gap between ticks is forgiven
+   *  only up to that message, as search/pool.ts does (rel-search-1). */
+  private lastSweepAt = 0;
+  private firstHeardAt: number | null = null;
 
   constructor(
     size: number,
@@ -88,6 +110,8 @@ export class RoutePool {
     return Array.from({ length: n }, () => {
       const w = this.make();
       w.onmessage = (e: MessageEvent<RouteWorkerResponse>) => {
+        this.lastHeardAt = Date.now();
+        this.firstHeardAt ??= this.lastHeardAt;
         this.started.add(w);
         this.clearStart(w);
         if (e.data.kind === 'ready') return;
@@ -101,7 +125,7 @@ export class RoutePool {
       // A worker that crashes or sends a reply the page cannot read would leave its request waiting
       // for good (red team 21 Oct 2026, data-inputs #5). Fail everything in flight and start fresh
       // workers on the next request, as `interrupt` does.
-      w.onerror = () => this.lost('A route worker stopped (it crashed or ran out of memory).');
+      w.onerror = () => this.lost(ROUTE_WORKER_STOPPED);
       w.onmessageerror = () => this.lost('A route worker sent a reply the page could not read.');
       return w;
     });
@@ -162,6 +186,8 @@ export class RoutePool {
     const now = this.pending.size === 0 ? 'idle' : 'busy';
     if (now === this.lastBusy) return;
     this.lastBusy = now;
+    if (now === 'busy') this.armWatchdog();
+    else this.disarmWatchdog();
     for (const fn of [...this.busyWatchers]) fn(now);
   }
 
@@ -221,6 +247,32 @@ export class RoutePool {
         again ? this.startMs : Math.min(1000, this.startMs)
       );
     this.startTimers.set(w, check(true));
+  }
+
+  private armWatchdog(): void {
+    if (this.watchdog || this.closed) return;
+    this.lastHeardAt = this.lastSweepAt = Date.now();
+    this.firstHeardAt = null;
+    this.watchdog = setInterval(() => this.sweep(), ROUTE_WATCHDOG_MS);
+  }
+
+  private disarmWatchdog(): void {
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.watchdog = null;
+  }
+
+  /** One watchdog look: a frozen page's gap is forgiven (up to the first message after it), then the silence counts. */
+  private sweep(): void {
+    const t = Date.now();
+    const prev = this.lastSweepAt;
+    const heard = this.firstHeardAt;
+    this.lastSweepAt = t;
+    this.firstHeardAt = null;
+    if (t - prev > ROUTE_SUSPEND_GAP_MS) {
+      const frozenUntil = heard ?? t;
+      this.lastHeardAt += Math.max(0, frozenUntil - Math.max(this.lastHeardAt, prev));
+    }
+    if (this.pending.size > 0 && t - this.lastHeardAt >= ROUTE_WORKER_STALL_MS) this.lost(ROUTE_WORKER_STOPPED);
   }
 
   private lost(why: string): void {
@@ -310,6 +362,7 @@ export class RoutePool {
     this.workers = null;
     for (const p of this.pending.values()) p.reject(new Error('stopped'));
     this.pending.clear();
+    this.disarmWatchdog();
     for (const fn of [...this.busyWatchers]) fn('closed');
     this.busyWatchers.clear();
   }
