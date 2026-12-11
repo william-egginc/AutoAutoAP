@@ -1022,7 +1022,21 @@ export function runContinueCurrent(
   // regardless of visit order, so running this list in whatever order `eggsToVisit` picked can never
   // overrun the deadline itself (unlike `runAscension`'s K3, there's no extra mandatory wait baked
   // in here that could throw that off).
-  for (const egg of eggsToVisit) {
+  // AAAP (humility-stay): the Humility visit is the stay, as H1's is in `runAscension`. It comes right after the player's own egg
+  // (the route's next step: shift to Humility, swap the set as usual), waits there for Humility's NEXT TE only (passed + 1), then
+  // the rest of the route goes on in the usual order. Where Humility's share of the goal is more than that one TE it is not
+  // done: it goes back into the order for the rest of its share (H2's part). Skipped when the goal is already met; under a
+  // deadline the stay is clipped to the time left. Off: the list and the loop are exactly what they were.
+  if (humilityStay) {
+    const at = eggsToVisit.indexOf('humility');
+    if (at > 0) {
+      eggsToVisit.splice(at, 1);
+      eggsToVisit.splice(eggsToVisit[0] === currentState.currentEgg ? 1 : 0, 0, 'humility');
+    }
+  }
+  let humilityStayed = !humilityStay;
+  while (eggsToVisit.length) {
+    const egg = eggsToVisit.shift()!;
     {
       const h = holdForPlayer(currentState, context, startTime, totalElapsedSeconds, egg);
       if (h.heldSeconds) {
@@ -1032,6 +1046,27 @@ export function runContinueCurrent(
       }
     }
     currentState.lastStepTime = totalElapsedSeconds;
+    if (egg === 'humility' && !humilityStayed) {
+      humilityStayed = true;
+      const passed = (e: VirtueEgg) => countTEThresholdsPassed(currentState.eggsDelivered[e] || 0);
+      const passedNow = allEggs.reduce((n, e) => n + passed(e), 0);
+      const next = passed('humility') + 1;
+      if ((!targetTE || passedNow < targetTE) && next < targets.humility) {
+        const left = hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity;
+        const stay = runTEWaitShift(currentState, context, 'humility', next, currentELR, left);
+        currentActions.push(...stay.actions);
+        currentState = stay.endState;
+        totalElapsedSeconds += stay.elapsedSeconds;
+        // Not locked: the rest of its share in the usual order (by TE still needed, a stable sort, as above).
+        if (targets.humility > passed('humility')) {
+          eggsToVisit.push('humility');
+          const need = (e: VirtueEgg) => targets[e] - passed(e);
+          eggsToVisit.sort((a, b) => need(a) - need(b));
+        }
+        continue;
+      }
+      // A share of one TE or less: the stay is the whole visit (below, to its target, which is passed + 1). Humility is done.
+    }
     const result = runTEWaitShift(currentState, context, egg, targets[egg], currentELR);
 
     currentActions.push(...result.actions);
