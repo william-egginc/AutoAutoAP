@@ -6031,12 +6031,22 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    */
   const keepingResult = ref(false);
 
+  /**
+   * Whose kept results `pendingSends` lists (code review 22 Nov 2026, rel-chainsearch-2-4): a run's kept result replaces
+   * the list only for that account, so a run for A that ends while B is on screen leaves B's list as it is. Send it now,
+   * Dismiss and the recorded yes work in this account's partition, the list's own.
+   */
+  let pendingOwner = '';
+
   async function refreshPendingSends(hash = partitionHash): Promise<void> {
     if (!hash) return;
-    partitionHash ||= hash;
     try {
       const list = await listPendingSends(hash);
-      if (hash === partitionHash) pendingSends.value = list;
+      // The account on screen (or the only one named yet). partitionHash is left as it is.
+      if (!partitionHash || hash === partitionHash) {
+        pendingSends.value = list;
+        pendingOwner = hash;
+      }
     } catch (e) {
       console.warn('chain search: could not read the results waiting to be sent', e);
     }
@@ -6126,7 +6136,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         ...(rechecksNamed ? { rechecksNamed: JSON.parse(JSON.stringify(rechecksNamed)) as Recheck[] } : {}),
         ...(diagnostics ? { diagnostics } : {}),
       };
-      pendingSends.value = await keepPendingSend(hash, p);
+      const list = await keepPendingSend(hash, p);
+      // Shown only when the list is this run's account's (`pendingOwner`), or no list was read yet and it is on screen.
+      if (hash === pendingOwner || (!pendingOwner && hash === partitionHash)) {
+        pendingSends.value = list;
+        pendingOwner = hash;
+      }
     };
     keepsPending++;
     keepingResult.value = true;
@@ -6161,7 +6176,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   async function dropPending(id: string): Promise<void> {
     pendingSends.value = pendingSends.value.filter(p => p.id !== id);
     try {
-      const hash = await accountPartition();
+      const hash = pendingOwner || (await accountPartition());
       if (hash) await dropPendingSend(hash, id);
     } catch (e) {
       console.warn('chain search: could not forget the kept result', e);
@@ -6173,7 +6188,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const next = { ...p, consent };
     pendingSends.value = pendingSends.value.map(x => (x.id === p.id ? next : x));
     try {
-      const hash = await accountPartition();
+      const hash = pendingOwner || (await accountPartition());
       if (hash) await keepPendingSend(hash, next);
     } catch {
       // the list in memory has it; a reload asks again
@@ -6194,7 +6209,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     if (!yes) return { ok: false, message: 'Tick the box to agree to share it first.' };
     beginResultSend();
     try {
-      const hash = await accountPartition();
+      const hash = pendingOwner || (await accountPartition());
       let payload = pendingPayload(p, cleanName(yes.nickname));
       if (yes.sendDiagnostics) {
         // The snapshot kept with the result; a result kept before snapshots existed gets the page's own.
