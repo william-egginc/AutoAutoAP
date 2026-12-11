@@ -5309,7 +5309,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // A best so far (Send best so far): no table, no rechecks, and the result is not "sent" -- the
     // run's final send is still to come, and must not be turned away as a copy.
     const provisional = payload.provisional === true;
-    if (!deadlineSend && !provisional && !saved?.light) pendingTable.value = null;
+    // Only a Fastest table (code review 22 Nov 2026, rel-chainsearch-2-7): By a date's stays for its own Retry the table.
+    if (!deadlineSend && !provisional && !saved?.light && pendingTable.value?.source === 'fastest') pendingTable.value = null;
     // Schema 7's rechecks, when the payload is this run's result and has none yet. Bounded, and a
     // failure only means the send goes without them.
     // By the chain alone (it ends at the run's target): the target box may have changed since.
@@ -6346,7 +6347,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // so far (41,581 chains, 8 ascensions) is 3.3 MB compressed; over 8 MB a table goes in parts
     // (search/progressSend.ts `uploadCsv`), so this cap is 64 MB.
     if (table.body.byteLength > TABLE_LIMIT_BYTES) {
-      pendingTable.value = null;
+      if (pendingTable.value === table) pendingTable.value = null;
       return { ok: true, message: tableTooLargeMessage(mb) };
     }
     let tries = 0;
@@ -6370,13 +6371,15 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         message: `sent, but the table did not upload (${up.why}). The summary is in. Press Retry the table to send just the table.`,
       };
     }
+    // Each clear below is of THIS table only (code review 22 Nov 2026, rel-chainsearch-2-7): a newer send may have
+    // put its own in the slot while this one uploaded.
     if (up.kind === 'stored') {
-      pendingTable.value = null;
+      if (pendingTable.value === table) pendingTable.value = null;
       const parts = up.parts > 1 ? `, in ${up.parts} parts` : '';
       return { ok: true, message: `sent, with the full CSV (${mb} compressed${parts})`, landed: 'new', size: mb };
     }
     if (up.kind === 'too-big') {
-      pendingTable.value = null;
+      if (pendingTable.value === table) pendingTable.value = null;
       return { ok: true, message: tableTooLargeMessage(mb) };
     }
     if (up.kind === 'no-parts') {
@@ -6388,13 +6391,13 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     }
     if (up.kind === 'already') {
       // Stored already -- most likely an earlier attempt that landed but whose answer was lost.
-      pendingTable.value = null;
+      if (pendingTable.value === table) pendingTable.value = null;
       return { ok: true, message: 'sent, and the table was already stored', landed: 'already', size: mb };
     }
     if (up.kind === 'refused') {
       // The token does not match. In practice a tab running a build from before the collector
       // changed its upload rules; retrying from this tab cannot help, a reload can.
-      pendingTable.value = null;
+      if (pendingTable.value === table) pendingTable.value = null;
       return {
         ok: true,
         message:
@@ -6833,13 +6836,16 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
                 ...(out.kind === 'kept' ? { bytes: out.bytes } : {}),
                 message: bigCsvMessage(out),
               };
-        if (out.kind === 'kept' || out.kind === 'unavailable' || out.kind === 'refused') bigCsvRow = null;
+        // Only this upload's row (code review 22 Nov 2026, rel-chainsearch-2-3): a newer big run's send may have set its own.
+        if ((out.kind === 'kept' || out.kind === 'unavailable' || out.kind === 'refused') && bigCsvRow === row) bigCsvRow = null;
         return out;
       } catch (e) {
         bigCsvState.value = { state: 'failed', done: 0, total: 0, message: bigCsvMessage({ kind: 'failed', why: plainError(e) }) };
         return { kind: 'failed', why: plainError(e) } as BigCsvOutcome;
       } finally {
         bigCsvBusy = null;
+        // A newer row that came while this one was busy (its send got this one's promise back): its turn now.
+        if (bigCsvAuto && bigCsvRow && bigCsvRow !== row) void sendFullCsv();
       }
     })();
     return bigCsvBusy;
