@@ -24,37 +24,38 @@ const backup = (list: ei.IMissionInfo[]) => ({ artifactsDb: { missionInfos: list
 
 describe('humilityShipsStaySeconds', () => {
   it('nothing to wait for: no launch plan and no ships out (or all back by the start)', () => {
-    expect(humilityShipsStaySeconds({ ftlLevel: 0, planStart: START })).toBeUndefined();
-    expect(humilityShipsStaySeconds({ visit: null, backup: null, ftlLevel: 0, planStart: START })).toBeUndefined();
+    expect(humilityShipsStaySeconds({ ftlLevel: 0, planStart: START })).toEqual({});
+    expect(humilityShipsStaySeconds({ visit: null, backup: null, ftlLevel: 0, planStart: START })).toEqual({});
     expect(
       humilityShipsStaySeconds({ backup: backup([mission({ startTimeDerived: START - 9000, durationSeconds: 3600 })]), ftlLevel: 0, planStart: START })
-    ).toBeUndefined();
-    expect(humilityShipsStaySeconds({ visit: visit([]), ftlLevel: 0, planStart: START })).toBeUndefined();
+    ).toEqual({});
+    expect(humilityShipsStaySeconds({ visit: visit([]), ftlLevel: 0, planStart: START })).toEqual({});
   });
 
-  it("a launch plan: its makespan (launchSchedule's totalSeconds at the FTL level), from arrival", () => {
+  it("a launch plan: forSeconds is its makespan (launchSchedule's totalSeconds at the FTL level), counted from arrival", () => {
     for (const ftl of [0, 30, 60]) {
       const expected = launchSchedule(resolveLaunches(PLAN), ftl).totalSeconds;
       expect(expected).toBeGreaterThan(0);
-      expect(humilityShipsStaySeconds({ visit: PLAN, ftlLevel: ftl, planStart: START })).toBe(expected);
+      expect(humilityShipsStaySeconds({ visit: PLAN, ftlLevel: ftl, planStart: START })).toEqual({ forSeconds: expected });
     }
   });
 
-  it('ships already out: until the last one is back, counted from the plan start', () => {
+  it('ships already out: shipsBackAt is when the last one is back (unix seconds), its own value, not added to the plan', () => {
     const out = backup([mission({ durationSeconds: 20_000 }), mission({ durationSeconds: 7200 })]);
-    expect(humilityShipsStaySeconds({ backup: out, ftlLevel: 0, planStart: START })).toBe(20_000 - 3600);
+    expect(humilityShipsStaySeconds({ backup: out, ftlLevel: 0, planStart: START })).toEqual({ shipsBackAt: START - 3600 + 20_000 });
   });
 
-  it('both: the longer of the two', () => {
+  it('both: each kept as it is (the sim takes the longer wait at its own arrival)', () => {
     const makespan = launchSchedule(resolveLaunches(PLAN), 0).totalSeconds;
-    const short = backup([mission({ durationSeconds: 3600 + 60 })]);
-    expect(humilityShipsStaySeconds({ visit: PLAN, backup: short, ftlLevel: 0, planStart: START })).toBe(makespan);
-    const long = backup([mission({ durationSeconds: 3600 + makespan + 500 })]);
-    expect(humilityShipsStaySeconds({ visit: PLAN, backup: long, ftlLevel: 0, planStart: START })).toBe(makespan + 500);
+    const out = backup([mission({ durationSeconds: 3600 + 60 })]);
+    expect(humilityShipsStaySeconds({ visit: PLAN, backup: out, ftlLevel: 0, planStart: START })).toEqual({
+      forSeconds: makespan,
+      shipsBackAt: START + 60,
+    });
   });
 
   it('a launch plan that does not read (an unknown ship) is left out, not thrown', () => {
     const bad = visit([{ ship: 'CHICKEN_TWELVE', duration: 'LONG', targetAfxId: 25, count: 1 }]);
-    expect(humilityShipsStaySeconds({ visit: bad, ftlLevel: 0, planStart: START })).toBeUndefined();
+    expect(humilityShipsStaySeconds({ visit: bad, ftlLevel: 0, planStart: START })).toEqual({});
   });
 });
