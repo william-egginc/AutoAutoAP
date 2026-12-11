@@ -17,6 +17,8 @@ vi.mock('@/lib/storage/db', () => ({
   hashID: vi.fn(async (id: string) => id),
 }));
 const evaluated = vi.fn();
+/** Each priced chain comes back with one leg (so a small leg budget leaves most of them on the spill only). Off: no legs. */
+let withLegs = false;
 vi.mock('@/search/pool', async () => {
   const real = await vi.importActual<typeof import('@/search/pool')>('@/search/pool');
   return {
@@ -30,7 +32,9 @@ vi.mock('@/search/pool', async () => {
       evaluate: async (chains: number[][], progress?: (done: number, total: number) => void) => {
         evaluated();
         progress?.(chains.length, chains.length);
-        return { results: chains.map(c => ({ chain: c, seconds: 100 * 86400 + c[0], legs: [] })) };
+        const legs = (c: number[]) =>
+          withLegs ? [{ endTE: c[c.length - 1], startTime: 0, endTime: 86400, durationSeconds: 86400, shifts: [] }] : [];
+        return { results: chains.map(c => ({ chain: c, seconds: 100 * 86400 + c[0], legs: legs(c) })) };
       },
     })),
   };
@@ -59,6 +63,7 @@ let backing: Map<string, string>;
 beforeEach(() => {
   db.clear();
   evaluated.mockClear();
+  withLegs = false;
   backing = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => backing.get(key) ?? null,
@@ -144,5 +149,27 @@ describe('LegSpill.restore when the file cannot be read (review 7 Nov, finding 1
     await expect(spill.restore(spill.bytes)).rejects.toThrow(/spill worker failed/);
     expect(spill.has('200,490')).toBe(true);
     expect(spill.count).toBe(1);
+  });
+});
+
+describe('a dead leg-spill worker at the send (code review 22 Nov 2026, rel-search-3)', () => {
+  it("the send's table falls back to the file without the spill's legs, instead of throwing", async () => {
+    const backends: ReturnType<typeof failingBackend>[] = [];
+    const store = useChainSearchStore();
+    store.setLegSpillOpener(async () => {
+      const b = failingBackend();
+      backends.push(b);
+      return new LegSpill(b.backend, 'UTC');
+    });
+    // Every route's legs go to the spill and memory keeps the fastest one's: the send's table reads the rest back.
+    withLegs = true;
+    store.legDetailBudget = 1;
+    await store.startExhaustive('P', SPACE);
+    expect(store.error).toBeNull();
+    backends[0].state.dead = true;
+    const table = await store.fastestUploadCsv();
+    // The file as it always was: plain chunks from memory's detail, not a gzip built from the spill.
+    expect(Symbol.iterator in Object(table)).toBe(true);
+    expect([...(table as Iterable<string>)].join('')).toMatch(/200/);
   });
 });

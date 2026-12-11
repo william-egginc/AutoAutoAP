@@ -6748,9 +6748,15 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   async function fastestUploadCsv(): Promise<Iterable<string> | { gz: ArrayBuffer }> {
     const spill = legSpills.fastest ?? (await reopenFastestSpill());
     if (!spill) return exportCsvChunks();
-    for (const legRoutes of [DEADLINE_LEG_ROUTES, Math.floor(DEADLINE_LEG_ROUTES / 4), 0]) {
-      const out = await gzipChunksCapped(streamFullCsv('fastest', { legRoutes }), TABLE_LIMIT_BYTES, scrubIdentifiers);
-      if (out.ok) return { gz: out.body };
+    // Code review 22 Nov 2026, rel-search-3: a dead spill worker threw out of here, so Send threw and the automatic
+    // send dropped its table. The file without the spill's legs is sent instead, as with no spill.
+    try {
+      for (const legRoutes of [DEADLINE_LEG_ROUTES, Math.floor(DEADLINE_LEG_ROUTES / 4), 0]) {
+        const out = await gzipChunksCapped(streamFullCsv('fastest', { legRoutes }), TABLE_LIMIT_BYTES, scrubIdentifiers);
+        if (out.ok) return { gz: out.body };
+      }
+    } catch (e) {
+      console.warn("chain search: the leg spill could not be read for the send's table; sending it without", e);
     }
     return exportCsvChunks();
   }
