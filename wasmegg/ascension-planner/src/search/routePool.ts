@@ -9,7 +9,15 @@ import type { ArrivalItem, Candidate, ExpandSettings, FirstLeg, FoundRoutes, Pol
 import type { FirstLegsRequest, RouteWorkerRequest, RouteWorkerResponse } from '@/workers/routeFinder.protocol';
 import { splitHours, type EstimateRequest, type Outcome } from './prestigeBy';
 
-type Pending = { resolve: (m: RouteWorkerResponse) => void; reject: (e: Error) => void };
+type Pending = {
+  resolve: (m: RouteWorkerResponse) => void;
+  reject: (e: Error) => void;
+  /** The table URL the worker reads first (workers/routeFinder.worker.ts `load`). */
+  url: string;
+  /** May be downloading its table: a header, or a worker that has not answered for this URL yet
+   *  (`ROUTE_TABLE_STALL_MS`). */
+  loading: boolean;
+};
 /** A request without its id, member by member (Omit on the union would collapse it). */
 type Unsent<T> = T extends unknown ? Omit<T, 'id'> : never;
 
@@ -62,6 +70,12 @@ export const ROUTE_WORKER_NOT_STARTED = 'A route worker didn’t start (the brow
  * past any of them. The chain-search pool's watchdog (search/pool.ts) is the model: coarse, and a frozen page forgiven.
  */
 export const ROUTE_WORKER_STALL_MS = 10 * 60 * 1000;
+/**
+ * The bound while a request may be downloading its table instead: the biggest served table is 31.6 MB raw, about 8.5
+ * minutes at 0.5 Mbit/s, too close to ten. Every request reads its URL's table first, so this covers a header and a
+ * worker's first request on a URL. The download has its own stall limit besides (search/tableFetch.ts TABLE_STALL_MS).
+ */
+export const ROUTE_TABLE_STALL_MS = 30 * 60 * 1000;
 /** How often the route watchdog looks. Coarse on purpose: it is checking a ten-minute threshold. */
 const ROUTE_WATCHDOG_MS = 30 * 1000;
 /** A gap between ticks longer than this means the page was suspended (search/pool.ts SUSPEND_GAP_MS). */
@@ -95,6 +109,8 @@ export class RoutePool {
    *  only up to that message, as search/pool.ts does (rel-search-1). */
   private lastSweepAt = 0;
   private firstHeardAt: number | null = null;
+  /** The table URL each worker has answered a request on: it holds that table now. */
+  private loadedUrl = new WeakMap<Worker, string>();
 
   constructor(
     size: number,
@@ -118,6 +134,7 @@ export class RoutePool {
         const p = this.pending.get(e.data.id);
         if (!p) return;
         this.pending.delete(e.data.id);
+        if (e.data.kind !== 'error') this.loadedUrl.set(w, p.url);
         this.announce();
         if (e.data.kind === 'error') p.reject(new Error(e.data.message));
         else p.resolve(e.data);
@@ -272,7 +289,9 @@ export class RoutePool {
       const frozenUntil = heard ?? t;
       this.lastHeardAt += Math.max(0, frozenUntil - Math.max(this.lastHeardAt, prev));
     }
-    if (this.pending.size > 0 && t - this.lastHeardAt >= ROUTE_WORKER_STALL_MS) this.lost(ROUTE_WORKER_STOPPED);
+    if (this.pending.size === 0) return;
+    const limit = [...this.pending.values()].some(p => p.loading) ? ROUTE_TABLE_STALL_MS : ROUTE_WORKER_STALL_MS;
+    if (t - this.lastHeardAt >= limit) this.lost(ROUTE_WORKER_STOPPED);
   }
 
   private lost(why: string): void {
@@ -294,7 +313,9 @@ export class RoutePool {
     this.workers ??= this.spawn();
     const target = this.workers[worker % this.physical];
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const url = message.url;
+      const loading = message.kind === 'header' || this.loadedUrl.get(target) !== url;
+      this.pending.set(id, { resolve, reject, url, loading });
       this.announce();
       this.watchStart(target);
       target.postMessage({ ...message, id });

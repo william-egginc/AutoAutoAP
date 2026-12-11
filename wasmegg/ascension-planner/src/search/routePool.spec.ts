@@ -212,10 +212,14 @@ describe('RoutePool when a started worker goes silent (code review 22 Nov 2026, 
   it('a request a started worker never answers fails after about ten minutes, and the next request starts fresh', async () => {
     vi.useFakeTimers();
     const { p, made } = pool(2);
+    // The table is in (its header answered), so nothing below is a download.
     const header = p.header('t.bin');
     ready(made[0]);
+    made[0].answer();
+    await header;
+    const legs = p.firstLegs({ url: 't.bin' } as never);
     let failure: unknown = null;
-    void header.catch(err => (failure = err));
+    void legs.catch(err => (failure = err));
     await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
     expect(failure).toBe(null);
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
@@ -225,6 +229,47 @@ describe('RoutePool when a started worker goes silent (code review 22 Nov 2026, 
     const again = p.header('t.bin');
     made[2].answer();
     await expect(again).resolves.toEqual({ from: 1 });
+  });
+
+  it('the table download keeps a 30-minute bound: a header silent for 12 minutes is not failed, one silent past 30 is', async () => {
+    // The biggest served table is 31.6 MB: about 8.5 minutes at 0.5 Mbit/s, too close to ten.
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    const header = p.header('t.bin');
+    ready(made[0]);
+    let failure: unknown = null;
+    void header.catch(err => (failure = err));
+    await vi.advanceTimersByTimeAsync(12 * 60 * 1000);
+    expect(failure).toBe(null);
+    await vi.advanceTimersByTimeAsync(19 * 60 * 1000);
+    expect(String(failure)).toMatch(/route worker stopped/);
+  });
+
+  it("a step on a worker that hasn't read the table yet is a download too: 12 minutes silent is not failed", async () => {
+    // Every request loads its URL's table first (workers/routeFinder.worker.ts `load`): the other workers read it on
+    // their first step, not on the header.
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    ready(made[0]);
+    const step = p.expand('t.bin', [{ te: 200 } as never], { top: 490 } as never);
+    let failure: unknown = null;
+    void step.catch(err => (failure = err));
+    await vi.advanceTimersByTimeAsync(12 * 60 * 1000);
+    expect(failure).toBe(null);
+  });
+
+  it('a step on a worker that already read the table still fails after ten minutes', async () => {
+    vi.useFakeTimers();
+    const { p, made } = pool(1);
+    const header = p.header('t.bin');
+    ready(made[0]);
+    made[0].answer();
+    await header;
+    const step = p.expand('t.bin', [{ te: 200 } as never], { top: 490 } as never);
+    let failure: unknown = null;
+    void step.catch(err => (failure = err));
+    await vi.advanceTimersByTimeAsync(11 * 60 * 1000);
+    expect(String(failure)).toMatch(/route worker stopped/);
   });
 
   it('a worker that keeps answering is never cut off, however long the search runs', async () => {
