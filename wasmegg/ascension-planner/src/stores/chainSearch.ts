@@ -4806,9 +4806,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       // build-up (10 Oct) likewise.
       { continue: 'fc', auto: 'fresh', fresh: 'now', buildup: 'bu' }[used.firstAscension],
       used.deferShifts ? 'hold' : 'free',
-      // Only when on, so every key written before stays as it was.
+      // Only when on, so every key written before stays as it was. Humility-stay is a browser setting, not one of the
+      // run's settings: read live, as before.
       ...(used.siloTrick ? ['trick'] : []),
-      // Humility-stay is a browser setting, not one of the run's settings: read live, as before.
       ...(humilityStay.value ? ['humility'] : []),
       // What makes it a different ROW on the board even with the same answer: a different space or
       // sweep, or a partial run versus the finished one.

@@ -50,7 +50,8 @@ describe('the page hands it to every key and to the search inputs', () => {
   it('the run fingerprint (both builders), the build-up tails memo and the result key carry it', () => {
     expect((chain.match(/fingerprintRun\(\{[\s\S]*?humilityStay: humilityStay\.value/g) ?? []).length).toBe(2);
     expect(chain).toMatch(/inputs\.siloTrick \? 'silo' : '',\s*inputs\.humilityStay \? 'humility' : ''/);
-    expect(chain).toMatch(/\.\.\.\(siloTrick\.value \? \['trick'\] : \[\]\),\s*\.\.\.\(humilityStay\.value \? \['humility'\] : \[\]\)/);
+    // The result key reads the run's own silo trick (R11.6, code review 22 Nov 2026, rel-chainsearch-1-4); humility-stay stays live.
+    expect(chain).toMatch(/\.\.\.\(used\.siloTrick \? \['trick'\] : \[\]\),\s*\.\.\.\(humilityStay\.value \? \['humility'\] : \[\]\)/);
   });
   it('My runs keys carry it: the pricing record, the instant key and the simulated ascension', () => {
     expect(now).toMatch(/pricingSetupKey\(\{[\s\S]*?humilityStay: store\.humilityStay/);
