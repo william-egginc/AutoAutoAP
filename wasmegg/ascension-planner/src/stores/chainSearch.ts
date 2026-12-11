@@ -2887,6 +2887,22 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const summary = savedRuns.value.find(r => r.id === id);
     const body = await loadRun(await hashID(playerId), id);
     if (!summary || !body) return false;
+    // Code review 22 Nov 2026, rel-chainsearch-1-2: nor the last run's leg spill. Kept, this run's full CSV and uploaded
+    // table asked it for every route without legs in memory (by route key: the other run's rows), and `spillNew` wrote
+    // this run's legs into it. Let go here; the next run opens the account's file again (`restoreLegSpill`). A spill
+    // the CLI set itself is left as it is.
+    if (!legSpillSet.fastest && legSpills.fastest) {
+      const old = legSpills.fastest;
+      legSpills.fastest = null;
+      legSpillFor.fastest = '';
+      // A background full-CSV upload of the last run may still be reading it: closed once that is done.
+      const reading = bigCsvBusy;
+      void (async () => {
+        await reading?.catch(() => null);
+        await old.close().catch(() => {});
+      })();
+    }
+    spilled = new WeakSet();
     const owner = await accountHash(playerId);
     // Another run on screen: sending it must not replace the last run's best so far.
     setProvisional('fastest', null);
