@@ -5297,7 +5297,26 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     return e ? { ...payload, baseline: rowBaselineOf(e) } : payload;
   }
 
-  async function sendSubmission(
+  /**
+   * A run's own final send holds `resultSending` until it is done, its table's upload included (code review 22 Nov
+   * 2026, rel-ui-1): the Fastest sends set nothing, so the egg-beta reload fired mid-send. Not a best so far, nor a
+   * result sent from a file or a kept one (`saved`: Send it now holds it itself). Held only when nothing holds it
+   * already: `resultSending` is one flag, not a count, so a send inside an outer hold (sendDeadlineAnswer, a By a date
+   * run's end) leaves that hold to its owner rather than clear it on the way out.
+   */
+  async function sendSubmission(...args: Parameters<typeof sendSubmissionNow>): ReturnType<typeof sendSubmissionNow> {
+    const [payload, , saved] = args;
+    const hold = !saved && payload.provisional !== true && !resultSending.value;
+    if (!hold) return sendSubmissionNow(...args);
+    beginResultSend();
+    try {
+      return await sendSubmissionNow(...args);
+    } finally {
+      endResultSend();
+    }
+  }
+
+  async function sendSubmissionNow(
     payload: Submission,
     /**
      * The table: text, or better its chunks (`exportCsvChunks`, `deadlineCsvChunksNow`), compressed a
@@ -5995,6 +6014,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   let pendingBuild: Promise<void> = Promise.resolve();
   /** Kept results queued or being built (`keepFinishedResult`): a next run waits for none (`settleBackground`). */
   let keepsPending = 0;
+  /**
+   * The same, for the page: true from the moment a finished run's result is being kept until it is. The egg-beta reload
+   * waits for it (App.vue `eggBetaBusy`; code review 22 Nov 2026, rel-ui-1): it fired between a Fastest run's end and
+   * its own send, losing both. Not in `resultSending`, which the build-up tracker reads as a search running.
+   */
+  const keepingResult = ref(false);
 
   async function refreshPendingSends(hash = partitionHash): Promise<void> {
     if (!hash) return;
@@ -6093,10 +6118,14 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       pendingSends.value = await keepPendingSend(hash, p);
     };
     keepsPending++;
+    keepingResult.value = true;
     pendingBuild = pendingBuild
       .then(go)
       .catch(e => console.warn('chain search: could not keep the result', e))
-      .finally(() => void keepsPending--);
+      .finally(() => {
+        keepsPending--;
+        keepingResult.value = keepsPending > 0;
+      });
     return pendingBuild;
   }
 
@@ -10693,6 +10722,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     refreshPendingSends,
     pendingKeyFor,
     resultSending,
+    keepingResult,
     endResultSend,
     runNoteUsed,
     workersByHand,

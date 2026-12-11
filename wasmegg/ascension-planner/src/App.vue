@@ -1488,7 +1488,10 @@ const myRunsRunning = computed(() => searchActive.value || chainSearchStore.isRu
 const EggBetaReloadBanner = __AAP_EGG_BETA_RELOAD__
   ? defineAsyncComponent(() => import('@/components/EggBetaReloadBanner.vue'))
   : null;
-const eggBetaBusy = computed(() => myRunsRunning.value || chainSearchStore.resultSending);
+// A finished run's kept result being built counts too (code review 22 Nov 2026, rel-ui-1): its own send follows.
+const eggBetaBusy = computed(
+  () => myRunsRunning.value || chainSearchStore.resultSending || chainSearchStore.keepingResult
+);
 const eggBetaActive = ref(false);
 const myRunsTabShown = computed(
   () => myRunsTab({ content: myRunsContent.value, running: myRunsRunning.value, onIt: plannerTab.value === 'myruns' }).shown

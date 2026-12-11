@@ -75,7 +75,10 @@ describe('EggBetaReloadBanner', () => {
     expect(app).toMatch(
       /const EggBetaReloadBanner = __AAP_EGG_BETA_RELOAD__\s*\?\s*defineAsyncComponent\(\(\) => import\('@\/components\/EggBetaReloadBanner\.vue'\)\)\s*:\s*null;/
     );
-    expect(app).toMatch(/const eggBetaBusy = computed\(\(\) => myRunsRunning\.value \|\| chainSearchStore\.resultSending\);/);
+    // And a finished run's kept result being built (code review 22 Nov 2026, rel-ui-1).
+    expect(app).toMatch(
+      /const eggBetaBusy = computed\(\s*\(\) => myRunsRunning\.value \|\| chainSearchStore\.resultSending \|\| chainSearchStore\.keepingResult\s*\);/
+    );
     expect(app).toMatch(/<NewVersionBanner[^>]*:suppressed="eggBetaActive"/);
     expect(app).not.toMatch(/<div v-show="!eggBetaActive">\s*<NewVersionBanner/);
     expect(app).not.toMatch(/import [^;]*eggBetaReload/);
