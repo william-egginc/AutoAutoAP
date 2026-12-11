@@ -3047,7 +3047,21 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     record: { fingerprint?: string; inputsKey?: string; runNote?: string; provisional?: unknown; watch?: unknown }
   ): Promise<SearchInputs | 'current' | null> {
     // Everything it puts back is the run's: never remembered as the player's setup (lib/setupMemory.ts).
-    return muteSetupMemory(() => prepareToCarryOnNow(playerId, record));
+    // A refusal drops the best-so-far row and phone link it read (code review 22 Nov 2026, rel-chainsearch-1-6): the
+    // next fresh run would take them, its final send replacing another run's row. The reads below stay as they are
+    // (search/doneProvisional.spec.ts pins them).
+    try {
+      const r = await muteSetupMemory(() => prepareToCarryOnNow(playerId, record));
+      if (!r) {
+        carriedProvisional = null;
+        carriedWatch = null;
+      }
+      return r;
+    } catch (e) {
+      carriedProvisional = null;
+      carriedWatch = null;
+      throw e;
+    }
   }
   async function prepareToCarryOnNow(
     playerId: string,
@@ -8106,6 +8120,11 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       ready = [cp, inputs, (cp.account as AccountSnapshot | undefined) ?? accountFromStoredSave(inputs)];
     } finally {
       preparing.value = false;
+      // Refused: nothing carried on, so nothing for the next fresh run to take (rel-chainsearch-1-6, as above).
+      if (!ready) {
+        carriedProvisional = null;
+        carriedWatch = null;
+      }
     }
     if (ready) {
       const [cp, inputs, account] = ready;
