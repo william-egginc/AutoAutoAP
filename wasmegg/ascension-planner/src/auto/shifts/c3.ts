@@ -39,6 +39,9 @@ export interface C3Params {
    *  Curiosity has no reason to shift. The research sale is still synced to the calendar. A farm on
    *  any other egg shifts as usual. Default false: every fresh build shifts. */
   stayOnCuriosity?: boolean;
+  /** AAAP (humility-stay), read by `runAscension`, not by C3: H1 stays on Humility and waits for its next TE (the branch it takes
+   *  when there is nothing to buy), with that TE forced in `distributeTargetTE`. Default false: today's route. */
+  humilityStay?: boolean;
 }
 
 // MULTI_LAYERING_ID comes from './helpers/earningsEventDeferral' (shared with its own deferral logic).

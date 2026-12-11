@@ -89,6 +89,45 @@ describe('distributeTargetTE (regression check for the ALL_VIRTUE_EGGS extractio
   });
 });
 
+describe('distributeTargetTE forceTE (the Humility stay: wait on Humility for its next TE)', () => {
+  test('without forceTE (absent, undefined or empty) it is exactly what it was', () => {
+    const base = distributeTargetTE(ZERO_DELIVERED, 3);
+    expect(distributeTargetTE(ZERO_DELIVERED, 3, [], undefined)).toEqual(base);
+    expect(distributeTargetTE(ZERO_DELIVERED, 3, [], {})).toEqual(base);
+  });
+
+  test('forcing Humility gives it at least one TE above what it has passed, even where the cheapest-next rule would not', () => {
+    // Today 3 TE from zero goes to curiosity, integrity and resilience, none to humility.
+    const targets = distributeTargetTE(ZERO_DELIVERED, 3, [], { humility: 1 });
+    expect(targets.humility).toBe(1);
+  });
+
+  test('the total TE asked for is kept: the forced TE comes out of what the cheapest-next rule would give the others', () => {
+    const targets = distributeTargetTE(ZERO_DELIVERED, 3, [], { humility: 1 });
+    expect(Object.values(targets).reduce((a, b) => a + b, 0)).toBe(3);
+    expect(targets).toEqual({ curiosity: 1, integrity: 1, resilience: 0, humility: 1, kindness: 0 });
+  });
+
+  test('it adds to what Humility has already passed', () => {
+    const delivered = { ...ZERO_DELIVERED, humility: TE_BREAKPOINTS[1] };
+    const targets = distributeTargetTE(delivered, 4, [], { humility: 1 });
+    expect(targets.humility).toBe(3);
+  });
+
+  test('a goal that is already met is not overshot: no forced TE', () => {
+    const delivered = { ...ZERO_DELIVERED, curiosity: TE_BREAKPOINTS[0], integrity: TE_BREAKPOINTS[0] };
+    // Two TE passed already and the goal is two: nothing to add, so Humility stays where it is.
+    expect(distributeTargetTE(delivered, 2, [], { humility: 1 }).humility).toBe(0);
+    expect(distributeTargetTE(delivered, 3, [], { humility: 1 }).humility).toBe(1);
+  });
+
+  test('a locked egg is not forced (it will not be visited again), and an egg at the TE cap stays at it', () => {
+    expect(distributeTargetTE(ZERO_DELIVERED, 3, ['humility'], { humility: 1 }).humility).toBe(0);
+    const capped = { ...ZERO_DELIVERED, humility: TE_BREAKPOINTS[TE_BREAKPOINTS.length - 1] };
+    expect(distributeTargetTE(capped, 3, [], { humility: 1 }).humility).toBe(TE_BREAKPOINTS.length);
+  });
+});
+
 describe('solveTEForTimeBudget / solveTEDistributionForDeadline agreement', () => {
   test('both report 0 TE reachable with a non-positive time budget', () => {
     expect(solveTEForTimeBudget(ZERO_TES, ZERO_DELIVERED, PEAK_ELR, 0)).toBe(0);

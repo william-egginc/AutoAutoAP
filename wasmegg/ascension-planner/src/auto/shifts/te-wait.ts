@@ -36,7 +36,9 @@ const ALL_VIRTUE_EGGS: VirtueEgg[] = ['curiosity', 'integrity', 'resilience', 'h
 export function distributeTargetTE(
   eggsDelivered: Record<VirtueEgg, number>,
   targetTotalTE: number,
-  lockedEggs: VirtueEgg[] = []
+  lockedEggs: VirtueEgg[] = [],
+  /** Extra whole TE an egg must get before the cheapest-next rule runs (AAAP: the Humility stay). Locked or capped eggs are left alone. */
+  forceTE: Partial<Record<VirtueEgg, number>> = {}
 ): Record<VirtueEgg, number> {
   const targets: Record<VirtueEgg, number> = {} as Record<VirtueEgg, number>;
   const delivered: Record<VirtueEgg, number> = {} as Record<VirtueEgg, number>;
@@ -47,6 +49,18 @@ export function distributeTargetTE(
   }
 
   let currentTotal = Object.values(targets).reduce((a, b) => a + b, 0);
+
+  // AAAP (humility-stay): forced TE first, counted in the total so the others get that much less. Skipped once the goal is already met
+  // (a forced TE must not overshoot it).
+  for (const egg of ALL_VIRTUE_EGGS) {
+    const extra = forceTE[egg] ?? 0;
+    if (!(extra > 0) || lockedEggs.includes(egg) || currentTotal >= targetTotalTE) continue;
+    const add = Math.min(extra, TE_BREAKPOINTS.length - targets[egg]);
+    if (add <= 0) continue;
+    targets[egg] += add;
+    delivered[egg] = TE_BREAKPOINTS[targets[egg] - 1];
+    currentTotal += add;
+  }
 
   while (currentTotal < targetTotalTE) {
     // Find the egg where the next TE needs the fewest additional eggs delivered,

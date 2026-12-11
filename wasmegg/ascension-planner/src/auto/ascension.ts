@@ -733,7 +733,42 @@ export function runAscension(
       // peak delivery rate, so H1 does K3's build-phase wait on Humility rather than shifting to
       // Kindness first. K3 then becomes a plain TE wait like C4, and H2 drops out (Humility is done).
       const h1Shift = h1.actions.find(a => a.type === 'shift');
-      if (h1Shift?.type === 'shift' && !runMaxVehiclesPlan(h1.endState, context, Infinity).actions.some(isPurchase)) {
+      if (c3Params?.humilityStay && h1Shift?.type === 'shift') {
+        // AAAP (humility-stay): stay on Humility for ITS NEXT TE only, then carry on with the usual route, build included. K3 still waits
+        // out whatever is left of the build phase on Kindness. Humility is locked (so H2 drops out) only when its share of the goal is at
+        // most this one TE, see below; the later distributions see Humility's TE in the egg counts either way. Skipped when the goal is
+        // already met; under a deadline the stay is clipped to the time left.
+        const passedNow = (['curiosity', 'integrity', 'resilience', 'humility', 'kindness'] as VirtueEgg[]).reduce(
+          (n, e) => n + countTEThresholdsPassed(h1.endState.eggsDelivered[e] || 0),
+          0
+        );
+        if (!targetTE || passedNow < targetTE) {
+          const at = totalElapsedSeconds + h1.elapsedSeconds;
+          const left = targetTE ? Infinity : targetEndTime ? Math.max(0, targetEndTime - (startTime + at)) : Infinity;
+          h1.endState.lastStepTime = at;
+          const peak = h1.endState.maxELR || calculatePeakELR(h1.endState, context);
+          const humilityPassed = countTEThresholdsPassed(h1.endState.eggsDelivered['humility'] || 0);
+          // Humility is locked (H2 dropped) only when its share of the goal at H1 is no more than this one TE; where the usual route gives it
+          // more, H2 still comes later for the rest of its share ("Next TE, then leave": the stay itself is passed+1 and no longer).
+          const passedTEs = Object.fromEntries(
+            (['curiosity', 'integrity', 'resilience', 'humility', 'kindness'] as VirtueEgg[]).map(e => [e, countTEThresholdsPassed(h1.endState.eggsDelivered[e] || 0)])
+          ) as Record<VirtueEgg, number>;
+          const share = targetTE
+            ? distributeTargetTE(h1.endState.eggsDelivered, targetTE, lockedEggs).humility
+            : solveTEDistributionForDeadline(passedTEs, h1.endState.eggsDelivered, peak, Math.max(0, (targetEndTime ?? 0) - (startTime + at)), lockedEggs).targets
+                .humility;
+          if (share <= humilityPassed + 1) lockedEggs.push('humility');
+          const stay = runTEWaitShift(h1.endState, context, 'humility', humilityPassed + 1, peak, left);
+          h1Shift.payload.peakELR = peak;
+          result = {
+            actions: [...h1.actions, ...stay.actions],
+            elapsedSeconds: h1.elapsedSeconds + stay.elapsedSeconds,
+            endState: stay.endState,
+          };
+        } else {
+          result = h1;
+        }
+      } else if (h1Shift?.type === 'shift' && !runMaxVehiclesPlan(h1.endState, context, Infinity).actions.some(isPurchase)) {
         buildWaitEgg = 'humility';
         h1.endState.lastStepTime = totalElapsedSeconds + h1.elapsedSeconds;
         const wait = runTEEarningShift(h1.endState, 'humility', totalElapsedSeconds + h1.elapsedSeconds);
@@ -867,7 +902,8 @@ export function runAscensionFromC3Variant(
   startTime: number,
   id: string,
   targetTE?: number,
-  targetEndTime?: number
+  targetEndTime?: number,
+  c3Params?: C3Params
 ): { actions: Action[]; summary: AscensionSummary } {
   const resumeData = {
     actions: [...preC3.actions, ...variant.result.actions],
@@ -883,7 +919,8 @@ export function runAscensionFromC3Variant(
     id,
     targetTE,
     targetEndTime,
-    resumeData
+    resumeData,
+    c3Params
   );
 }
 
@@ -913,7 +950,10 @@ export function runContinueCurrent(
   currentELR: number,
   targetTE?: number,
   id: string = 'asc_continue',
-  targetEndTime?: number
+  targetEndTime?: number,
+  /** AAAP (humility-stay): Humility gets one TE more than it has passed (unless the goal is already met); the player's own egg is
+   *  visited first, so a save on Humility stays there for that TE, then goes on. */
+  humilityStay?: boolean
 ): { actions: Action[]; summary: AscensionSummary } {
   const actualStartState: EngineState = JSON.parse(JSON.stringify(startState));
 
@@ -956,7 +996,7 @@ export function runContinueCurrent(
   // comment for why).
   const hasDeadline = !targetTE && targetEndTime !== undefined;
   const targets = targetTE
-    ? distributeTargetTE(currentState.eggsDelivered, targetTE)
+    ? distributeTargetTE(currentState.eggsDelivered, targetTE, [], humilityStay ? { humility: 1 } : undefined)
     : hasDeadline
       ? solveTEDistributionForDeadline(
           currentTEs, currentState.eggsDelivered, currentELR, Math.max(0, targetEndTime! - startTime)

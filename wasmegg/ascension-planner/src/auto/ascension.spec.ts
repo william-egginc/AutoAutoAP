@@ -1,12 +1,13 @@
 import type { VirtueEgg } from '@/types';
 import { describe, expect, test } from 'vitest';
 import { modifiersFromColleggtibleTiers } from 'lib/collegtibles';
-import { deriveNextStartState, runAscensionFromC3Variant, runContinueCurrent, runUntilShift } from './ascension';
+import { deriveNextStartState, isPurchase, runAscensionFromC3Variant, runContinueCurrent, runUntilShift } from './ascension';
 import { timeToEarnTE } from './te-thresholds';
 import { runMaxVehiclesPlan } from './shifts/helpers/vehicles';
 import { maxedBaseState, maxedContext } from '@/buildTable/maxedAccount';
 import { contextAt, variantsFrom } from '@/buildTable/cell';
 import { TE_BREAKPOINTS } from '@/lib/truthEggs';
+import { distributeTargetTE } from './shifts/te-wait';
 import type { AscensionSummary, EngineState, SimulationContext } from './types';
 
 function fakeState(overrides: Partial<EngineState> = {}): EngineState {
@@ -178,4 +179,88 @@ describe('runAscension: H1 takes over the build-phase wait when K3 has nothing t
     expect(summary.endTE).toBe(401);
     expect(summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
   }, 60000);
+});
+
+describe('runAscension with humilityStay: Humility\'s next TE at H1, then the usual route', () => {
+  const te = { curiosity: 39, integrity: 40, humility: 39, resilience: 39, kindness: 40 };
+  const delivered = Object.fromEntries(Object.entries(te).map(([e, n]) => [e, TE_BREAKPOINTS[n - 1]]));
+  const setup = () => {
+    const state = deriveNextStartState(
+      { finalTE: te, endSoulEggs: 1e30, endShiftCount: 0, eggsDelivered: delivered } as unknown as AscensionSummary,
+      maxedBaseState()
+    );
+    const start = 1_793_368_800;
+    const context = contextAt(maxedContext(), start);
+    const preC3 = runUntilShift(state, context, 'C3');
+    const variant = variantsFrom(preC3, context, 197)[0];
+    return { state, start, context, preC3, variant };
+  };
+  const names = (actions: { type: string; payload?: unknown }[]) =>
+    actions.filter(a => a.type === 'shift').map(a => (a.payload as { autoShiftName?: string }).autoShiftName);
+
+  test('a long build (K3 has purchases): stays on Humility for +1 TE only and K3 still waits out the build', () => {
+    const { state, start, context, preC3, variant } = setup();
+    // A small fleet, so K3 has things to buy: the build is long (and the old "nothing to buy" branch is not the one taken).
+    variant.result.endState.vehicles = variant.result.endState.vehicles.slice(0, 1).map(v => ({ ...v, trainLength: 1 }));
+    expect(runMaxVehiclesPlan(variant.result.endState, context, Infinity).actions.some(isPurchase)).toBe(true);
+    const on = runAscensionFromC3Variant(state, preC3, variant, context, start, 'a', 401, undefined, { humilityStay: true });
+    const order = names(on.actions);
+    expect(order).toContain('H1');
+    expect(order).toContain('K3');
+    const h1 = on.actions.find(a => a.type === 'shift' && a.payload.autoShiftName === 'H1')!;
+    const k3 = on.actions.find(a => a.type === 'shift' && a.payload.autoShiftName === 'K3')!;
+    const between = on.actions.slice(on.actions.indexOf(h1), on.actions.indexOf(k3));
+    expect(between.some(a => a.type === 'wait_for_te' && a.payload.egg === 'humility')).toBe(true);
+    // Humility one TE up (not the build phase's worth), and the build phase is not cut short.
+    // The share of a 401 goal Humility gets is far more than one TE, so it is not locked: H2 still comes for the rest of it.
+    expect(order).toContain('H2');
+    expect(on.summary.teEarned.humility).toBeGreaterThan(1);
+    expect(on.summary.endTE).toBe(401);
+    expect(on.summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
+  }, 120000);
+
+  test('a share of one TE or less: the stay is the whole Humility visit, Humility is locked and H2 drops out', () => {
+    const { state, start, context, preC3, variant } = setup();
+    variant.result.endState.vehicles = variant.result.endState.vehicles.slice(0, 1).map(v => ({ ...v, trainLength: 1 }));
+    const passed = (e: VirtueEgg) => TE_BREAKPOINTS.filter(t => (variant.result.endState.eggsDelivered[e] || 0) >= t).length;
+    const total = (['curiosity', 'integrity', 'resilience', 'humility', 'kindness'] as VirtueEgg[]).reduce((n, e) => n + passed(e), 0);
+    // The smallest goal above what is passed whose Humility share is at most one TE more than it has passed.
+    let goal = 0;
+    for (let g = total + 1; g < total + 40; g++) {
+      if (distributeTargetTE(variant.result.endState.eggsDelivered, g, [])['humility'] <= passed('humility') + 1) {
+        goal = g;
+        break;
+      }
+    }
+    expect(goal).toBeGreaterThan(0);
+    const on = runAscensionFromC3Variant(state, preC3, variant, context, start, 'a', goal, undefined, { humilityStay: true });
+    const order = names(on.actions);
+    expect(order).not.toContain('H2');
+    expect(on.summary.teEarned.humility).toBeLessThanOrEqual(1);
+  }, 120000);
+
+  test('flag off (absent or false) is the route it was', () => {
+    const a = setup();
+    const off = runAscensionFromC3Variant(a.state, a.preC3, a.variant, a.context, a.start, 'a', 401);
+    const b = setup();
+    const offFalse = runAscensionFromC3Variant(b.state, b.preC3, b.variant, b.context, b.start, 'a', 401, undefined, { humilityStay: false });
+    expect(names(offFalse.actions)).toEqual(names(off.actions));
+    expect(offFalse.summary.endTime).toBe(off.summary.endTime);
+  }, 120000);
+});
+
+describe('runContinueCurrent with humilityStay (a save mid-ascension)', () => {
+  test('a save on Humility stays there for its next TE first, then goes on', () => {
+    const state = fakeState({ currentEgg: 'humility', eggsDelivered: {} as Record<VirtueEgg, number>, lastStepTime: 0 });
+    const on = runContinueCurrent(state, fakeContext(), 0, PEAK_ELR, 3, 'asc_continue', undefined, true);
+    const firstWait = on.actions.find(a => a.type === 'wait_for_te');
+    expect(firstWait && firstWait.type === 'wait_for_te' && firstWait.payload.egg).toBe('humility');
+    expect(on.summary.teEarned.humility).toBe(1);
+    expect(on.summary.endTE).toBe(3);
+  });
+  test('without the flag it is the route it was', () => {
+    const state = fakeState({ eggsDelivered: {} as Record<VirtueEgg, number>, lastStepTime: 0 });
+    const off = runContinueCurrent(state, fakeContext(), 0, PEAK_ELR, 3);
+    expect(off.summary.teEarned.humility ?? 0).toBe(0);
+  });
 });
