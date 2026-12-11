@@ -10115,6 +10115,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     };
     try {
       startSweepPool = await createChainSearchPool(inputs, { size: workerBudget.value });
+      // Code review 22 Nov 2026, rel-search-4: Stop pressed while the pool was starting had no pool to stop, and every
+      // start was then priced anyway. The finally below lets the new pool go.
+      if (startSweepStopped) {
+        if (startSweep.value) startSweep.value = { ...startSweep.value, stoppedEarly: true };
+        return;
+      }
       const secs = await startSweepPool.evaluateStarts(chain, starts, { fresh: true }, (done, total) => {
         if (startSweep.value) startSweep.value = { ...startSweep.value, done, total };
       });
