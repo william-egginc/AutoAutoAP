@@ -688,6 +688,35 @@ describe('a worker that is gone', () => {
     pool.terminate();
   });
 
+  it('a worker let go after Stop hands its piece back as unpriced, so a By a date Stop ends stopped, not failed (code review 22 Nov 2026, rel-search-2)', async () => {
+    const pool = await realPool();
+    pool.warm(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWorker.instances).toHaveLength(2);
+    // Worker 1 is healthy but slow: it says nothing for longer than hurry's bound.
+    FakeWorker.instances[1].mode = 'silent';
+    let stopped = false;
+    const chains = [
+      [195, 490],
+      [196, 490],
+    ];
+    const promise = pool.evaluate(chains, undefined, {
+      workerOf: cs => cs.map((_, i) => i % 2),
+      piece: 1,
+      shouldStop: () => stopped,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    stopped = true;
+    pool.hurry!();
+    const out = await settleWithin(promise, 60_000, 5_000);
+    expect(out).not.toBeInstanceOf(Error);
+    expect(out).toBe('resolved');
+    const got = await promise;
+    expect(got.results.map(r => r.chain)).toEqual([[195, 490]]);
+    expect(got.unpriced).toEqual([[196, 490]]);
+    pool.terminate();
+  });
+
   it('hurry never fails a worker that is heartbeating', async () => {
     const pool = await realPool();
     pool.hurry!();

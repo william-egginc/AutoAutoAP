@@ -707,6 +707,15 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
             `worker ${w}`,
             piece.length
           )) as EvaluateResultMessage;
+        } catch (e) {
+          // Code review 22 Nov 2026, rel-search-2: after Stop, hurry's 45 s bound can let go of a healthy worker that
+          // is only slow. The piece goes back as unpriced and the batch ends as stopped, not failed, so a By a date
+          // Stop keeps its best instead of ending as an error.
+          if (e instanceof WorkerLostError && opts.shouldStop?.()) {
+            queues[w].unshift(piece);
+            return;
+          }
+          throw e;
         } finally {
           progressHooks.delete(requestId);
           inFlight.delete(w);
