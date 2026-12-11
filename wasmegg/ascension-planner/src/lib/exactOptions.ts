@@ -34,6 +34,8 @@ export function instantExactKey(o: {
   timeOff?: readonly { from: number; to: number }[] | null;
   noPrestige?: readonly { from: number; to: number }[] | null;
   siloTrick?: boolean;
+  /** humility-stay (SearchInputs.humilityStay): the simulator reads it, the instant answer does not. Only when on. */
+  humilityStay?: boolean;
 }): string {
   const wins = (ws: readonly { from: number; to: number }[] | null | undefined) => (ws ?? []).map(w => `${w.from}-${w.to}`).join(',');
   const alt = o.alt?.length && o.alt.join('>') !== o.chain.join('>') ? o.alt.join('>') : null;
@@ -50,6 +52,7 @@ export function instantExactKey(o: {
     ...(wins(o.timeOff) ? [`off ${wins(o.timeOff)}`] : []),
     ...(wins(o.noPrestige) ? [`np ${wins(o.noPrestige)}`] : []),
     ...(o.siloTrick ? ['silo'] : []),
+    ...(o.humilityStay ? ['humility'] : []),
   ].join('|');
 }
 

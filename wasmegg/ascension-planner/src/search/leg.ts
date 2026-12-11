@@ -22,7 +22,7 @@ import {
   runAscensionFromC3Variant,
   isPurchase,
 } from '@/auto/ascension';
-import { runC3Variants, type C3Variant } from '@/auto/shifts/c3';
+import { runC3Variants, type C3Params, type C3Variant } from '@/auto/shifts/c3';
 import { runBuildUpUntilC3, type BuildUpPre } from '@/auto/buildUp';
 import { calculateMaxVehicleSlots } from 'lib/planners/calculations/shippingCapacity';
 import { getResearchById } from '@/calculations/commonResearch';
@@ -426,7 +426,7 @@ export function runLeg(
   const fresh: Partial<Record<VariantKey, CompactVariant>> = {};
   for (const v of surviving) {
     const key = (v.attemptTier13Unlock ? `${v.saleCount}-sale-tier13` : `${v.saleCount}-sale`) as VariantKey;
-    const run = runAscensionFromC3Variant(baseState, preC3, v, ctx, startTime, `asc_${idx}`, goalTE, endOverride);
+    const run = runAscensionFromC3Variant(baseState, preC3, v, ctx, startTime, `asc_${idx}`, goalTE, endOverride, stayParams(inputs));
     fresh[key] = compact(run, () => freshList(build, v, run.actions, startTime, baseState));
   }
   const freshKeys = Object.keys(fresh) as VariantKey[];
@@ -514,6 +514,12 @@ function keptActions(actions: Action[]): Action[] {
   );
 }
 
+/** humility-stay (SearchInputs.humilityStay): the C3 params `runAscensionFromC3Variant` takes, or undefined when off, so a
+ *  run with it off calls exactly as before. */
+function stayParams(inputs: SearchInputs): C3Params | undefined {
+  return inputs.humilityStay ? { humilityStay: true } : undefined;
+}
+
 /** Everything the build reads: the start state, the context (its save by identity, the rest by value,
  *  the player's hours for the hook that waits for them), the start time and TE. */
 function legBuildKey(inputs: SearchInputs, baseState: EngineState, ctx: SimulationContext, startTE: number): string {
@@ -528,7 +534,13 @@ function legBuildKey(inputs: SearchInputs, baseState: EngineState, ctx: Simulati
   // (the hours hook) are dropped by JSON; the hours themselves are in the key below.
   const { rawBackup: _save, ...rest } = ctx;
   const context = JSON.stringify(rest);
-  const hours = JSON.stringify({ a: inputs.availability ?? null, d: !!inputs.deferShifts, ...(inputs.siloTrick ? { t: true } : {}) });
+  const hours = JSON.stringify({
+    a: inputs.availability ?? null,
+    d: !!inputs.deferShifts,
+    ...(inputs.siloTrick ? { t: true } : {}),
+    // humility-stay: only when on, so the keys with it off are what they were (cached legs with it on and off never mix).
+    ...(inputs.humilityStay ? { h: true } : {}),
+  });
   return `${id}|${startTE}|${hours}|${context}|${JSON.stringify(baseState)}`;
 }
 
@@ -732,7 +744,7 @@ function buildContinueVariant(
   const ctx = legContext(inputs, startTime);
   const elrNow = computeSnapshot(state, ctx, { skipGrowth: true }).elr;
   if (!(elrNow > 0)) return null;
-  return runContinueCurrent(state, ctx, startTime, elrNow, targetTE, `asc_${idx}_continue`, endOverride);
+  return runContinueCurrent(state, ctx, startTime, elrNow, targetTE, `asc_${idx}_continue`, endOverride, !!inputs.humilityStay);
 }
 
 /**
@@ -936,7 +948,7 @@ function buildBuildUpVariant(
   const res: Partial<Record<VariantKey, VariantResult>> = {};
   for (const v of variants) {
     const key = (v.attemptTier13Unlock ? `${v.saleCount}-sale-tier13` : `${v.saleCount}-sale`) as VariantKey;
-    res[key] = runAscensionFromC3Variant(b.start, b.preC3, v, b.ctx, startTime, `asc_${idx}_buildup`, targetTE, endOverride);
+    res[key] = runAscensionFromC3Variant(b.start, b.preC3, v, b.ctx, startTime, `asc_${idx}_buildup`, targetTE, endOverride, stayParams(inputs));
   }
   if (!Object.keys(res).length) return null;
   const byEnd = endOverride !== undefined;

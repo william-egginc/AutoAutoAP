@@ -88,6 +88,12 @@ export interface SearchInputs {
    */
   siloTrick?: boolean;
   /**
+   * humility-stay (11 Dec 2026, off by default): on the Humility visit the farm stays for Humility's next TE, then carries on
+   * (auto/ascension.ts: H1 in `runAscension` via C3Params, and the Humility visit of `runContinueCurrent`). Passed in
+   * search/leg.ts; off or absent, plans are exactly as they were. The precomputed tables model the route without it.
+   */
+  humilityStay?: boolean;
+  /**
    * Time away from the virtue farm, absolute unix seconds, sorted and not overlapping: Egg Day, a
    * week chasing a legendary on the home farm. The ascension in progress ENDS when the time off
    * begins -- it keeps the TE it reached -- nothing happens while away, and the player comes back

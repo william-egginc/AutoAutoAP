@@ -210,6 +210,8 @@ export function fingerprintRun(args: {
   noPrestige?: TimeOffWindow[] | null;
   /** Setup's silo trick (10 Nov 2026): appended only when on, so every fingerprint written before still matches. */
   siloTrick?: boolean;
+  /** humility-stay (SearchInputs.humilityStay, 11 Dec 2026): appended only when on, so every fingerprint written before still matches. */
+  humilityStay?: boolean;
 }): string {
   const parts = [
     args.playerId,
@@ -229,6 +231,7 @@ export function fingerprintRun(args: {
   // No prestige on these days (search/noPrestige.ts): likewise only when set.
   if (args.noPrestige?.length) parts.push('np:' + args.noPrestige.map(w => `${w.from}-${w.to}`).join(','));
   if (args.siloTrick) parts.push('trick');
+  if (args.humilityStay) parts.push('humility');
   // The simulator (sim3, 3 Nov 2026): a checkpoint priced by an older one does not resume as current.
   parts.push(`sim:${SIM_VERSION}`);
   return parts.join('|');
@@ -290,6 +293,8 @@ export interface FingerprintSettings {
   timeOff: { from: number; to: number }[];
   noPrestige: { from: number; to: number }[];
   siloTrick: boolean;
+  /** Present (true) only when the fingerprint has the humility-stay part. */
+  humilityStay?: true;
 }
 
 /**
@@ -323,6 +328,8 @@ export function fingerprintSettings(fp: string): FingerprintSettings | null {
       out.timeOff = windows(part.slice(4));
     } else if (part === 'trick') {
       out.siloTrick = true;
+    } else if (part === 'humility') {
+      out.humilityStay = true;
     } else if (part.startsWith('sim:')) {
       continue;
     } else if (part.startsWith('np:')) {
@@ -387,12 +394,14 @@ function tailChanges(a: string[], b: string[]): string[] {
   const isNp = (p: string) => p.startsWith('np:');
   const isSim = (p: string) => p.startsWith('sim:');
   const isTrick = (p: string) => p === 'trick';
-  const isAvail = (p: string) => !isOff(p) && !isMs(p) && !isNp(p) && !isSim(p) && !isTrick(p);
+  const isHumility = (p: string) => p === 'humility';
+  const isAvail = (p: string) => !isOff(p) && !isMs(p) && !isNp(p) && !isSim(p) && !isTrick(p) && !isHumility(p);
   if (tail(a, isAvail) !== tail(b, isAvail)) out.push('the availability schedule changed');
   if (tail(a, isMs) !== tail(b, isMs)) out.push('the TE milestones changed');
   if (tail(a, isOff) !== tail(b, isOff)) out.push('the time off changed');
   if (tail(a, isNp) !== tail(b, isNp)) out.push('the no-prestige days changed');
   if (tail(a, isTrick) !== tail(b, isTrick)) out.push('the silo trick setting changed');
+  if (tail(a, isHumility) !== tail(b, isHumility)) out.push('the Humility stay setting changed');
   if (tail(a, isSim) !== tail(b, isSim)) out.push('the simulator changed');
   return out;
 }

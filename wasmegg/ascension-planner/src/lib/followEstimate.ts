@@ -225,6 +225,8 @@ export function pricingSetupKey(o: {
   /** Setup's silo trick (the store's `siloTrick`): the build-up tails the record's first ascension is priced from read
    *  it (code review round 2, 22 Nov 2026, R7.2). A part only when on, so the keys kept with it off stay valid. */
   siloTrick?: boolean;
+  /** humility-stay (SearchInputs.humilityStay): the simulation reads it (search/leg.ts). A part only when on. */
+  humilityStay?: boolean;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -237,6 +239,7 @@ export function pricingSetupKey(o: {
     o.target,
     resultCode(),
     ...(o.siloTrick ? ['silo'] : []),
+    ...(o.humilityStay ? ['humility'] : []),
   ]);
 }
 

@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'vitest';
+import { fingerprintRun, fingerprintSettings, settingsChanges } from './persistence';
+import { instantKey, type InstantKeyInput } from './instantSnapshot';
+import { simSetupKey } from '@/lib/followSim';
+import { pricingSetupKey } from '@/lib/followEstimate';
+import { instantExactKey } from '@/lib/exactOptions';
+
+// humility-stay (SearchInputs.humilityStay, 11 Dec 2026): every key the simulation's answers are kept under has it only
+// when on, so the keys with it off (or absent) are exactly what they were and an answer with it on is never put back
+// for a setup with it off, or the other way round.
+describe('humility-stay in the cache keys', () => {
+  test('run fingerprint: off is the old key, on differs, reads back and is named as a change', () => {
+    const base = { playerId: 'EI0000000000000000', planStart: 1_800_000_000, currentTE: 160, final: 200 };
+    const off = fingerprintRun(base);
+    expect(fingerprintRun({ ...base, humilityStay: false })).toBe(off);
+    const on = fingerprintRun({ ...base, humilityStay: true });
+    expect(on).not.toBe(off);
+    expect(fingerprintSettings(on)?.humilityStay).toBe(true);
+    expect(fingerprintSettings(off)?.humilityStay).toBeUndefined();
+    expect(fingerprintSettings(on)?.availability).toBeNull();
+    expect(settingsChanges(off, on)).toEqual(['the Humility stay setting changed']);
+  });
+
+  test('follow-sim setup key and pricing key', () => {
+    const s = { availability: null, useHours: false, timeOff: [], noPrestige: [], firstAscension: 'auto', deferShifts: false };
+    expect(simSetupKey({ ...s, humilityStay: false })).toBe(simSetupKey(s));
+    expect(simSetupKey({ ...s, humilityStay: true })).not.toBe(simSetupKey(s));
+    const p = { ...s, zone: 'UTC', target: 200 };
+    expect(pricingSetupKey({ ...p, humilityStay: false })).toBe(pricingSetupKey(p));
+    expect(pricingSetupKey({ ...p, humilityStay: true })).not.toBe(pricingSetupKey(p));
+  });
+
+  test('exact-answer key and instant key', () => {
+    const e = { rawBackup: null, backupTime: 1, chain: [170, 200], hours: null, deferShifts: false, firstAscension: 'auto', planStart: 1 };
+    expect(instantExactKey({ ...e, humilityStay: false })).toBe(instantExactKey(e));
+    expect(instantExactKey({ ...e, humilityStay: true })).not.toBe(instantExactKey(e));
+    const i = {
+      playerId: 'EI0000000000000000',
+      finalTE: 200,
+      currentTE: 160,
+      eggsDelivered: {},
+      artifacts: [],
+      stones: [],
+      epic: {},
+      availability: null,
+      timeOff: null,
+      milestones: null,
+      useHours: false,
+      maxAscensions: null,
+    } as unknown as InstantKeyInput;
+    expect(instantKey({ ...i, humilityStay: false })).toBe(instantKey(i));
+    expect(instantKey({ ...i, humilityStay: true })).not.toBe(instantKey(i));
+  });
+});

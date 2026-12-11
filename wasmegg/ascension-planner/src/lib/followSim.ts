@@ -96,6 +96,9 @@ export function simSetupKey(o: {
    *  review round 2, R7.3: a kept "exact" ascension outlived a change to either); the longer key misses every older
    *  record once. */
   zone?: string;
+  /** humility-stay (SearchInputs.humilityStay): the simulation reads it (search/leg.ts). A part only when on, so the records
+   *  kept with it off stay found. */
+  humilityStay?: boolean;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -108,6 +111,7 @@ export function simSetupKey(o: {
     resultCode(),
     !!o.siloTrick,
     o.zone ?? null,
+    ...(o.humilityStay ? ['humility'] : []),
   ]);
 }
 
