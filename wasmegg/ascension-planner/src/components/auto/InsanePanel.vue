@@ -2138,6 +2138,7 @@ async function runQueue(
         // run was on screen by then.
         finish: store.planStartUsed + store.bestDays * 86400,
       }),
+      keptSettled: () => store.settleBackground(),
       chainStarting: () => (autoSubmitted.value = false),
       // Find and submit: each chain's result goes as it finishes, before the next takes the panel.
       // So does one whose best so far is on the board (its result replaces it, stopped or not), and

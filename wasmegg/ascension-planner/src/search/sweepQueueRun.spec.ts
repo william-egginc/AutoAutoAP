@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { runSweepQueue, type LiveSweepQueue, type SweepQueueRunDeps } from './sweepQueueRun';
 import type { SweepQueueChain } from './persistence';
 
@@ -125,5 +125,41 @@ describe('runSweepQueue', () => {
     });
     expect(log.some(l => l.startsWith('queue'))).toBe(false);
     expect(queue.results[0].label).toMatch(/^Chain 2: /);
+  });
+});
+
+describe('runSweepQueue waits for the last chain\'s background work (code review 22 Nov 2026, rel-chainsearch-2-2, 2-9)', () => {
+  it('each chain starts only once the one before it is kept and its full CSV made', async () => {
+    const { log, deps } = harness();
+    let release: () => void = () => {};
+    let held = 0;
+    deps.keptSettled = async () => {
+      // The first chain has nothing before it; after that each waits until the test lets it go.
+      if (log.length === 0) return;
+      held++;
+      log.push('waiting for the last chain\'s background work');
+      await new Promise<void>(r => (release = r));
+    };
+    const done = runSweepQueue(deps, {
+      player: 'P',
+      chains: CHAINS.slice(0, 2),
+      from: 0,
+      results: [],
+      carry: null,
+      submit: true,
+      name: 'Jo',
+    });
+    await vi.waitFor(() => expect(held).toBe(1));
+    expect(log.filter(l => l.startsWith('start'))).toEqual(['start 200 (queue at 0)']);
+    release();
+    await done;
+    expect(log.slice(0, 5)).toEqual([
+      'start 200 (queue at 0)',
+      'send 200',
+      'save Chain 1',
+      'queue true (at 0)',
+      "waiting for the last chain's background work",
+    ]);
+    expect(log[5]).toBe('start 201 (queue at 1)');
   });
 });

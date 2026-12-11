@@ -43,6 +43,11 @@ export interface SweepQueueRunDeps {
     chain: number[];
     finish: number;
   };
+  /**
+   * Before each chain: the last chain's background work (its kept result's build, its full CSV being made) is done
+   * (store `settleBackground`, code review 22 Nov 2026, rel-chainsearch-2-2 and 2-9). Absent: nothing waited for.
+   */
+  keptSettled?: () => Promise<void>;
   /** Before each chain starts (the panel resets its "sent" flag). */
   chainStarting?: () => void;
   /** Send the chain's result when it is owed (Find and submit, a best so far on the board...). */
@@ -86,6 +91,7 @@ export async function runSweepQueue(d: SweepQueueRunDeps, o: SweepQueueRunOption
   try {
     for (let k = o.from; k < o.chains.length; k++) {
       const c = o.chains[k];
+      await d.keptSettled?.();
       // Stopped between chains, or another account loaded: the rest don't run.
       if (q.cancelled || d.playerNow() !== o.player) break;
       // Anything else going (a carry-on clicked between chains) and the start returns without a

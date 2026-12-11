@@ -3180,6 +3180,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     preparing.value = true;
     let own: SearchInputs | 'current' | null;
     try {
+      // The last run's background work first, before the carry-on's save and stores replace what it reads.
+      await settleBackground();
       own = await prepareToCarryOn(playerId, cp);
     } finally {
       preparing.value = false;
@@ -5991,6 +5993,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   const pendingSends = ref<PendingSend[]>([]);
   /** The kept result being built for the run that just ended: a send waits for it, then uses it. */
   let pendingBuild: Promise<void> = Promise.resolve();
+  /** Kept results queued or being built (`keepFinishedResult`): a next run waits for none (`settleBackground`). */
+  let keepsPending = 0;
 
   async function refreshPendingSends(hash = partitionHash): Promise<void> {
     if (!hash) return;
@@ -6088,7 +6092,11 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       };
       pendingSends.value = await keepPendingSend(hash, p);
     };
-    pendingBuild = pendingBuild.then(go).catch(e => console.warn('chain search: could not keep the result', e));
+    keepsPending++;
+    pendingBuild = pendingBuild
+      .then(go)
+      .catch(e => console.warn('chain search: could not keep the result', e))
+      .finally(() => void keepsPending--);
     return pendingBuild;
   }
 
@@ -6844,6 +6852,23 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     message: string;
   } | null>(null);
   let bigCsvBusy: Promise<BigCsvOutcome | null> | null = null;
+  /** Set while the full CSV is being made from the run's live state (`sendFullCsv`), until the file is written: the
+   *  upload itself stays in the background, but a next run waits for this (`settleBackground`). */
+  let bigCsvBuilding: Promise<void> | null = null;
+
+  /**
+   * Wait for the background work a finished run left reading the store: its kept result's build (`keepFinishedResult`)
+   * and the making of its full CSV (`sendFullCsv`). Code review 22 Nov 2026, rel-chainsearch-2-2 and 2-9: both read
+   * live state when their turn came, so a Full sweep queue's next chain (or a new Find) that started meanwhile emptied
+   * the CSV and the leg spill under them, and left the kept build no answer to keep. Snapshotting the spill handle
+   * would not do: the next run's restore(0) truncates that same object. Never throws.
+   */
+  async function settleBackground(): Promise<void> {
+    while (backgroundBusy()) await Promise.all([bigCsvBuilding, pendingBuild]).catch(() => undefined);
+  }
+  function backgroundBusy(): boolean {
+    return !!bigCsvBuilding || keepsPending > 0;
+  }
   /**
    * The full CSV (store `streamFullCsv`, every route's legs, scrubbed) of the last big run sent, gzipped into the
    * platform's file and uploaded to the collector's private store, resuming an open upload. Null: nothing to send
@@ -6853,6 +6878,14 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     if (bigCsvBusy) return bigCsvBusy;
     const row = bigCsvRow;
     if (!row || !sendUrl) return Promise.resolve(null);
+    // Set before the first await, cleared once the file is written (or this ends sooner).
+    let built: () => void = () => {};
+    const building = new Promise<void>(r => (built = r));
+    bigCsvBuilding = building;
+    const madeIt = () => {
+      if (bigCsvBuilding === building) bigCsvBuilding = null;
+      built();
+    };
     bigCsvBusy = (async () => {
       try {
         const sink = await bigCsvSinkOf();
@@ -6861,6 +6894,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         const source = await gzipCsvTo(streamFullCsv(row.kind), sink, scrubIdentifiers, n => {
           if (bigCsvState.value) bigCsvState.value = { ...bigCsvState.value, done: n };
         });
+        madeIt();
         bigCsvState.value = { state: 'uploading', done: 0, total: source.size, message: 'Uploading the full CSV...' };
         const out = await uploadBigCsv({
           base: sendUrl.replace(/\/submit\/?$/, ''),
@@ -6888,6 +6922,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         bigCsvState.value = { state: 'failed', done: 0, total: 0, message: bigCsvMessage({ kind: 'failed', why: plainError(e) }) };
         return { kind: 'failed', why: plainError(e) } as BigCsvOutcome;
       } finally {
+        madeIt();
         bigCsvBusy = null;
         // A newer row that came while this one was busy (its send got this one's promise back): its turn now.
         if (bigCsvAuto && bigCsvRow && bigCsvRow !== row) void sendFullCsv();
@@ -7124,6 +7159,18 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     options: { recheck?: boolean; own?: SearchInputs } = {}
   ): Promise<void> {
     if (isRunning.value || preparing.value || recheckingLatest.value) return;
+    // Read before any await: a caller may set the tag for this one call and put it back straight after (SweepRunner).
+    const tagAsked = sweepTag.value ? { ...sweepTag.value } : null;
+    // The last run's background work first, before anything here resets what it reads (`settleBackground`).
+    if (backgroundBusy()) {
+      preparing.value = true;
+      try {
+        await settleBackground();
+      } finally {
+        preparing.value = false;
+      }
+      if (isRunning.value || preparing.value || recheckingLatest.value) return;
+    }
     // A carry-on brings its own stored inputs; anything else reads the live save, which must be settled.
     if (!options.own && refuseUnsettledSave()) return;
     currentPlayerId = playerId;
@@ -7141,7 +7188,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     setProvisional('fastest', takeCarriedProvisional());
     takeCarriedWatch();
 
-    runSweepTag = sweepTag.value ? { ...sweepTag.value } : null;
+    runSweepTag = tagAsked;
     runNoteUsed.value = cleanNote(runNote.value);
     // Stated before a single chain is priced, so the submission says what was ASKED for even when
     // the run is stopped halfway. chainsPriced and stoppedEarly are filled in at the end.
@@ -8221,6 +8268,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     /** Seconds an earlier session of this run already spent (a carry-on), for its "took". */
     priorSeconds = 0
   ): Promise<void> {
+    // The last run's background work first, before the spill below is cut back under it (`settleBackground`). Busy
+    // meanwhile; set back below once the run's own spill is open.
+    if (backgroundBusy()) {
+      preparing.value = true;
+      await settleBackground();
+    }
     const seedCount = seed ? checkpointCount(seed) : 0;
     // For the diagnostics: when the run began (across carry-ons), how often it was carried on, its checkpoint.
     deadlineRunPrior = priorSeconds;
@@ -9630,6 +9683,16 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // Captured NOW: loading a stored save moves the TE, a panel watcher re-reads the checkpoint, and
     // `resumable` is briefly null while it does -- which made a resume quietly start from scratch.
     const resumeFrom = options.resume ? resumable.value : null;
+    // The last run's background work first, before anything here resets what it reads (`settleBackground`).
+    if (backgroundBusy()) {
+      preparing.value = true;
+      try {
+        await settleBackground();
+      } finally {
+        preparing.value = false;
+      }
+      if (isRunning.value || preparing.value || recheckingLatest.value) return;
+    }
     // Before anything reads `planStart`: the checkpoint only matches under its own clock -- and,
     // when it kept its save, only on that save.
     let own: SearchInputs | undefined;
@@ -10583,6 +10646,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     blockedCheckpoint,
     preparing,
     busy,
+    settleBackground,
     interrupted,
     runSaves,
     runSaveFor,
