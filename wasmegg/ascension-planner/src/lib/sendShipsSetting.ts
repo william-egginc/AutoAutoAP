@@ -55,6 +55,12 @@ export const sendShipsOn = computed(() => sendShipsOfMode(humilityMode.value));
 /** What useNowPage hands humilityStopOf: whether the stay card (the pass-through visit as a longer stay) is on. */
 export const passThroughCardOn = computed(() => stayCardOfMode(humilityMode.value, TE_MODE_OFFERED));
 
+/** "Next TE, then leave" as a SEARCH input (SearchInputs.humilityStay; Jordan OK'd 11 Dec 2026): only the mode 'te', and only once the words flag
+ *  says it changes the route (TE_MODE_CHANGES_ROUTE, Jordan's OK of Words' help line). Pure. */
+export const humilityStayOf = (m: HumilityMode, changesRoute: boolean): boolean => changesRoute && m === 'te';
+/** The stores pass it into the search inputs and every key (stores/chainSearch.ts `humilityStay`); search/, auto/ and the workers never import this. */
+export const humilityStayOn = computed(() => humilityStayOf(humilityMode.value, TE_MODE_CHANGES_ROUTE));
+
 export function setSendShips(on: boolean): void {
   try {
     if (on) localStorage.removeItem(SEND_SHIPS_KEY);

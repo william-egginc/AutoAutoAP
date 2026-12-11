@@ -13,6 +13,7 @@
  * a worker never has — the same split researchCalc.worker.ts documents. Everything the simulation
  * itself calls is already Pinia-free.
  */
+import { humilityStayOn } from '@/lib/sendShipsSetting';
 import { farmAgeOf } from '@/lib/farmFacts';
 import { plainError } from '@/lib/plainError';
 import { TARGET_TE_WORDS } from '@/lib/targetTeWords';
@@ -825,6 +826,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * account with the other Setup settings (lib/setupMemory.ts); not in the /prefs cloud value (the collector's contract).
    */
   const siloTrick = ref(false);
+  /** "Next TE, then leave" as a search input (lib/sendShipsSetting.ts `humilityStayOn`: the mode 'te' once Jordan OKs its words). From this browser's
+   *  setting, not Setup's remembered set, so it is in the keys below only when on and every key with it off is what it was. */
+  const humilityStay = computed(() => humilityStayOn.value);
 
   const availabilityLabel = computed(() => describeAvailability(availability.value));
 
@@ -2082,6 +2086,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       mode,
       held,
       inputs.siloTrick ? 'silo' : '',
+      inputs.humilityStay ? 'humility' : '',
     ].join('|');
     if (buildUpTailsMemo?.key === key) return buildUpTailsMemo.tails;
     const tails = (async (): Promise<BuildUpTailsResult> => {
@@ -3364,6 +3369,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       milestones: activeMilestones.value,
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
+      humilityStay: humilityStay.value,
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     });
@@ -3661,6 +3667,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       milestones: activeMilestones.value,
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
+      ...(humilityStay.value ? { humilityStay: true } : {}),
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     };
@@ -4763,6 +4770,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       deferShifts.value ? 'hold' : 'free',
       // Only when on, so every key written before stays as it was.
       ...(siloTrick.value ? ['trick'] : []),
+      ...(humilityStay.value ? ['humility'] : []),
       // What makes it a different ROW on the board even with the same answer: a different space or
       // sweep, or a partial run versus the finished one.
       sp ? JSON.stringify([sp.mode, sp.bands ?? sp.range, sp.minGap]) : 'staged',
@@ -10249,6 +10257,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       milestones: activeMilestones.value,
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
+      humilityStay: humilityStay.value,
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     })
@@ -10411,6 +10420,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     availabilityLabel,
     deferShifts,
     siloTrick,
+    humilityStay,
     planStartUsed,
     resultsPlanStart,
     scheduleIsEmpty,

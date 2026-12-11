@@ -959,6 +959,7 @@ import {
 import { consentAgreed } from '@/composables/useConsent';
 import { gearDetailOf } from '@/search/gearRecordSend';
 import { listedTableNames } from '@/search/tableListing';
+import { HUMILITY_MODE_INSTANT_OFF } from '@/lib/sendShipsWords';
 import { noInstantHeading, type InstantState } from '@/search/autoWiden';
 import {
   TABLE_LOAD_FAILED,
@@ -2210,6 +2211,17 @@ async function run(force = false, goAhead = false): Promise<void> {
     status.value = 'idle';
     return;
   }
+  // "Next TE, then leave" (SearchInputs.humilityStay): the instant answers' tables model the route without a stay, so there is none while it is on;
+  // the page's exact search answers it (lib/sendShipsWords.ts HUMILITY_MODE_INSTANT_OFF says so on the card). Dropped as at the target.
+  if (store.humilityStay) {
+    ++runs;
+    ++bracketRuns;
+    result.value = null;
+    staleAt.value = null;
+    staleOlder.value = false;
+    status.value = 'idle';
+    return;
+  }
   const id = ++runs;
   // The date this run answers (a date picked while it works must not label its answer).
   const askedDeadline = props.deadline ?? null;
@@ -2974,6 +2986,7 @@ const exactRequest = computed<ExactRequest | null>(() => {
       timeOff: timeOffWindows(store.timeOff, zone.value),
       noPrestige: timeOffWindows(store.noPrestige, zone.value),
       siloTrick: !!store.siloTrick,
+      humilityStay: store.humilityStay,
     }),
     chain: r.chain,
     alt,
@@ -3318,6 +3331,7 @@ function cacheKey(): string | null {
     minAscensions: filters.value.minAscensions,
     siloTrick: store.siloTrick,
     holdShifts: !!store.deferShifts,
+    humilityStay: store.humilityStay,
   });
 }
 /**
@@ -3402,6 +3416,7 @@ function pricingRecordNow(): PricingRecord | null {
       deferShifts: store.deferShifts,
       target: store.finalTE,
       siloTrick: !!store.siloTrick,
+      humilityStay: store.humilityStay,
     }),
     url: tableUrl.value,
     tableTo: header.value?.to ?? null,
@@ -3707,6 +3722,7 @@ watch(
       useHours.value ? !!store.deferShifts : '',
       JSON.stringify(usableTimeOff(store.noPrestige).map(w => [w.from, w.to])),
       !!store.siloTrick,
+      store.humilityStay,
       filters.value.maxAscensions,
       filters.value.minAscensions,
       // Your setup, remembered per account, still loading (stores/chainSearch.ts `loadSetupFor`): wait for
@@ -3764,7 +3780,9 @@ watch(result, () => {
 const saveWaitText = computed(() => startWaitText(store.startWait));
 /** The card's line when it would otherwise show nothing (search/instantDeferral.ts `idleLine`). */
 const idle = computed(() =>
-  idleLine({ due: runDue.value || tablesWait.value, setupLoaded: store.setupLoaded, te: Math.floor(store.currentTE) })
+  store.humilityStay
+    ? { text: HUMILITY_MODE_INSTANT_OFF, spin: false, button: false }
+    : idleLine({ due: runDue.value || tablesWait.value, setupLoaded: store.setupLoaded, te: Math.floor(store.currentTE) })
 );
 
 /** By a date: the answer still being worked out (or about to be, or Your setup still loading), in with a
