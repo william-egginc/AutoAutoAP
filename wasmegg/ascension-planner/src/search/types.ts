@@ -101,6 +101,13 @@ export interface SearchInputs {
    */
   humilityStayForSeconds?: number;
   /**
+   * humility-stay, ships (11 Dec 2026, unset by default): when the last ship already out in the save is back, unix seconds (like
+   * the deadline). The Humility visit waits until then, counted from its own arrival; the stay is the longer of this and
+   * `humilityStayForSeconds`. Back by the arrival: no ships-out wait. Unset: plans are exactly as they were. From
+   * lib/humilityShipsStay.ts `humilityShipsStaySeconds` (`shipsBackAt`).
+   */
+  humilityShipsBackAt?: number;
+  /**
    * Time away from the virtue farm, absolute unix seconds, sorted and not overlapping: Egg Day, a
    * week chasing a legendary on the home farm. The ascension in progress ENDS when the time off
    * begins -- it keeps the TE it reached -- nothing happens while away, and the player comes back

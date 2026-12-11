@@ -312,6 +312,8 @@ export interface InstantKeyInput {
   humilityStay?: boolean;
   /** humility-stay, ships (SearchInputs.humilityStayForSeconds): keyed only when set. */
   humilityStayForSeconds?: number;
+  /** humility-stay, ships already out (SearchInputs.humilityShipsBackAt): only when set. */
+  humilityShipsBackAt?: number;
 }
 
 /** The first ascension as the boolean it was (true Continue Asc., false Fastest), so answers saved under those
@@ -361,6 +363,7 @@ export function instantKey(i: InstantKeyInput): string {
     ...(i.useHours && i.holdShifts === false ? { free: true } : {}),
     ...(i.humilityStay ? { humilityStay: true } : {}),
     ...(i.humilityStayForSeconds != null ? { humilityStayForSeconds: i.humilityStayForSeconds } : {}),
+    ...(i.humilityShipsBackAt != null ? { humilityShipsBackAt: i.humilityShipsBackAt } : {}),
   };
   // FNV-1a: the key only has to tell setups apart; the id never leaves this browser.
   const text = JSON.stringify(parts);
