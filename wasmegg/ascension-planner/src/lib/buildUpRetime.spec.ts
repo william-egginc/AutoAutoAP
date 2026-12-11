@@ -149,6 +149,68 @@ describe('an overdue shift chain never moves ahead of the buys planned before it
   });
 });
 
+describe('the kept order of the player\'s actions survives a re-time, whatever the fresh plan holds (Jordan, 11 Dec 2026, 12:35 PM screenshot)', () => {
+  // His alt at the 12:09 save, Curiosity, Delivery research: kept [DC levels 24 to max, Timeline Diversion, Wormhole, Graviton, Neural Net,
+  // shift to Humility, set swap, shift to Kindness]. The fresh plan held DC level 24 and the four buys at 12:10 and neither the later DC levels
+  // nor the shifts. Research can only be bought on Curiosity, so every buy stays ahead of "shift to Humility".
+  const lvl = (t: number, id: string, to: number): BuildUpAction => ({ t, kind: 'research', label: id, id, fromLevel: to - 1, level: to });
+  const sh = (t: number, egg: string, from: string): BuildUpAction => ({ t, kind: 'shift', label: egg, id: egg, detail: from });
+  const swap = (t: number): BuildUpAction => ({ t, kind: 'artifactSet', label: 'elr', id: 'elr', detail: 'equip_artifact_set' });
+  const kept = (): BuildUpAction[] => [
+    lvl(at(11, 11), 'dark_containment', 24),
+    lvl(at(11, 11, 1), 'dark_containment', 25),
+    lvl(at(11, 11, 2), 'dark_containment', 26),
+    lvl(at(11, 11, 3), 'timeline_diversion', 36),
+    lvl(at(11, 11, 4), 'wormhole_dampening', 9),
+    lvl(at(11, 11, 5), 'graviton_coupling', 3),
+    lvl(at(11, 11, 6), 'neural_net_refine', 12),
+    sh(at(11, 12), 'humility', 'curiosity'),
+    swap(at(11, 12)),
+    sh(at(11, 12, 1), 'kindness', 'humility'),
+  ];
+  const fresh = (): BuildUpAction[] => [
+    lvl(at(12, 10), 'dark_containment', 24),
+    lvl(at(12, 10, 1), 'timeline_diversion', 36),
+    lvl(at(12, 10, 2), 'wormhole_dampening', 9),
+    lvl(at(12, 10, 3), 'graviton_coupling', 3),
+    lvl(at(12, 10, 4), 'neural_net_refine', 12),
+  ];
+  it('the unmatched later DC levels and the shifts stay behind the buys that moved to 12:10', () => {
+    const r = retimeActions(kept(), fresh());
+    expect(r.actions.map(a => a.id)).toEqual(kept().map(a => a.id));
+    expect(r.actions.every(a => a.t >= at(12, 10))).toBe(true);
+  });
+  it('the tracker shows one buy block, then the shifts', () => {
+    const retimed = retimeActions(kept(), fresh()).actions;
+    const r = buildUpTracker({ actions: retimed, zone: ZONE, hours: HOURS, now: at(12, 9), buySecondsPerLevel: 0, buySecondsPerName: 0 });
+    const texts = r.lines.filter(l => l.tickable).map(l => l.text);
+    const lastBuy = texts.map((t, i) => (/^buy /.test(t) ? i : -1)).reduce((m, i) => Math.max(m, i), -1);
+    const firstShift = texts.findIndex(t => /shift/i.test(t));
+    expect(lastBuy).toBeGreaterThanOrEqual(0);
+    expect(firstShift).toBeGreaterThan(lastBuy);
+  });
+  it('a matched buy never lands ahead of an earlier-planned action the save holds later than its new time (order is the kept order)', () => {
+    // [held at 12:00 (the save has it), buy planned after it, fresh says 11:50]: the buy cannot come before what was planned first.
+    const k = [lvl(at(12, 0), 'a', 1), lvl(at(12, 5), 'b', 1)];
+    const r = retimeActions(k, [lvl(at(11, 50), 'b', 1)]);
+    expect(r.actions.map(a => a.id)).toEqual(['a', 'b']);
+  });
+  it('property: for any fresh subset, player actions keep the kept order and times never go backwards', () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let n = 0; n < 300; n++) {
+      const k = kept();
+      const f = k
+        .filter(() => rnd() < 0.5)
+        .map(a => ({ ...a, t: a.t + Math.round((rnd() - 0.3) * 4000) }));
+      const r = retimeActions(k, f);
+      expect(r.actions.map(a => a.id), `case ${n}`).toEqual(k.map(a => a.id));
+      const ts = r.actions.map(a => a.t);
+      expect(ts, `case ${n}`).toEqual([...ts].sort((x, y) => x - y));
+    }
+  });
+});
+
 describe('retimePlan', () => {
   const plan = (): BuildUpPlan => ({
     startedAt: at(14, 29),

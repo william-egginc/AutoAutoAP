@@ -72,20 +72,26 @@ export function retimeActions(kept: readonly BuildUpAction[], fresh: readonly Bu
   withOccurrence(keptPlayer).forEach((id, i) => ids.set(keptPlayer[i], id));
 
   let floor = -Infinity;
+  let seenMatch = false;
   let matched = 0;
   let moved = 0;
   const actions = kept.map(a => {
     const id = ids.get(a);
     const t = id === undefined ? undefined : times.get(id);
+    if (id === undefined) return a;
     if (t === undefined) {
-      // A player action the fresh plan does not hold, AFTER the first one it does, is still to do (what the save already holds comes
+      // A player action the fresh plan does not hold. AFTER the first one it does it is still to do (what the save already holds comes
       // before the unbought buys in the plan): it keeps its place behind the buys that moved later, never ahead of them (Jordan, 11 Dec
-      // 2026: the shift chain planned after the sale buys showed above them). Before the first match it is the save's: early time, early place.
-      if (floor === -Infinity || id === undefined || a.t >= floor) return a;
+      // 2026: the shift chain planned after the sale buys showed above them). Before the first match it is the save's: early time, early
+      // place. Either way the kept order is the order: no later action of the plan gets a time before it.
+      const at = seenMatch ? Math.max(a.t, floor) : a.t;
+      floor = Math.max(floor, at);
+      if (at === a.t) return a;
       moved++;
-      return { ...a, t: floor };
+      return { ...a, t: at };
     }
     matched++;
+    seenMatch = true;
     const at = Math.max(t, floor);
     floor = at;
     if (at === a.t) return a;
