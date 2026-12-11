@@ -744,3 +744,26 @@ describe('a worker that is gone', () => {
     pool.terminate();
   });
 });
+
+describe('a pool whose first worker fails to start (code review 22 Nov 2026, rel-search-5)', () => {
+  it('rejects, terminates the worker and leaves no watchdog running', async () => {
+    let made: FakeWorker | null = null;
+    const p = createChainSearchPool(INPUTS, {
+      spawn: () => {
+        const w = new FakeWorker();
+        // The init answer a worker that cannot load its inputs sends.
+        w.postMessage = (raw: WorkerRequest) => {
+          (w as unknown as { onmessage: (e: MessageEvent<WorkerResponse>) => void }).onmessage({
+            data: { type: 'error', requestId: raw.requestId, message: 'init failed' },
+          } as MessageEvent<WorkerResponse>);
+        };
+        made = w;
+        return w as unknown as Worker;
+      },
+      now,
+    });
+    await expectRejection(p, /init failed/);
+    expect(made!.terminated).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

@@ -747,9 +747,31 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
     }
   }
 
+  /** Let every worker go and stop the watchdog: the pool's `terminate`, and a pool that failed to start. */
+  function terminateAll(): void {
+    terminated = true;
+    if (watchdog) {
+      clearInterval(watchdog);
+      watchdog = null;
+    }
+    for (const pw of live) {
+      if (!pw) continue;
+      for (const entry of pw.pending.values()) entry.reject(new Error('chain search pool was terminated'));
+      pw.pending.clear();
+      pw.worker.terminate();
+    }
+  }
+
   // One worker eagerly, so a broken worker bundle or a structured-clone failure on the inputs
   // throws HERE, when the user presses Start, instead of surfacing mid-run an hour later.
-  await workerAt(0);
+  // Code review 22 Nov 2026, rel-search-5: a start that fails lets that worker and the watchdog go;
+  // nobody gets a pool to terminate, so they ran on for the life of the page.
+  try {
+    await workerAt(0);
+  } catch (e) {
+    terminateAll();
+    throw e;
+  }
 
   // LOW-TE OPENING (auto/lowTeOpening.ts): the last integrity check's low-TE opening.
   let lastLowTe: import('./leg').LowTeOpeningInfo | null = null;
@@ -1009,17 +1031,7 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
     },
 
     terminate(): void {
-      terminated = true;
-      if (watchdog) {
-        clearInterval(watchdog);
-        watchdog = null;
-      }
-      for (const pw of live) {
-        if (!pw) continue;
-        for (const entry of pw.pending.values()) entry.reject(new Error('chain search pool was terminated'));
-        pw.pending.clear();
-        pw.worker.terminate();
-      }
+      terminateAll();
     },
   };
 }
