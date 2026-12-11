@@ -57,6 +57,9 @@ export interface ActiveWatch {
   endedAt: number | null;
   /** True once a refusal of the proof moved this run to a fresh link: a second refusal is not answered with a third link. */
   rekeyed?: boolean;
+  /** The account on screen when the link began (useConsent.ts `consentState.account`): the run's own. Another account
+   *  loaded mid-run leaves its link alone (code review 22 Nov 2026, rel-composables-gaps-2). */
+  account?: string;
 }
 
 /** The current (or last) run's link, for the box. Null when this page has none. */
@@ -305,6 +308,7 @@ function begin(kind: wl.WatchRunKind, carried: wl.WatchLinkState | null, keepCur
     last: null,
     endedAt: null,
     lastNtfyAt: carried || (keepCurrent && prev?.link.id === link.id) ? (prev?.lastNtfyAt ?? null) : null,
+    account: consentState.account,
   };
   activeWatch.value = a;
   void ensureProof(link.secret).catch(() => undefined);
@@ -414,6 +418,9 @@ watch(
   on => {
     const kind = deps?.running() ?? null;
     const a = activeWatch.value;
+    // Another account on screen while this run's link goes (code review 22 Nov 2026, rel-composables-gaps-2): the tick
+    // follows that account's choice (the box shows it), but the run and its link are the account's that started it.
+    if (a && a.status === 'running' && a.account !== undefined && a.account !== consentState.account) return;
     if (on && kind && (!a || a.status !== 'running')) begin(kind, null, false);
     else if (!on && a && a.status === 'running') {
       const ended: ActiveWatch = { ...a, status: 'stopped', endedAt: now() };

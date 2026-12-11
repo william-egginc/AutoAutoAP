@@ -221,7 +221,7 @@ import {
   type DeltaState,
 } from '@/search/csvDelta';
 import { useShareExtras } from '@/composables/useShareExtras';
-import { consentAgreed, consentDeclined, consentWithdrawals } from '@/composables/useConsent';
+import { consentAgreed, consentDeclined, consentState, consentWithdrawals } from '@/composables/useConsent';
 import { findBaseline, readBaselines, rowBackupTime, rowBaselineOf, rowGoalWords } from '@/lib/instantBaseline';
 import {
   dropPendingSend,
@@ -1471,6 +1471,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   });
   function beginBestSoFar(kind: 'fastest' | 'deadline', consent: { nickname: string } | null): void {
     bestSoFar.value = { kind, consent, asked: false, sendOnAgree: false };
+    bestSoFarAccount = consentState.account;
+    autoSendKept = stepAwayOptions.value.autoSendBest;
     // A run starting: a withdraw before it is in the agreement itself (the box is unticked, so Find and
     // submit is not offered); this run's own withdraw is what `shareWithdrawn` tracks from here.
     shareWithdrawn.value = false;
@@ -1614,6 +1616,18 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     refused: null,
   });
   let bestSoFarStartedAt = Date.now();
+  /**
+   * The account on screen when the run started, and its "send my progress" tick as last seen while it was on screen
+   * (code review 22 Nov 2026, rel-composables-gaps-2): the tick follows the account on screen, so another account loaded
+   * mid-run would turn its own choice on (or off) for this run. The run keeps its own account's.
+   */
+  let bestSoFarAccount = '';
+  let autoSendKept = false;
+  function autoSendBestOn(): boolean {
+    if (bestSoFarAccount && consentState.account !== bestSoFarAccount) return autoSendKept;
+    autoSendKept = stepAwayOptions.value.autoSendBest;
+    return autoSendKept;
+  }
   /** The box was opened by the automatic option (so unticking it can close the box again). */
   let autoAsked = false;
 
@@ -1633,7 +1647,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const a = bestSoFarAuto.value;
     return {
       now: bestSoFarNow.value,
-      active: stepAwayOptions.value.autoSendBest && !!run.consent && here,
+      active: autoSendBestOn() && !!run.consent && here,
       everyMs: stepAwayOptions.value.autoSendEveryMin * 60_000,
       startedAt: bestSoFarStartedAt,
       lastSentAt: provisionalRows.value[run.kind]?.at ?? null,
@@ -1653,7 +1667,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    *  Next in about 60 min." */
   const bestSoFarAutoLine = computed(() => {
     const run = bestSoFar.value;
-    if (!run || !stepAwayOptions.value.autoSendBest) return '';
+    if (!run || !autoSendBestOn()) return '';
     if (!run.consent) return 'Waiting for your OK in the box under Run.';
     const i = autoInput();
     return i ? autoStatusLine(i) : '';
@@ -1678,7 +1692,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   /** One look at the schedule: gets the player's yes if it is missing, and sends when it is time. */
   function autoTick(): void {
     const run = bestSoFar.value;
-    if (!run || !stepAwayOptions.value.autoSendBest) return;
+    if (!run || !autoSendBestOn()) return;
     bestSoFarNow.value = Date.now();
     // Withdrawn: no send, no asking again, no yes taken back from the board's row. Only a new tick.
     if (!run.consent && shareWithdrawn.value) return;
@@ -1699,7 +1713,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     else if (decision?.do === 'skip') bestSoFarAuto.value = { ...bestSoFarAuto.value, lastSkipAt: i!.now };
   }
   watch(
-    () => stepAwayOptions.value.autoSendBest,
+    () => autoSendBestOn(),
     on => {
       const run = bestSoFar.value;
       if (!run) return;

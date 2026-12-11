@@ -52,6 +52,10 @@ let deps: Deps | null = null;
 let channel: BroadcastChannel | null = null;
 /** `startedAt` of the run mark THIS page wrote; 0 when this page has no run going. */
 let ownStartedAt = 0;
+/** The account on screen when this page's run started (useConsent.ts `consentState.account`): its ticks are the ones
+ *  the run's mark keeps. Another account loaded mid-run leaves the mark alone (code review 22 Nov 2026,
+ *  rel-composables-gaps-2). */
+let ownAccount = '';
 let stopPressed = false;
 /** The player's own worker count before these options changed it, and what they set it to. */
 let ledger: sa.WorkerLedger = sa.EMPTY_LEDGER;
@@ -129,7 +133,14 @@ watch(
     fewerSeen = o.fewerWorkers;
     const m = ownMark();
     if (m && m.status === 'running') {
-      sa.writeRunMark({ ...m, autoCarryOn: o.autoCarryOn || o.watch, watch: o.watch, fewerWorkers: o.fewerWorkers });
+      // The two ticks are the run's own account's: while another account is on screen they stay as the mark has them.
+      const own = consentState.account === ownAccount;
+      sa.writeRunMark({
+        ...m,
+        autoCarryOn: own ? o.autoCarryOn || o.watch : m.autoCarryOn,
+        watch: own ? o.watch : m.watch,
+        fewerWorkers: o.fewerWorkers,
+      });
       // Only option 3 itself touches the count. Any other tick (the watcher, the carry-on box) used to
       // run the "off" branch too and put the player's own count back in the middle of a carried-on run.
       if (!fewerChanged) return;
@@ -150,6 +161,7 @@ export async function stepAwayRunStarted(kind: sa.RunKind): Promise<void> {
   if (!deps || typeof window === 'undefined') return;
   const startedAt = Date.now();
   ownStartedAt = startedAt;
+  ownAccount = consentState.account;
   stopPressed = false;
   samples = [];
   memory = [];
