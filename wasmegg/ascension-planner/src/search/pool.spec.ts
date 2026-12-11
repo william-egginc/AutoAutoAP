@@ -376,6 +376,78 @@ describe('createChainSearchPool', () => {
     pool.terminate();
   });
 
+  it('a throttled hidden tab (a tick every 120 s) still fails a silent worker beside a live one (code review 22 Nov 2026, rel-search-1)', async () => {
+    // A hidden tab's timers run every minute or two, so every gap between ticks is longer than the
+    // suspension gap. Before the fix each one read as a suspension and was forgiven whole, so a
+    // dead worker hung the run all night. The live worker's heartbeat, a second after each tick,
+    // proves the page was awake for the rest of that gap.
+    const pool = await createChainSearchPool(INPUTS, {
+      spawn: () => new FakeWorker() as unknown as Worker,
+      stallMs: 10 * 60 * 1000,
+      now,
+    });
+    const promise = pool.evaluate([
+      [195, 490],
+      [196, 490],
+    ]);
+    const live = FakeWorker.instances[0];
+    live.mode = 'heartbeat';
+    FakeWorker.instances[1].mode = 'silent';
+    let failure: unknown = null;
+    void promise.catch(err => (failure = err));
+
+    await vi.advanceTimersByTimeAsync(WATCHDOG_TICK);
+    const evaluate = FakeWorker.evaluates.find(e => e.chains.some(c => c[0] === 195))!;
+    // 20 throttled ticks: 40 minutes, far past the ten-minute stall limit.
+    for (let i = 0; i < 20 && !failure; i++) {
+      clock += 1000;
+      live.postMessage({ ...evaluate });
+      clock += 119_000;
+      await vi.advanceTimersByTimeAsync(WATCHDOG_TICK);
+    }
+    expect(String(failure)).toMatch(/stopped responding/);
+    expect(live.terminated).toBe(false);
+    pool.terminate();
+  });
+
+  it('a freeze whose first message lands just before the resume tick still kills nothing (code review 22 Nov 2026, rel-search-1)', async () => {
+    // The 290-minute wrongful kill again, with a twist: on resume the worker's queued message is
+    // delivered a moment before the watchdog's tick. "Any message means not suspended" would read
+    // the five hours as silence and kill both workers.
+    const suspensions: number[] = [];
+    const pool = await createChainSearchPool(INPUTS, {
+      spawn: () => new FakeWorker() as unknown as Worker,
+      stallMs: 10 * 60 * 1000,
+      now,
+      onSuspend: s => suspensions.push(s),
+    });
+    const promise = pool.evaluate([
+      [195, 490],
+      [196, 490],
+    ]);
+    const live = FakeWorker.instances[0];
+    live.mode = 'heartbeat';
+    FakeWorker.instances[1].mode = 'heartbeat';
+    let settled = false;
+    void promise.then(
+      () => (settled = true),
+      () => (settled = true)
+    );
+
+    await vi.advanceTimersByTimeAsync(WATCHDOG_TICK);
+    const evaluate = FakeWorker.evaluates.find(e => e.chains.some(c => c[0] === 195))!;
+    clock += 290 * 60 * 1000;
+    live.postMessage({ ...evaluate });
+    clock += 50;
+    await vi.advanceTimersByTimeAsync(WATCHDOG_TICK);
+
+    expect(settled).toBe(false);
+    expect(FakeWorker.instances[1].terminated).toBe(false);
+    expect(suspensions).toHaveLength(1);
+    expect(suspensions[0]).toBeGreaterThan(17000);
+    pool.terminate();
+  });
+
   it('terminate rejects everything outstanding and stops the watchdog', async () => {
     const pool = await makePool(1000);
     FakeWorker.instances[0].mode = 'silent';

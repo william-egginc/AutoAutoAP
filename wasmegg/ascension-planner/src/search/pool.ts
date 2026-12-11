@@ -419,6 +419,7 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
       const t0 = perfStart('worker reply read', true);
       const msg = event.data;
       if (t0 !== null) perfEnd(`worker reply read (${msg?.type ?? '?'})`, t0);
+      if (firstHeardAt === null) firstHeardAt = now();
       opts.onMessage?.();
       if ('heapMB' in msg && typeof msg.heapMB === 'number') pw.heapMB = msg.heapMB;
       if ('memoEntries' in msg && typeof msg.memoEntries === 'number') pw.memoEntries = msg.memoEntries;
@@ -499,23 +500,41 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
   /** When the watchdog last actually ran. A big jump means the page was frozen, not that time
    *  passed normally. */
   let lastSweepAt = now();
+  /** When the first worker message since the last sweep arrived, or null. A message is read only
+   *  while the page is awake, so the page was awake from then on. */
+  let firstHeardAt: number | null = null;
 
   function sweepStalled(): void {
     const t = now();
     const sinceLastSweep = t - lastSweepAt;
+    const prevSweepAt = lastSweepAt;
+    const heardAt = firstHeardAt;
     lastSweepAt = t;
+    firstHeardAt = null;
 
-    // The page was suspended: the workers were frozen too, so none of that wall time is evidence
-    // that anything died. Credit every pending request with the gap and skip this round. If a
-    // worker really is gone, the next ten minutes of genuine silence will say so properly.
+    // The page may have been suspended: the workers were frozen too, so that wall time is no
+    // evidence that anything died. But only the part before the first message since the last sweep
+    // can have been frozen (code review 22 Nov 2026, rel-search-1): a throttled hidden tab ticks
+    // every minute or two, every gap looked like a suspension, and forgiving each one whole let a
+    // dead worker hang the run all night beside a live one. So credit each pending request with the
+    // silent part only, then fall through to the stall check. Not "any message means awake": a
+    // queued message delivered just before the resume tick would re-open the 290-minute wrongful
+    // kill, and crediting up to that message covers it.
     if (sinceLastSweep > SUSPEND_GAP_MS) {
+      const frozenUntil = heardAt ?? t;
       for (const pw of live) {
         if (!pw) continue;
-        for (const entry of pw.pending.values()) entry.lastSeen += sinceLastSweep;
+        for (const entry of pw.pending.values()) {
+          entry.lastSeen += Math.max(0, frozenUntil - Math.max(entry.lastSeen, prevSweepAt));
+        }
       }
-      suspendedSeconds += sinceLastSweep / 1000;
-      opts.onSuspend?.(sinceLastSweep / 1000);
-      return;
+      // Count it as a suspension only when the silent part alone is that long: a throttled tab's
+      // workers were running, and that time is not taken off the run's elapsed time.
+      const frozen = frozenUntil - prevSweepAt;
+      if (frozen > SUSPEND_GAP_MS) {
+        suspendedSeconds += frozen / 1000;
+        opts.onSuspend?.(frozen / 1000);
+      }
     }
 
     for (const pw of live) {
@@ -560,6 +579,7 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
   function armWatchdog(): void {
     if (watchdog || terminated) return;
     lastSweepAt = now();
+    firstHeardAt = null;
     watchdog = setInterval(sweepStalled, WATCHDOG_INTERVAL_MS);
   }
 
@@ -1029,6 +1049,7 @@ export async function createChainSearchPool(inputs: SearchInputs, opts: PoolOpti
       if (watchdog) clearInterval(watchdog);
       watchdog = null;
       lastSweepAt = now();
+      firstHeardAt = null;
       watchdog = setInterval(sweepStalled, Math.min(HURRY_INTERVAL_MS, stallMs));
     },
 
