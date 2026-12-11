@@ -2933,6 +2933,10 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // Banners about the PREVIOUS results (a carry-on on an older save, its re-check) don't apply.
     resultsFromOlderSave.value = null;
     latestRecheck.value = null;
+    // Code review 22 Nov 2026, rel-chainsearch-1-5: nor do the last live run's end-of-run recheck prices. Kept, a
+    // send of this run priced its rechecks with that run's days, dated from this run's start.
+    recheckPriced = new Map();
+    recheckState.value = null;
     bestChain.value = [...summary.bestChain];
     bestDays.value = summary.bestDays;
     bestLegs.value = body.bestLegs;
