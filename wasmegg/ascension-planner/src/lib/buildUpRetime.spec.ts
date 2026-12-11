@@ -107,6 +107,48 @@ describe('retimeActions', () => {
   });
 });
 
+describe('an overdue shift chain never moves ahead of the buys planned before it (Jordan, 11 Dec 2026, 11:19 AM)', () => {
+  // His alt, Delivery research, sale on: at 10:00 the list read buy research, shift to Humility, set swap, send ships, shift to Kindness.
+  // With the 11:14 save (the shifts due since 11:09) it read the shifts at 11:09 and "buy research" at 11:15. The fresh plan did not hold the
+  // shifts, so they kept their early times while the buys moved later, and the time sort put them ahead.
+  const sh = (t: number, egg: string, from: string): BuildUpAction => ({ t, kind: 'shift', label: egg, id: egg, detail: from });
+  const swap = (t: number): BuildUpAction => ({ t, kind: 'artifactSet', label: 'earnings', id: 'earnings', detail: 'equip_artifact_set' });
+  const old = (): BuildUpAction[] => [
+    buy(at(9, 50), 'dark_containment', 22, 23),
+    buy(at(10, 0), 'timeline_diversion', 35, 40),
+    buy(at(10, 1), 'wormhole_dampening', 8, 10),
+    sh(at(11, 9), 'humility', 'curiosity'),
+    swap(at(11, 9)),
+    sh(at(11, 9, 1), 'kindness', 'humility'),
+  ];
+  // The save at 11:14 has the first buy already; the sale buys start later, and the shifts are not in the fresh plan.
+  const freshBuys = (): BuildUpAction[] => [buy(at(11, 15), 'timeline_diversion', 35, 40), buy(at(11, 15, 2), 'wormhole_dampening', 8, 10)];
+  it('the unbought buys keep their place ahead of the shifts that came after them', () => {
+    const r = retimeActions(old(), freshBuys());
+    expect(r.actions.map(a => a.id)).toEqual(['dark_containment', 'timeline_diversion', 'wormhole_dampening', 'humility', 'earnings', 'kindness']);
+    const ts = r.actions.map(a => a.t);
+    expect(ts).toEqual([...ts].sort((x, y) => x - y));
+    expect(r.actions[3].t).toBeGreaterThanOrEqual(at(11, 15, 2));
+  });
+  it('the tracker list reads buy research, then the shift, the set swap and the shift again', () => {
+    const retimed = retimeActions(old(), freshBuys()).actions;
+    const r = buildUpTracker({ actions: retimed, zone: ZONE, hours: HOURS, now: at(11, 14), buySecondsPerLevel: 0, buySecondsPerName: 0 });
+    const texts = r.lines.filter(l => l.tickable).map(l => l.text);
+    const buyAt = texts.findIndex(t => /timeline_diversion/.test(t));
+    const shiftAt = texts.findIndex(t => /shift/i.test(t));
+    expect(buyAt).toBeGreaterThanOrEqual(0);
+    expect(shiftAt).toBeGreaterThan(buyAt);
+  });
+  it('what the save already holds, before the first unbought buy, keeps its early place and time', () => {
+    const r = retimeActions(old(), freshBuys());
+    expect(r.actions[0].t).toBe(at(9, 50));
+  });
+  it('is idempotent', () => {
+    const once = retimeActions(old(), freshBuys());
+    expect(retimeActions(once.actions, freshBuys()).actions).toEqual(once.actions);
+  });
+});
+
 describe('retimePlan', () => {
   const plan = (): BuildUpPlan => ({
     startedAt: at(14, 29),

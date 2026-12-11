@@ -77,7 +77,14 @@ export function retimeActions(kept: readonly BuildUpAction[], fresh: readonly Bu
   const actions = kept.map(a => {
     const id = ids.get(a);
     const t = id === undefined ? undefined : times.get(id);
-    if (t === undefined) return a;
+    if (t === undefined) {
+      // A player action the fresh plan does not hold, AFTER the first one it does, is still to do (what the save already holds comes
+      // before the unbought buys in the plan): it keeps its place behind the buys that moved later, never ahead of them (Jordan, 11 Dec
+      // 2026: the shift chain planned after the sale buys showed above them). Before the first match it is the save's: early time, early place.
+      if (floor === -Infinity || id === undefined || a.t >= floor) return a;
+      moved++;
+      return { ...a, t: floor };
+    }
     matched++;
     const at = Math.max(t, floor);
     floor = at;
