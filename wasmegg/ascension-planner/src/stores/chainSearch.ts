@@ -9478,27 +9478,41 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * refused; a run that cannot take a lock still runs.
    */
   let releaseRunLock: (() => void) | null = null;
+  /** The request still queued behind another tab's lock: withdrawn when the run ends (code review 22 Nov 2026,
+   *  rel-chainsearch-2-5). Without it the lock was granted after the run had ended, and then held for good. */
+  let runLockAbort: AbortController | null = null;
 
   function holdRunLock(): void {
-    if (releaseRunLock) return;
+    if (releaseRunLock || runLockAbort) return;
     const locks = (navigator as Navigator & { locks?: LockManager }).locks;
     if (!locks) return;
+    const ac = new AbortController();
+    runLockAbort = ac;
     try {
       // Resolved with a promise the lock is held until: `request` keeps the lock for as long as the
       // callback's promise is pending, so the release function is the resolver.
-      void locks.request(
-        'ascension-planner:chain-search',
-        () =>
+      void locks
+        .request('ascension-planner:chain-search', { signal: ac.signal }, () =>
           new Promise<void>(resolve => {
-            releaseRunLock = resolve;
+            // A grant that raced the run's end: let it go at once.
+            if (ac.signal.aborted) resolve();
+            else releaseRunLock = resolve;
           })
-      );
+        )
+        // Withdrawn (AbortError) or refused: the run goes on without it.
+        .catch(() => {})
+        .finally(() => {
+          if (runLockAbort === ac) runLockAbort = null;
+        });
     } catch {
       /* A run without a lock is a run that might get frozen, not a run that cannot start. */
+      runLockAbort = null;
     }
   }
 
   function dropRunLock(): void {
+    runLockAbort?.abort();
+    runLockAbort = null;
     releaseRunLock?.();
     releaseRunLock = null;
     releaseSaveLock?.();
