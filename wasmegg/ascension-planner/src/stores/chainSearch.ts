@@ -1972,6 +1972,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     }, RATE_BEAT_MS);
   }
   let partitionHash = '';
+  /**
+   * The account the Fastest run going now (or last) started on, for every write of that run: its checkpoints, its
+   * result and its kept send (code review 22 Nov 2026, rel-chainsearch-2-1). `partitionHash` is the account on screen,
+   * and a panel remounting after another ID loads moves it mid-run. By a date keeps its own in `runDeadline`.
+   */
+  let fastestRunHash = '';
 
   /** Seconds a fresh ascension sat on its first Integrity shift, measured as the last run started
    *  (search/rules.ts). Null until measured, and after a saved run is opened. */
@@ -3498,6 +3504,10 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   async function checkResumable(playerId: string): Promise<void> {
     // Recorded here too: the panels' "puts your settings back" note compares against this player.
     if (playerId) currentPlayerId = playerId;
+    // Not while a run goes (code review 22 Nov 2026, rel-chainsearch-2-1): a panel remounting after another ID loads
+    // would move the account under it. The run's own writes keep theirs anyway; this keeps the offer from being read
+    // for one account while the run belongs to another.
+    if (busy.value) return;
     void refreshRunElsewhere();
     resumable.value = null;
     blockedCheckpoint.value = null;
@@ -6043,9 +6053,10 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * Built after the workers are gone and before any send, the CSV streamed into gzip; over the
    * board's 64 MB a By a date file tries again with legs for fewer routes. Never throws.
    */
-  function keepFinishedResult(kind: PendingKind): Promise<void> {
+  function keepFinishedResult(kind: PendingKind, runHash: string): Promise<void> {
     const go = async () => {
-      const hash = partitionHash;
+      // The run's own account (code review 22 Nov 2026, rel-chainsearch-2-1), not the one on screen now.
+      const hash = runHash;
       if (!hash || !sendUrl) return;
       blackBox.note(`keeping the ${kind === 'deadline' ? 'By a date' : 'Fastest'} result until it is sent`);
       let payload: Submission | null = null;
@@ -7027,7 +7038,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
 
   /** False only when a write was tried and failed (the run's end reads it: `runEnd`). */
   async function persist(entries: CacheEntry[], force = false, complete = false): Promise<boolean> {
-    if (!partitionHash) return true;
+    // The run's own account, whatever is on screen now (`fastestRunHash`).
+    const hash = fastestRunHash || partitionHash;
+    if (!hash) return true;
     // Nothing priced yet. start() seeds bestDays at 0, so persisting here would write the
     // typed chain with a zero duration and - before saveCheckpoint learned to merge - would
     // clobber a better answer from a previous run. saveCheckpoint now refuses to regress, but
@@ -7041,7 +7054,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     lastCheckpointAt = now;
     try {
       await saveCheckpoint(
-        partitionHash,
+        hash,
         buildCheckpoint({
           // So a crash leaves something that can carry on, not just a cache nobody can aim at.
           space: searchSpace.value,
@@ -7338,6 +7351,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const startLimit = runStorageLimit('reading the last run');
     try {
       partitionHash = await startLimit.within(hashID(playerId));
+      fastestRunHash = partitionHash;
       const saved = await startLimit.within(loadCheckpoint(partitionHash, runFingerprint));
       const carry = !!saved && (!saved.inputsKey || saved.inputsKey === startKey);
       if (carry) {
@@ -7526,7 +7540,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       pool = null;
       // The answer (finished, or stopped with one) kept for sending until sent or dismissed, built now
       // the workers are gone and before any send, which waits for it (search/pendingSends.ts).
-      if (runEnd !== 'failed' && bestDays.value > 0) void keepFinishedResult('fastest');
+      if (runEnd !== 'failed' && bestDays.value > 0) void keepFinishedResult('fastest', fastestRunHash);
       isRunning.value = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       dropRunLock();
@@ -8297,6 +8311,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     /** Seconds an earlier session of this run already spent (a carry-on), for its "took". */
     priorSeconds = 0
   ): Promise<void> {
+    // This run's own account for every write it makes (code review 22 Nov 2026, rel-chainsearch-2-1): taken now, as the
+    // run's prepare set it. `partitionHash` follows the account on screen, which can change mid-run.
+    const runHash = partitionHash || (await hashID(currentPlayerId));
     // The last run's background work first, before the spill below is cut back under it (`settleBackground`). Busy
     // meanwhile; set back below once the run's own spill is open.
     if (backgroundBusy()) {
@@ -8495,7 +8512,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
           // The spill made durable first, so the checkpoint never claims more than is on disk.
           const spillBytes = legSpills.deadline ? await legSpills.deadline.commit() : undefined;
           await appendDeadlineCheckpoint(
-            partitionHash,
+            runHash,
             writer,
             spillBytes === undefined ? header : { ...header, spillBytes },
             part
@@ -8721,7 +8738,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       };
       let saved = false;
       try {
-        await atEnd(saveDeadlineResult(partitionHash, deadlineResult.value));
+        await atEnd(saveDeadlineResult(runHash, deadlineResult.value));
         saved = true;
       } catch (e) {
         console.warn('chain search: could not save the deadline result', e);
@@ -8731,11 +8748,11 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       pool.terminate();
       // Kept for sending until it is sent or dismissed, payload and CSV and all, so neither a crash
       // nor a reload can lose it (search/pendingSends.ts). A send waits for this, then uses it.
-      if (saved && out.routes.length) void keepFinishedResult('deadline');
+      if (saved && out.routes.length) void keepFinishedResult('deadline', runHash);
       if (out.stoppedEarly) {
         try {
           await atEnd(checkpoint(replay, true));
-          runSaves.value = await atEnd(listRunSaves(partitionHash));
+          runSaves.value = await atEnd(listRunSaves(runHash));
         } catch (e) {
           console.warn('chain search: could not save the deadline search', e);
         }
@@ -8753,7 +8770,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         closed = true;
         await atEnd(written).catch(() => {});
         try {
-          await atEnd(clearDeadlineCheckpoint(partitionHash));
+          await atEnd(clearDeadlineCheckpoint(runHash));
         } catch (e) {
           // `loadDeadlineState` still knows a finished run's leftover checkpoint (`checkpointFinished`).
           console.warn('chain search: could not clear the deadline checkpoint', e);
@@ -8771,7 +8788,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       if (replayed && replayed.count()) {
         await atEnd(checkpoint(replayed, true)).catch(() => {});
         try {
-          runSaves.value = await atEnd(listRunSaves(partitionHash));
+          runSaves.value = await atEnd(listRunSaves(runHash));
         } catch {
           // the box still shows; it just can't say whether the save is kept
         }
@@ -9825,6 +9842,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const startLimit = runStorageLimit('reading the last run');
     try {
       partitionHash = await startLimit.within(hashID(playerId));
+      fastestRunHash = partitionHash;
       runFingerprint = fingerprint(playerId);
       // Checked again AFTER the await: anything that moved the inputs meanwhile (a backup landing
       // and rewriting the start boxes) would otherwise save old durations under a new fingerprint.
@@ -10087,7 +10105,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       pool = null;
       // The answer (finished, or stopped with one) kept for sending until sent or dismissed, built now
       // the workers are gone and before any send, which waits for it (search/pendingSends.ts).
-      if (runEnd !== 'failed' && bestDays.value > 0) void keepFinishedResult('fastest');
+      if (runEnd !== 'failed' && bestDays.value > 0) void keepFinishedResult('fastest', fastestRunHash);
       isRunning.value = false;
       stopRequested.value = false;
       batchDone.value = 0;
