@@ -99,6 +99,8 @@ export function simSetupKey(o: {
   /** humility-stay (SearchInputs.humilityStay): the simulation reads it (search/leg.ts). A part only when on, so the records
    *  kept with it off stay found. */
   humilityStay?: boolean;
+  /** humility-stay, ships (SearchInputs.humilityStayForSeconds): a part only when set. */
+  humilityStayForSeconds?: number;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -112,6 +114,7 @@ export function simSetupKey(o: {
     !!o.siloTrick,
     o.zone ?? null,
     ...(o.humilityStay ? ['humility'] : []),
+    ...(o.humilityStayForSeconds != null ? [`hships ${o.humilityStayForSeconds}`] : []),
   ]);
 }
 
