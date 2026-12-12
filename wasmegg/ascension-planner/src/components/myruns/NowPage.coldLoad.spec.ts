@@ -168,7 +168,7 @@ describe('the cold load, in the source', () => {
     expect(app).toContain('const storesFromSave = computed(() => initialStateStore.hasData && initialStateStore.lastBackupTime > 0);');
     // spec-overridestart (7 Nov 2026): also looked at again when a running search ends or a picked save is cleared.
     expect(app).toContain(
-      'watch([plannerTab, playerId, loading, storesSetUpFromSave, searchActive, () => uiStore.runSaveLoaded], loadSaveForMyRuns);'
+      'watch([plannerTab, playerId, loading, storesSetUpFromSave, searchActive, () => uiStore.runSaveLoaded, () => chainSearchStore.startWait], loadSaveForMyRuns);'
     );
     // Then the Auto Planner's own (setUpForInstantAnswer, search/startProvenance.ts), at the end of the restore too.
     expect(app).toMatch(/myRunsReady = true;\s+loadSaveForMyRuns\(\);\s+(\/\/[^\n]*\n\s+)?setUpForInstantAnswer\(\);\s+\}\);/);
