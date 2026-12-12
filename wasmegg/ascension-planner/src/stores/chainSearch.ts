@@ -111,7 +111,6 @@ import {
 } from '@/search/persistence';
 import {
   buildChainsCsv,
-  buildDeadlineCsv,
   chainsCsvChunks,
   chainsCsvChunksFull,
   deadlineCsvChunks,
@@ -288,10 +287,9 @@ import {
   type DeadlineAccount,
   type DeadlineRunSpec,
   type DeadlineSubmitIntent,
-  type PricedEntry,
   type SavedDeadlineResult,
 } from '@/search/deadlineStore';
-import { missedMilestones, usableMilestones, type Milestone } from '@/search/milestones';
+import { usableMilestones, type Milestone } from '@/search/milestones';
 import { defaultSeedChain, seedChainIssue, seedTidied, usableCheckpoints, fitSeedToLimits } from '@/search/seedChain';
 import { buildPool, exhaustiveChainsWithGap, bandedChains, sortByPrefix } from '@/search/exhaustive';
 import {
@@ -736,8 +734,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * pinned to 5-8 and the probe silently used "one either side of the seed", so a user who wanted
    * to forbid an 8th rebuild had no way to say so.
    */
-  /** Override for the driver's `maxLast`. Null means "use the driver's default". Advanced only. */
-  const maxLastOverride = ref<number | null>(null);
 
   // Before any instant answer; from then on 3 to one more than its count (the route its box leads with
   // under Prefer fewer, else the fastest) until the player sets them (lib/limitsFollow.ts, lib/ascRange.ts,
@@ -827,8 +823,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   /** "Next TE, then leave" as a search input (lib/sendShipsSetting.ts `humilityStayOn`: the mode 'te' once Jordan OKs its words). From this browser's
    *  setting, not Setup's remembered set, so it is in the keys below only when on and every key with it off is what it was. */
   const humilityStay = computed(() => humilityStayOn.value);
-
-  const availabilityLabel = computed(() => describeAvailability(availability.value));
 
   // ------------------------------------------------------------------ YOUR SETUP, REMEMBERED PER ACCOUNT
   //
@@ -1079,13 +1073,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    */
   const milestones = ref<Milestone[]>([]);
 
-  /** The ones that could ever be met — a positive TE at or below the final target. The panel warns
-   *  about the rest rather than letting the search reject every chain over a typo. */
+  /** The ones that could ever be met — a positive TE at or below the final target. The rest are left
+   *  out rather than letting the search reject every chain over a typo (no panel warns about them). */
   const activeMilestones = computed(() => usableMilestones(milestones.value, finalTE.value));
-
-  const droppedMilestones = computed(() =>
-    milestones.value.filter(m => !activeMilestones.value.some(a => a.te === m.te && a.by === m.by))
-  );
 
   const isRunning = ref(false);
   const stopRequested = ref(false);
@@ -1105,10 +1095,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   const bestDays = ref(0);
   const bestLegs = ref<LegSummary[]>([]);
 
-  /** Which milestones the CURRENT best chain misses. Normally empty, because a chain that missed one
-   *  would have been rejected — it is non-empty only for a best chain that predates the milestone
-   *  (a restored checkpoint, or a run stopped before anything feasible was priced). */
-  const bestMissed = computed(() => missedMilestones(bestLegs.value, activeMilestones.value));
   /** When true, start() runs the coarse subset scan and ladder check FIRST and uses their
    *  answer as the seed, instead of trusting the chain typed into Target TE. That is the
    *  only way to get a starting chain from nothing - stages 2-3 in the CLI. */
@@ -2361,21 +2347,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     });
   });
 
-  /**
-   * Bar fill, 0..1.
-   *
-   * FULL when the run finished, whatever the counter says. `chainsEstimated` is an UPPER BOUND —
-   * coordinate descent stops the moment no checkpoint moves — so a run that starts from an already
-   * converged chain legitimately ends after a fraction of it. An observed run showed
-   * `DONE  99 / ~606 chains` with the bar at 16%, which reads as "it gave up", when in fact it had
-   * finished and simply had nothing left to try.
-   */
-  const progressFraction = computed(() => {
-    if (finishedCleanly.value) return 1;
-    if (!chainsEstimated.value) return 0;
-    return Math.min(1, chainsDone.value / chainsEstimated.value);
-  });
-
   /** A Smart search's time left (lib/smartTimeLeft.ts): the routes left to its upper bound
    *  over the windowed rate of the routes priced this session, not the per-batch `secondsPerChain`, which
    *  swings with each batch's cost. Null when no Smart search is running. */
@@ -2393,8 +2364,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         secondsPerChain.value || sweepSeconds(1, workersInPool.value, workerSecondsPerChain(length)),
     });
   });
-  /** Live remaining-time estimate for a Smart search, seconds. Zero until real work has been timed. */
-  const secondsRemaining = computed(() => (smartLeft.value?.measuring ? 0 : (smartLeft.value?.seconds ?? 0)));
 
   /**
    * The TE every search starts from: the TE of the state the workers PRICE.
@@ -9881,11 +9850,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         currentTE: startInputs.currentTE,
         effort: effort.value,
         pin: clampPin(pin.value, seed.length),
-        // Normally the driver's own default (`defaultMaxLast`). Exposed so the cap can be tested
-        // rather than assumed: it was measured against 490 targets, and this repo's own f1-f4
-        // corpus contains a 320-target optimum whose last checkpoint sits at `final - 43`, which
-        // the default would put out of reach. Null leaves the driver's behaviour untouched.
-        ...(maxLastOverride.value !== null ? { maxLast: maxLastOverride.value } : {}),
         // Without these the probe defaulted to "one either side of the seed", which quietly
         // overrode whatever the user asked for in the range above.
         minCheckpoints: minPrestiges.value,
@@ -10484,7 +10448,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     limitsFollowing,
     markLimitTouched,
     setLimits,
-    maxLastOverride,
     maxPrestiges,
     scheduleEnabled,
     availableFrom,
@@ -10493,7 +10456,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     blockedHours,
     weekBlocked,
     availability,
-    availabilityLabel,
     deferShifts,
     siloTrick,
     humilityStay,
@@ -10502,8 +10464,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     scheduleIsEmpty,
     milestones,
     activeMilestones,
-    droppedMilestones,
-    bestMissed,
     noFeasibleChain,
     // live state
     isRunning,
@@ -10546,8 +10506,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     backgroundWorkers,
     tabHidden,
     // derived
-    progressFraction,
-    secondsRemaining,
     sweepLeft,
     currentTE,
     planStart,
