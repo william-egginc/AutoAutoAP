@@ -13,7 +13,7 @@ import { useSilosStore } from 'lib/planners/stores/silos';
 import { createEmptySnapshot, generateActionId, type VirtueEgg, type Action, type CalculationsSnapshot } from '@/types';
 import { isKnownActionType } from 'lib/planners/actions/executor';
 import { parseJsonStrict } from '@/lib/uploadGuard';
-import { MAX_TE, clampTECount, countTEThresholdsPassed, teGainedOf } from '@/lib/truthEggs';
+import { MAX_TE, clampTECount, teGainedOf } from '@/lib/truthEggs';
 import { redactBackupForStorage } from '@/lib/artifacts';
 import { buildStamp } from 'lib/planners/diagnostics';
 

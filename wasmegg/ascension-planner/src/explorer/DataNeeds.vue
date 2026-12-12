@@ -226,7 +226,6 @@ import {
   byDateSeconds,
   byDateSets,
   ownsGear,
-  fitBands,
   presetBandsFor,
   presetChains,
   type DataNeed,

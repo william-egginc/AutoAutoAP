@@ -1010,7 +1010,6 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
     : allCis;
 
   // The silo trick, for each 2x event start between two check-ins.
-  const extra: { at: number; line: Omit<TrackerLine, 'key' | 'checkIn' | 'tail' | 'granular' | 'tickable' | 'bold'> }[] = [];
   const warnings: { at: number; text: string }[] = [];
   if (cis.length > 1) {
     let B = getNextEarningsBoostStart(cis[0].at);

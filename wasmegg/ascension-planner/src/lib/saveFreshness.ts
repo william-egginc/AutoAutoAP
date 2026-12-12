@@ -166,7 +166,6 @@ export function saveState(i: SaveStateInput): SaveState | null {
   const syncLine = suggestSync && tone === 'green' ? 'Open Egg, Inc. and let it sync.' : null;
 
   const details = [`Save: from ${when} (${ageAgo(saveAge)}).`];
-  const lines = toneLines(silo);
   if (farmAt != null && used != null && left != null) {
     details.push(`Virtue farm last ran: ${dateAt(farmAt, now, i.zone)} (${ageAgo(used)}).`);
     const holds = i.siloSeconds && i.siloSeconds > 0
@@ -215,7 +214,6 @@ function clockBehindState(o: {
   namesFarm: boolean;
   i: SaveStateInput;
 }): SaveState {
-  const lines = toneLines(o.silo);
   const details = [`Save: from ${o.when}, ${ageWords(o.behind)} ahead of your device's clock.`];
   if (o.farmAt != null) details.push(`Virtue farm last ran: ${dateAt(o.farmAt, o.i.nowSeconds, o.i.zone)}.`);
   return {

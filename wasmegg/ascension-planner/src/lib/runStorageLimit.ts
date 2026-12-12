@@ -16,10 +16,6 @@
  * storage failing to answer. A carry-on whose checkpoint read took 25 s and its kept save 20 s more was cut at 40 s.
  */
 export const RUN_STORAGE = { ms: 40_000 };
-/** Specs: another limit (null: back to the default). */
-export function setRunStorageMs(ms: number | null): void {
-  RUN_STORAGE.ms = ms ?? 40_000;
-}
 
 export class StorageTimeout extends Error {
   constructor(what: string, ms: number) {

@@ -61,7 +61,6 @@ import { actionLegOfSummary, humilityStopOf } from '@/lib/humilityStop';
 import { passThroughOn } from '@/lib/offRouteStopWords';
 import { passThroughCardOn } from '@/lib/sendShipsSetting';
 import {
-  SAVE_EGG_ORDER,
   ascensionFromSave,
   markPrestigeWaits,
   mergeSimultaneousShifts,

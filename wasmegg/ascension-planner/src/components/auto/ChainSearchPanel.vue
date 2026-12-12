@@ -1258,7 +1258,6 @@ function finishInstant(seconds: number): string {
 const endDate = computed(() => finishInstant(store.bestDays * 86400));
 
 /** Whatever the page is served from, so the sleeping-tabs instruction names the right site. */
-const host = typeof window !== 'undefined' ? window.location.host : 'this site';
 /** How to keep a background tab awake in this browser (lib/browserHelp.ts). */
 const tabHelp = browserHelp(detectBrowser().browser, typeof window !== 'undefined' ? window.location.host : '');
 
