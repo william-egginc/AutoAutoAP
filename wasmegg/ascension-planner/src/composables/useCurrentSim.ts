@@ -296,7 +296,8 @@ export function useCurrentSim(
           if (id === asked && request.value?.key === req.key) schedule(req, have);
           return;
         }
-        throw new Error('your save was still being set up when the simulation read it');
+        // Said with the run's own failure line (no new player words; the orchestrator, 11 Dec 2026).
+        throw new Error(`the ascension to ${req.route[0]} TE could not be simulated`);
       }
       const r = await perfStep('sim runner', () => makeRunner());
       if (id !== asked) {
