@@ -6738,7 +6738,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       planStart: csvStart,
       timezone: useAutoPlannerStore().timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       currentTE: runTEUsed ?? currentTE.value,
-      final: finalTE.value,
+      // An opened saved run's own target, not the box as it reads now (QA, 11 Dec 2026).
+      final: openedRun.value?.finalTE ?? finalTE.value,
       effort: usedSettings().effort,
       firstAscension: usedSettings().firstAscension,
       availability: usedSettings().availability,
@@ -6791,7 +6792,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       planStart: csvStart,
       timezone: useAutoPlannerStore().timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       currentTE: runTEUsed ?? currentTE.value,
-      final: finalTE.value,
+      // An opened saved run's own target, not the box as it reads now (QA, 11 Dec 2026).
+      final: openedRun.value?.finalTE ?? finalTE.value,
       effort: usedSettings().effort,
       firstAscension: usedSettings().firstAscension,
       availability: usedSettings().availability,
