@@ -149,7 +149,9 @@ describe('a run reads the farm its key was made with', () => {
     await flush();
     await flush();
     expect(runs).toHaveLength(0);
-    expect(state.value).toMatchObject({ key: r.key, status: 'failed' });
+    // Said with the run's own failure line (no new player words): the ascension could not be simulated.
+    expect(state.value).toMatchObject({ key: r.key, status: 'failed', reason: 'the ascension to 226 TE could not be simulated' });
+    expect(readFileSync(resolve(__dirname, 'useCurrentSim.ts'), 'utf8')).not.toContain('still being set up when');
     expect(readSimRecords()).toHaveLength(0);
     scope.stop();
   });
