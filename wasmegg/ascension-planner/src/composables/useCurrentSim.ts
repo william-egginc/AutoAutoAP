@@ -17,11 +17,12 @@
  *
  * Never throws.
  */
-import { markRaw, onScopeDispose, ref, shallowRef, unref, watch, type Ref } from 'vue';
+import { markRaw, onScopeDispose, ref, shallowRef, toRaw, unref, watch, type Ref } from 'vue';
 import type { LegSummary, SearchInputs } from '@/search/types';
 import type { BuildUpPlan } from '@/search/buildUpActions';
 import {
   buildUpPlanFromSegments,
+  farmPrint,
   findSimRecord,
   readBuildUpPlan,
   readSimRecords,
@@ -44,6 +45,9 @@ export interface SimRequest {
   /** The followed route's stops ahead of the save; the first is simulated to. */
   route: number[];
   setup: string;
+  /** The stores' farm the key was made with (lib/followSim.ts `farmPrint`, part of `setup`). When given, a run whose
+   *  inputs read another farm (a save still being set up) does not run (`FARM_TRIES`). */
+  farm?: string;
   /** Builds the evaluator's inputs from the stores, once, when the run starts. */
   inputs: () => SearchInputs;
 }
@@ -128,6 +132,12 @@ export function setSimRunner(f: (() => Promise<SimRunner | null> | SimRunner | n
  * reads as a suspend and is skipped), so the run is failed here instead: said, with Try again, never 'working' for good.
  * The slowest simulation measured is 199 s (synthetic saves, 26 Oct 2026).
  */
+/**
+ * THE HALF-APPLIED SAVE (11 Dec 2026, notes/qa-34e53655e-2026-12-11.md addendum 3): how often a run whose inputs read
+ * another farm than its key's (`SimRequest.farm`) is asked again, `delayMs` apart, before it is said failed. The stores
+ * settle within one load; a farm that never matches its key is never simulated under it.
+ */
+const FARM_TRIES = 3;
 const TIMING = { delayMs: 3000, slowMs: 20_000, retryMs: 60_000, runMs: 6 * 60_000 };
 let timing = { ...TIMING };
 /** Specs: other delays (null: back to the defaults). */
@@ -163,6 +173,15 @@ function simulatedFrom(inputs: SearchInputs, requestTime: number): NonNullable<B
   const farm = saveFarmFor(inputs.currentFarmState ?? saveFarmOf(raw), null);
   return { backupTime: backupSecondsOf(raw) || requestTime, ...(farm ? { farm } : {}) };
 }
+/** A plain copy of the stores' farm (a shallow one if it cannot be cloned). */
+function copyOf<T extends object>(x: T): T {
+  const raw = toRaw(x);
+  try {
+    return structuredClone(raw);
+  } catch {
+    return { ...raw };
+  }
+}
 /** The words of a failure, short and without any ID (an error message names no account). The error's own message,
  *  never its type: "Error: …" / "RangeError: …" read as raw code on Right now and in the tracker (spec-stuck2). */
 function reasonOf(err: unknown): string {
@@ -196,6 +215,8 @@ export function useCurrentSim(
   /** Whether the run going asked for the plan (read when it ends: wanted since?). */
   let wantAsked = false;
   let asked = 0;
+  /** Runs not started on this page because their inputs read another farm than the key's, per key (`FARM_TRIES`). */
+  const farmMisses = new Map<string, number>();
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let slowTimer: ReturnType<typeof setTimeout> | null = null;
@@ -259,7 +280,24 @@ export function useCurrentSim(
         }, timing.retryMs);
     }, timing.runMs);
     try {
-      const inputs = perfStep('sim request build', () => req.inputs());
+      const read = perfStep('sim request build', () => req.inputs());
+      // The farm read now, not the stores' own object: a load moving it on in place (catchUpFarmState) while the worker
+      // starts would otherwise reach the run.
+      const inputs = read.currentFarmState ? { ...read, currentFarmState: copyOf(read.currentFarmState) } : read;
+      if (req.farm !== undefined && farmPrint(inputs.currentFarmState) !== req.farm) {
+        const misses = (farmMisses.get(req.key) ?? 0) + 1;
+        farmMisses.set(req.key, misses);
+        buildUpLog(`run not started: the stores' farm is not the key's (${misses} of ${FARM_TRIES}; the save still being set up)`);
+        if (misses < FARM_TRIES) {
+          clearTimeout(runTimer);
+          worker.value = null;
+          if (slowTimer) clearTimeout(slowTimer);
+          slowTimer = null;
+          if (id === asked && request.value?.key === req.key) schedule(req, have);
+          return;
+        }
+        throw new Error('your save was still being set up when the simulation read it');
+      }
       const r = await perfStep('sim runner', () => makeRunner());
       if (id !== asked) {
         r?.terminate();
