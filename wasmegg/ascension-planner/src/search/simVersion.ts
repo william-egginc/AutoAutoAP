@@ -110,8 +110,11 @@ export const SIM_SOURCES = [
  *  11 Dec 2026 (humility-stay ships, beta): re-pasted for auto/ascension.ts and shifts/c3.ts (the ships stay,
  *  humilityStayForSeconds). Behind its own setting, unset by default and never set by the generator: no cell can move. No SIM_VERSION bump.
  *  11 Dec 2026 (humility-stay ships already out, beta): re-pasted for auto/ascension.ts and shifts/c3.ts (humilityShipsBackAt, the
- *  wait counted from the arrival). Unset by default, never set by the generator: no cell can move. No SIM_VERSION bump. */
-export const SIM_SOURCE_HASH = '4d7bde91c9dd8397960e2d4f5b5342e23053c19f034bd7e85277aeb73e5f2a70';
+ *  wait counted from the arrival). Unset by default, never set by the generator: no cell can move. No SIM_VERSION bump.
+ *  12 Dec 2026 (humility-stay ships v3, beta): re-pasted for auto/ascension.ts (the ships stay lasts until the ships are back or
+ *  Humility's next TE, whichever is later; no early finish). Only with a ships wait set, never by the generator: no cell can move.
+ *  No SIM_VERSION bump. */
+export const SIM_SOURCE_HASH = '1b26cc33e89ba50a9f5358c764308362bcbfbd50d540b01712c259ed9f9c6e46';
 
 /**
  * Why a table's cells may not match this page's simulator, or null when they do. A table with no
