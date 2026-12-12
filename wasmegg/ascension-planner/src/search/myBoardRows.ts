@@ -4,23 +4,18 @@
  * `isMyRun` counts as the viewer's (sent with this browser's code, or looking like theirs: one of the
  * account's keys and, from another browser or site, one of its names).
  *
- * Light (components/auto/StrongerCheck.vue) used to read /mine alone. Owner codes are per browser and
- * per site, so the runs an account sent from live or the PC never reached Light's earlier routes on beta
- * (18 Oct 2026: the alt's 248 rows, sent from the PC, while Light ended on 247). Now both read here.
+ * Light (components/auto/StrongerCheck.vue, gone 23 Oct 2026) read /mine alone. Owner codes are per
+ * browser and per site, so the runs an account sent from live or the PC never reached it on beta (18 Oct
+ * 2026: the alt's 248 rows, sent from the PC). /all and /mine are read together here.
  *
- * Only reads what the board already shows. The last /all is kept a minute in memory per collector
- * (`rememberAll`, `recentAll`): the board writes it on every load, so Light, run after a visit to My
- * runs or Compare, asks nothing again; the collector's edge caches /all for a minute anyway.
+ * Only reads what the board already shows; the collector's edge caches /all for a minute.
  */
 import { accountKeyOf, type BoardRow } from '@/lib/leaderboardRank';
 import { isMyRun, nameKeys, type LookAlike } from '@/lib/myRuns';
 import { normalizeBoardRows } from '@/lib/boardRowGuard';
 import { thisDevice } from './device';
 
-/** How long a remembered /all stands in for a new read. */
-export const ALL_FRESH_MS = 60_000;
-
-/** How long one board read waits before giving up (My Runs, Compare, Light). */
+/** How long one board read waits before giving up (My Runs, Compare). */
 export const BOARD_TIMEOUT_MS = 10_000;
 
 /** Why a board read failed: `unreachable` (no answer in time, or no connection) or `read` (it answered, with an
@@ -141,24 +136,6 @@ export async function fetchAllRows(
   }, o);
 }
 
-const lastAll = new Map<string, { at: number; rows: readonly BoardRow[] }>();
-
-/** Keep the board's last full /all for `root` (only a whole, uncut list). */
-export function rememberAll(root: string, rows: readonly BoardRow[], at = Date.now()): void {
-  lastAll.set(root, { at, rows });
-}
-
-/** The /all read in the last `maxAgeMs` for `root`, or null. */
-export function recentAll(root: string, maxAgeMs = ALL_FRESH_MS, now = Date.now()): readonly BoardRow[] | null {
-  const held = lastAll.get(root);
-  return held && now - held.at <= maxAgeMs ? held.rows : null;
-}
-
-/** Specs only. */
-export function forgetAll(): void {
-  lastAll.clear();
-}
-
 /**
  * Every public row, the viewer's marked `yours`, plus any of theirs /all does not show (hidden, or not
  * on the edge's cached list yet). My Runs' `mergedRows`.
@@ -198,33 +175,4 @@ export function lookAlikeFor(o: {
 /** The viewer's runs: /all and /mine merged, kept to `isMyRun`. Each id once. */
 export function myBoardRows(all: readonly BoardRow[], mine: readonly BoardRow[] | null, l: LookAlike): BoardRow[] {
   return mergeMine(all, mine ?? []).filter(r => isMyRun(r, l.keys, l.viewerTE, l.names));
-}
-
-/**
- * Light's read: /mine (when this browser holds a code) and /all (the board's last read when under a
- * minute old), then `myBoardRows`. Never throws: without the board, whatever /mine gave.
- */
-export async function readMyBoardRows(o: {
-  root: string;
-  token: string | null;
-  look: (mine: readonly BoardRow[] | null) => LookAlike;
-  timeoutMs?: number;
-  now?: number;
-}): Promise<BoardRow[]> {
-  // Each read has its own limit (withBoardTimeout), so neither can hold the other past it.
-  const timeoutMs = o.timeoutMs ?? BOARD_TIMEOUT_MS;
-  const held = recentAll(o.root, ALL_FRESH_MS, o.now ?? Date.now());
-  const [mine, all] = await Promise.all([
-    o.token ? fetchMineRows(o.root, o.token, { timeoutMs }) : Promise.resolve(null),
-    held
-      ? Promise.resolve(held)
-      : fetchAllRows(o.root, '', { timeoutMs }).then(
-          a => {
-            rememberAll(o.root, a.rows);
-            return a.rows;
-          },
-          () => [] as BoardRow[]
-        ),
-  ]);
-  return myBoardRows(all, mine, o.look(mine));
 }

@@ -11,8 +11,6 @@ import {
   boardErrorText,
   fetchAllRows,
   fetchMineRows,
-  forgetAll,
-  readMyBoardRows,
 } from './myBoardRows';
 
 const ROOT = 'https://c.example';
@@ -20,7 +18,6 @@ const ROOT = 'https://c.example';
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  forgetAll();
 });
 
 /** A fetch that never settles, and ignores its AbortSignal (what a request held open by the network did). */
@@ -70,15 +67,6 @@ describe('a collector that never answers', () => {
     const p = fetchMineRows(ROOT, 'a'.repeat(32));
     await vi.advanceTimersByTimeAsync(BOARD_TIMEOUT_MS);
     expect(await p).toBeNull();
-  });
-
-  it("Light's readMyBoardRows settles at the limit with what it has (nothing)", async () => {
-    vi.useFakeTimers();
-    hangingFetch();
-    const look = () => ({ keys: new Set<string>(), names: new Set<string>(), viewerTE: 0 });
-    const p = readMyBoardRows({ root: ROOT, token: 'a'.repeat(32), look });
-    await vi.advanceTimersByTimeAsync(BOARD_TIMEOUT_MS);
-    expect(await p).toEqual([]);
   });
 
   it('a dropped connection (fetch rejects) is unreachable too', async () => {

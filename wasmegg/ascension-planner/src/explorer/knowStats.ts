@@ -75,7 +75,6 @@ export function eggDayHeadline(entries: readonly ByDateEntry[], year: number): s
     const hi = Math.max(...v);
     return lo === hi ? `${lo}` : `${lo}-${hi}`;
   };
-  const lo = Math.min(...asc);
   const hi = Math.max(...asc);
   const noun = hi === 1 ? 'ascension' : 'ascensions';
   const who = entries.length === 1 ? 'the one account here gains' : 'the accounts here gain';

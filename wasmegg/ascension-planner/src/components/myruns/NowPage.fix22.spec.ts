@@ -13,7 +13,7 @@ import YourEggs from './YourEggs.vue';
 import type { LegSummary } from '@/search/types';
 import { mergeSimultaneousShifts, planEvents, tableEvents, type NowPlan } from '@/lib/nowPlan';
 import type { CardPlan } from '@/composables/useNowPage';
-import { currentSetup, otherSetupLabel, pickCardPlan, pricedWithWords, setupCheck, todayIn, type PricedSetup } from '@/lib/currentAnswer';
+import { currentSetup, otherSetupLabel, pickGoalPlan, pricedWithWords, setupCheck, todayIn, type PricedSetup } from '@/lib/currentAnswer';
 import { buildTile } from '@/lib/savedTiles';
 import { dayWords } from '@/lib/eventWhen';
 
@@ -72,7 +72,7 @@ const B = plan(Date.UTC(2026, 9, 16, 5, 59), [197, 240, 300, 350, 420, 490], Dat
 const A = plan(Date.UTC(2026, 9, 16, 5, 51), [160, 197, 230, 280, 350, 420, 490], Date.UTC(2028, 8, 17, 18) / 1000, null);
 
 function cardOf(): CardPlan {
-  const pick = pickCardPlan(
+  const pick = pickGoalPlan(
     [
       { plan: B, goalIndex: 0, ownKey: true, check: currentSetup(MINE) },
       { plan: A, goalIndex: 0, ownKey: false, check: setupCheck(ANY, MINE, TODAY) },

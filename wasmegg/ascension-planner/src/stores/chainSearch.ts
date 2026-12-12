@@ -113,7 +113,6 @@ import {
 } from '@/search/persistence';
 import {
   buildChainsCsv,
-  buildDeadlineCsv,
   chainsCsvChunks,
   chainsCsvChunksFull,
   deadlineCsvChunks,
@@ -130,8 +129,7 @@ import {
 import { showDateTime, showDay } from '@/lib/displayTime';
 import { type ShortlistRow } from '@/search/shortlist';
 import { buildView, type ViewId } from '@/search/views';
-import { lightResultKey, type LightResult } from '@/search/lightResult';
-import { deadlineSearched, lightSearched, nearbySearched, searchedText, sweepSearched } from '@/search/searched';
+import { deadlineSearched, nearbySearched, searchedText, sweepSearched } from '@/search/searched';
 import {
   appBuildId,
   bestPerFamily,
@@ -148,7 +146,6 @@ import {
   isNamed,
   cleanNickname,
   submissionFilename,
-  validateSubmission,
   summariseProof,
   provisionalProgress,
   readProvisionalRow,
@@ -292,10 +289,9 @@ import {
   type DeadlineAccount,
   type DeadlineRunSpec,
   type DeadlineSubmitIntent,
-  type PricedEntry,
   type SavedDeadlineResult,
 } from '@/search/deadlineStore';
-import { missedMilestones, usableMilestones, type Milestone } from '@/search/milestones';
+import { usableMilestones, type Milestone } from '@/search/milestones';
 import { defaultSeedChain, seedChainIssue, seedTidied, usableCheckpoints, fitSeedToLimits } from '@/search/seedChain';
 import { buildPool, exhaustiveChainsWithGap, bandedChains, sortByPrefix } from '@/search/exhaustive';
 import {
@@ -740,8 +736,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * pinned to 5-8 and the probe silently used "one either side of the seed", so a user who wanted
    * to forbid an 8th rebuild had no way to say so.
    */
-  /** Override for the driver's `maxLast`. Null means "use the driver's default". Advanced only. */
-  const maxLastOverride = ref<number | null>(null);
 
   // Before any instant answer; from then on 3 to one more than its count (the route its box leads with
   // under Prefer fewer, else the fastest) until the player sets them (lib/limitsFollow.ts, lib/ascRange.ts,
@@ -845,8 +839,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       planStart: planStart.value,
     });
   });
-
-  const availabilityLabel = computed(() => describeAvailability(availability.value));
 
   // ------------------------------------------------------------------ YOUR SETUP, REMEMBERED PER ACCOUNT
   //
@@ -1097,13 +1089,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    */
   const milestones = ref<Milestone[]>([]);
 
-  /** The ones that could ever be met — a positive TE at or below the final target. The panel warns
-   *  about the rest rather than letting the search reject every chain over a typo. */
+  /** The ones that could ever be met — a positive TE at or below the final target. The rest are left
+   *  out rather than letting the search reject every chain over a typo (no panel warns about them). */
   const activeMilestones = computed(() => usableMilestones(milestones.value, finalTE.value));
-
-  const droppedMilestones = computed(() =>
-    milestones.value.filter(m => !activeMilestones.value.some(a => a.te === m.te && a.by === m.by))
-  );
 
   const isRunning = ref(false);
   const stopRequested = ref(false);
@@ -1123,10 +1111,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   const bestDays = ref(0);
   const bestLegs = ref<LegSummary[]>([]);
 
-  /** Which milestones the CURRENT best chain misses. Normally empty, because a chain that missed one
-   *  would have been rejected — it is non-empty only for a best chain that predates the milestone
-   *  (a restored checkpoint, or a run stopped before anything feasible was priced). */
-  const bestMissed = computed(() => missedMilestones(bestLegs.value, activeMilestones.value));
   /** When true, start() runs the coarse subset scan and ladder check FIRST and uses their
    *  answer as the seed, instead of trusting the chain typed into Target TE. That is the
    *  only way to get a starting chain from nothing - stages 2-3 in the CLI. */
@@ -2381,21 +2365,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     });
   });
 
-  /**
-   * Bar fill, 0..1.
-   *
-   * FULL when the run finished, whatever the counter says. `chainsEstimated` is an UPPER BOUND —
-   * coordinate descent stops the moment no checkpoint moves — so a run that starts from an already
-   * converged chain legitimately ends after a fraction of it. An observed run showed
-   * `DONE  99 / ~606 chains` with the bar at 16%, which reads as "it gave up", when in fact it had
-   * finished and simply had nothing left to try.
-   */
-  const progressFraction = computed(() => {
-    if (finishedCleanly.value) return 1;
-    if (!chainsEstimated.value) return 0;
-    return Math.min(1, chainsDone.value / chainsEstimated.value);
-  });
-
   /** A Smart search's time left (lib/smartTimeLeft.ts): the routes left to its upper bound
    *  over the windowed rate of the routes priced this session, not the per-batch `secondsPerChain`, which
    *  swings with each batch's cost. Null when no Smart search is running. */
@@ -2413,8 +2382,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         secondsPerChain.value || sweepSeconds(1, workersInPool.value, workerSecondsPerChain(length)),
     });
   });
-  /** Live remaining-time estimate for a Smart search, seconds. Zero until real work has been timed. */
-  const secondsRemaining = computed(() => (smartLeft.value?.measuring ? 0 : (smartLeft.value?.seconds ?? 0)));
 
   /**
    * The TE every search starts from: the TE of the state the workers PRICE.
@@ -4463,7 +4430,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       backupTE: initialStateStore.rawBackup ? backupTE.value : null,
       build: appBuildId(),
       // Where the start came from (search/startProvenance.ts), as the run starts: an account snapshot is
-      // taken then (`accountUsed`, `lightRun`, a By a date run's own), so a send later still says how it began.
+      // taken then (`accountUsed`, a By a date run's own), so a send later still says how it began.
       start: startProvenanceNow() as StartProvenance | null,
     };
   }
@@ -4699,97 +4666,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     });
   }
 
-  // ------------------------------------------------------------------ Light's result (search/lightResult.ts)
-  //
-  // Light (StrongerCheck.vue) prices known routes: no search, no run. Its result goes to the board as the
-  // same row a Fast result or a By a date answer makes, with `level: 'light'`, priced under what Light
-  // priced under: taken when Light makes its pool (`beginLight`), as `deadlineRun` is for By a date.
-
-  /** What Light priced under: the route start, the TE, the settings and the account, when it made its pool. */
-  let lightRun: { planStart: number; te: number; settings: RunSettings; account: AccountSnapshot } | null = null;
-  function beginLight(planStart: number, te: number): void {
-    try {
-      lightRun = { planStart, te, settings: snapshotSettings(), account: plainAccount(accountFields(te)) };
-    } catch {
-      lightRun = null;
-    }
-  }
-
-  /** Light's result as a submission: Fastest's shape (schema 7, `effort: 'light'`) or By a date's
-   *  (schema 8, `effort: 'deadline'`), with `level: 'light'`, `atOnce` and `lightFrom`. Null before Light
-   *  priced anything here, or for a result from another route start. */
-  function buildLightSubmission(r: LightResult, nickname?: string, note?: string): Submission | null {
-    const run = lightRun;
-    const b = r.best;
-    if (!run || run.planStart !== r.planStart || !b.chain.length || !(b.seconds > 0)) return null;
-    const st = run.settings;
-    const date = r.goal.kind === 'date' ? r.goal : null;
-    return buildSubmission({
-      nickname,
-      note,
-      chain: [...b.chain],
-      seconds: b.seconds,
-      legs: b.legs ?? [],
-      planStart: run.planStart,
-      timezone: planTimezone(),
-      currentTE: run.te,
-      finalTE: b.chain[b.chain.length - 1],
-      effort: date ? 'deadline' : 'light',
-      level: 'light',
-      atOnce: b.atOnce,
-      lightFrom: b.from,
-      availability: isConstrained(st.availability) ? st.availability : null,
-      holdShifts: st.deferShifts,
-      firstAscension: st.firstAscension,
-      // The routes Light priced for this answer (at once, earlier, one TE lower).
-      chainsPriced: r.routes.length,
-      searched: searchedText(lightSearched(r.routes)),
-      ...run.account,
-      flags: b.seconds / 86400 > DECADES_LONG_DAYS ? ['decades-long'] : [],
-      timeOff: usableTimeOff(st.timeOff),
-      // By a date: Light makes the date when the last stop is reached by then (strongerCheck.ts `makesDate`).
-      ...(date ? { deadline: { at: date.deadline, ascendAt: b.end } } : {}),
-    });
-  }
-
-  /** Light's routes as a chains CSV (search/csv.ts), the same file as a search's, effort 'light'. */
-  function lightCsvChunks(r: LightResult, note?: string): Iterable<string> {
-    const run = lightRun;
-    const raw = (getSimulationContext().rawBackup ?? null) as ReturnType<typeof getSimulationContext>['rawBackup'] | null;
-    const equipped = raw ? getArtifactLoadoutFromBackup(raw) : null;
-    const st = run?.settings ?? snapshotSettings();
-    return chainsCsvChunks(
-      r.routes.map(p => ({ key: p.chain.join(','), seconds: p.seconds, legs: p.legs ?? [] })),
-      {
-        planStart: r.planStart,
-        timezone: planTimezone(),
-        currentTE: run?.te ?? currentTE.value,
-        final: r.best.chain[r.best.chain.length - 1],
-        effort: 'light',
-        firstAscension: st.firstAscension,
-        availability: st.availability,
-        timeOff: usableTimeOff(st.timeOff),
-        seedChain: [],
-        runNote: note,
-        searched: searchedText(lightSearched(r.routes)),
-        inventory: raw ? describeVirtueInventory(raw) : undefined,
-        loadouts: [
-          { label: 'equipped in the backup', loadout: equipped },
-          { label: 'best earnings set available', loadout: raw ? getOptimalEarningsSet(raw) : null },
-        ],
-      }
-    );
-  }
-
-  /** The key a Light result is remembered under once sent (`aap-submitted:light|...`). */
-  function lightKeyOf(r: LightResult): string {
-    return lightResultKey(r, lightRun?.te ?? currentTE.value);
-  }
-  /** This Light result was sent from this browser: Send locks. */
-  function lightSent(r: LightResult | null): boolean {
-    return !!r && sentRecords.value.has(lightKeyOf(r));
-  }
-
   /**
    * Where a submission is sent, or empty when nowhere is configured.
    *
@@ -4979,7 +4855,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   //
   // A result this browser already put on the Leaderboard is said so before Send is pressed (Jordan, 27 Oct
   // 2026: By a date offered "Send 313 TE by this date" for a run already there, and only the press said so).
-  // By a date's sends are not remembered in this browser (`rememberSent` is Fastest's and Light's), and a
+  // By a date's sends are not remembered in this browser (`rememberSent` is Fastest's), and a
   // kept result can land without its copy being dropped, so the account's own rows are read: GET /mine with
   // this browser's code (search/sentOnBoard.ts compares them as the collector does). Read once per account
   // and visit, and again after a send; never with no code (none is minted here). Not read, nothing changes.
@@ -5377,9 +5253,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     saved?: {
       partition: string;
       resultKey: string | null;
-      /** Light's result (`sendLightResult`): sent beside the run on screen, never as it. Its table is its
-       *  own (`pendingTable.source` 'light'), and a By a date one is remembered as sent too. */
-      light?: boolean;
     }
   ): Promise<{
     ok: boolean;
@@ -5415,7 +5288,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // run's final send is still to come, and must not be turned away as a copy.
     const provisional = payload.provisional === true;
     // Only a Fastest table (code review 22 Nov 2026, rel-chainsearch-2-7): By a date's stays for its own Retry the table.
-    if (!deadlineSend && !provisional && !saved?.light && pendingTable.value?.source === 'fastest') pendingTable.value = null;
+    if (!deadlineSend && !provisional && pendingTable.value?.source === 'fastest') pendingTable.value = null;
     // Schema 7's rechecks, when the payload is this run's result and has none yet. Bounded, and a
     // failure only means the send goes without them.
     // By the chain alone (it ends at the run's target): the target box may have changed since.
@@ -5466,7 +5339,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     const quarantined = async (r: SubmitReply) => {
       const code = typeof r.id === 'string' ? r.id : '';
       if (kept) void dropPending(kept.id);
-      if ((!deadlineSend || saved?.light) && !provisional)
+      if (!deadlineSend && !provisional)
         rememberSent(sentKey, { ...(code ? { id: code } : {}), quarantined: true });
       // The run is over either way: its best so far stays where it was (nothing replaced it).
       if (!provisional && payload.replaces) markProvisionalDone(payload.replaces);
@@ -5517,7 +5390,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // The run timeline's send log (search/runTimeline.ts): By a date sends only, the run it is about.
     const body = JSON.stringify(payload);
     const logSend = (ok: boolean, status: number | null) => {
-      if (deadlineSend && !saved?.light) noteTimelineSend({ what: provisional ? 'progress' : 'final', ok, status, bytes: body.length });
+      if (deadlineSend) noteTimelineSend({ what: provisional ? 'progress' : 'final', ok, status, bytes: body.length });
     };
     try {
       // ?quarantine=1: a run the collector refuses for the board but stores comes back as an answer
@@ -5600,7 +5473,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
             ? reply.nickname
             : undefined
         : (payload.nickname ?? '');
-    if ((!deadlineSend || saved?.light) && !provisional)
+    if (!deadlineSend && !provisional)
       rememberSent(sentKey, { ...(id ? { id } : {}), ...(storedName !== undefined ? { nickname: storedName } : {}) });
     // The final went: the best so far it carried `replaces` for is done with, replaced or not (a
     // refusal leaves that row up, and sending again cannot change that). Its checkpoint still names it,
@@ -5681,13 +5554,13 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         body = gz.body;
       }
       pendingTable.value = {
-        source: saved?.light ? 'light' : deadlineSend ? 'deadline' : 'fastest',
+        source: deadlineSend ? 'deadline' : 'fastest',
         url: `${sendUrl.replace(/\/submit\/?$/, '/csv')}?id=${encodeURIComponent(id)}`,
         token: uploadToken,
         body,
       };
       // A very large run's final send: its full CSV goes to the collector's private store too, with this
-      // row's token (search/bigCsvUpload.ts). Not for a result sent from a file, nor a light send.
+      // row's token (search/bigCsvUpload.ts). Not for a result sent from a file.
       if (!saved && !provisional && Number((payload as { chainsPriced?: number }).chainsPriced) > BIG_CSV_MIN_ROUTES)
         bigCsvRow = { kind: deadlineSend ? 'deadline' : 'fastest', id, token: uploadToken };
     } catch {
@@ -5704,7 +5577,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       ...(duplicate ? { duplicate } : {}),
       id,
       // A result sent from a file (the CLI's submit --from): the row's final token, for its full CSV upload.
-      ...(saved && !saved.light ? { uploadToken } : {}),
+      ...(saved ? { uploadToken } : {}),
     };
   }
 
@@ -6322,52 +6195,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     }
   }
 
-  /**
-   * Send Light's result (LightShare.vue's Send): its own row, beside whatever search is on screen, never
-   * replacing it. A second send of the same result is refused here (`lightSent`). Never throws.
-   */
-  async function sendLightResult(o: {
-    result: LightResult;
-    nickname: string;
-    note?: string;
-    sendCsv: boolean;
-    diagnostics: boolean;
-  }): Promise<{ ok: boolean; message: string; duplicate?: 'exact' | 'result'; quarantined?: boolean }> {
-    try {
-      if (lightSent(o.result))
-        return { ok: true, duplicate: 'exact', message: 'Already on the Leaderboard: this result was sent from this browser.' };
-      let payload = buildLightSubmission(o.result, o.nickname, o.note);
-      if (!payload) return { ok: false, message: 'Nothing to send yet.' };
-      const problems = validateSubmission(payload);
-      if (problems.length) return { ok: false, message: `this result can't go on the Leaderboard (${problems.join('; ')}).` };
-      if (o.diagnostics) {
-        try {
-          const parsed = JSON.parse(
-            diagnosticsLine({
-              from: 'live',
-              light: {
-                goal: o.result.goal.kind,
-                routes: o.result.routes.length,
-                atOnce: o.result.routes.filter(p => p.atOnce).length,
-              },
-            })
-          );
-          if (parsed && typeof parsed === 'object') payload = { ...payload, diagnostics: parsed };
-        } catch {
-          // sent without them
-        }
-      }
-      const partition = await accountPartition();
-      return await sendSubmission(payload, o.sendCsv ? lightCsvChunks(o.result, o.note) : undefined, {
-        partition,
-        resultKey: lightKeyOf(o.result),
-        light: true,
-      });
-    } catch (e) {
-      return { ok: false, message: plainError(e) };
-    }
-  }
-
   /** A finish moment (unix seconds) as the day the player reads, in the plan's zone: "Feb 24, 2029". */
   function finishDay(at: number): string {
     if (!at || !Number.isFinite(at)) return '';
@@ -6463,9 +6290,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
    * `source` is the screen whose send left it: Fastest and By a date share this one slot, and each
    * screen offers (and runs) a retry only for its own table, never the other's.
    */
-  const pendingTable = ref<{ source: 'fastest' | 'deadline' | 'light'; url: string; token: string; body: ArrayBuffer } | null>(
-    null
-  );
+  const pendingTable = ref<{ source: 'fastest' | 'deadline'; url: string; token: string; body: ArrayBuffer } | null>(null);
 
   /** Send `pendingTable`, and word the outcome as what to do next rather than a status code. */
   /**
@@ -6559,7 +6384,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   /** Parts a gzipped CSV of `bytes` goes in (search/progressSend.ts `csvParts`). */
   const csvPartCount = (bytes: number) => Math.max(1, Math.ceil(bytes / CSV_PART_BYTES));
   /** The "Retry the table" button; `source` is the screen pressing it. */
-  async function retryTable(source?: 'fastest' | 'deadline' | 'light'): Promise<{ ok: boolean; message: string }> {
+  async function retryTable(source?: 'fastest' | 'deadline'): Promise<{ ok: boolean; message: string }> {
     if (source && pendingTable.value && pendingTable.value.source !== source) {
       return { ok: false, message: 'there is no table waiting to be sent' };
     }
@@ -6610,21 +6435,14 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       from?: 'live' | 'carry-on' | 'saved' | 'kept';
       /** The run being sent; default: the one going, else the last to end. */
       kind?: 'smart' | 'full' | 'by-date';
-      /** A Light send (search/lightResult.ts): no search ran, so its own facts instead of a run's. */
-      light?: { goal: 'fastest' | 'date'; routes: number; atOnce: number };
     } = {}
   ): string {
     try {
       const b = detectBrowser();
-      const kind = o.light
-        ? 'light'
-        : (o.kind ??
-          (deadlineRunning.value ? 'by-date' : isRunning.value ? (searchSpace.value ? 'full' : 'smart') : lastRunKind));
-      const run = o.light
-        ? { facts: { goal: o.light.goal, routesPriced: o.light.routes, atOncePriced: o.light.atOnce }, startedAt: 0, carryOns: 0 }
-        : kind === 'by-date'
-          ? deadlineRunFacts()
-          : fastestRunFacts(kind as 'smart' | 'full');
+      const kind =
+        o.kind ??
+        (deadlineRunning.value ? 'by-date' : isRunning.value ? (searchSpace.value ? 'full' : 'smart') : lastRunKind);
+      const run = kind === 'by-date' ? deadlineRunFacts() : fastestRunFacts(kind as 'smart' | 'full');
       const from = o.from ?? (run.carryOns ? 'carry-on' : 'live');
       return JSON.stringify(
         blackBox.diagnosticsSummary({
@@ -10055,11 +9873,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         currentTE: startInputs.currentTE,
         effort: effort.value,
         pin: clampPin(pin.value, seed.length),
-        // Normally the driver's own default (`defaultMaxLast`). Exposed so the cap can be tested
-        // rather than assumed: it was measured against 490 targets, and this repo's own f1-f4
-        // corpus contains a 320-target optimum whose last checkpoint sits at `final - 43`, which
-        // the default would put out of reach. Null leaves the driver's behaviour untouched.
-        ...(maxLastOverride.value !== null ? { maxLast: maxLastOverride.value } : {}),
         // Without these the probe defaulted to "one either side of the seed", which quietly
         // overrode whatever the user asked for in the range above.
         minCheckpoints: minPrestiges.value,
@@ -10659,7 +10472,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     limitsFollowing,
     markLimitTouched,
     setLimits,
-    maxLastOverride,
     maxPrestiges,
     scheduleEnabled,
     availableFrom,
@@ -10668,7 +10480,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     blockedHours,
     weekBlocked,
     availability,
-    availabilityLabel,
     deferShifts,
     siloTrick,
     humilityStay,
@@ -10679,8 +10490,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     scheduleIsEmpty,
     milestones,
     activeMilestones,
-    droppedMilestones,
-    bestMissed,
     noFeasibleChain,
     // live state
     isRunning,
@@ -10723,8 +10532,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     backgroundWorkers,
     tabHidden,
     // derived
-    progressFraction,
-    secondsRemaining,
     sweepLeft,
     currentTE,
     planStart,
@@ -10783,11 +10590,6 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     deadlineCsv,
     deadlineCsvChunksNow,
     sendDeadlineAnswer,
-    beginLight,
-    buildLightSubmission,
-    lightCsvChunks,
-    lightSent,
-    sendLightResult,
     pendingSends,
     sendPending,
     dropPending,

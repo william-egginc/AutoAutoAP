@@ -11,16 +11,18 @@ import {
   currentSetup,
   otherSetupLabel,
   pickAnswer,
-  pickCardPlan,
+  pickGoalPlan,
   pricedWithWords,
   rowSetup,
   setupCheck,
   todayIn,
   type CardCandidate,
+  type CardPick,
   type PricedSetup,
   type Rankable,
 } from './currentAnswer';
 import { buildTile, secondaryLabel, type TileInput } from './savedTiles';
+import { defaultGoalKey, plansByGoal, type PlanGoal } from './planGoals';
 import type { NowPlan } from './nowPlan';
 import type { CheckEntry } from '@/search/checkHistory';
 
@@ -94,7 +96,19 @@ function cardPick(now: PricedSetup, own: NowPlan, other: NowPlan, otherRecorded:
     { plan: own, goalIndex: 0, ownKey: true, check: currentSetup(now) },
     { plan: other, goalIndex: 0, ownKey: false, check: setupCheck(otherRecorded, now, TODAY) },
   ];
-  return pickCardPlan(list, SAVE)!;
+  return pickGoalPlan(list, SAVE)!;
+}
+/** Right now over every goal, as My Runs picks it: each goal's plan (`plansByGoal`), then the goal it opens on
+ *  (`defaultGoalKey`). Goals by `goalIndex`, in that order. */
+function rightNow(list: CardCandidate[]): CardPick | null {
+  const order = [...new Set(list.map(c => c.goalIndex))].sort((a, b) => a - b);
+  const goals: PlanGoal[] = order.map(i => {
+    const plan = list.find(c => c.goalIndex === i)!.plan;
+    return { key: `goal-${i}`, goal: plan.goal, target: 490, deadline: plan.deadline, kind: plan.goal === 'date' ? 'date' : 'race', label: '', name: '' };
+  });
+  const plans = plansByGoal(goals, list.map(c => ({ ...c, goalKey: `goal-${c.goalIndex}` })), [], SAVE);
+  const key = defaultGoalKey(plans, SAVE);
+  return plans.find(p => p.goal.key === key)?.pick ?? null;
 }
 
 describe('the priced-with check', () => {
@@ -189,7 +203,7 @@ describe('Right now and the Fastest tile name the same plan (beta, 16 Oct)', () 
 
   it('only the other-hours plan kept: Right now shows it as "setup changed", and the tile leads with it too', () => {
     const list: CardCandidate[] = [{ plan: A, goalIndex: 0, ownKey: false, check: setupCheck(ANY, MINE, TODAY) }];
-    const card = pickCardPlan(list, SAVE)!;
+    const card = pickGoalPlan(list, SAVE)!;
     expect(card.candidate.plan).toBe(A);
     expect(card.state).toBe('setup-changed');
     const tile = buildTile({ ...tileInput(MINE, B, A, ANY), snapshot: null, history: [entry(A, ANY)] });
@@ -203,7 +217,7 @@ describe('Right now and the Fastest tile name the same plan (beta, 16 Oct)', () 
       { plan: A, goalIndex: 0, ownKey: false, check: setupCheck(ANY, MINE, TODAY) },
       { plan: date, goalIndex: 2, ownKey: true, check: currentSetup(MINE) },
     ];
-    expect(pickCardPlan(list, SAVE)!.candidate.plan).toBe(date);
+    expect(rightNow(list)!.candidate.plan).toBe(date);
   });
 
   it('across goals in the same tier: the goal checked LAST leads, no longer the fixed Fastest > own target > Egg Day', () => {
@@ -212,22 +226,18 @@ describe('Right now and the Fastest tile name the same plan (beta, 16 Oct)', () 
       { plan: B, goalIndex: 0, ownKey: true, check: currentSetup(MINE) },
       { plan: date, goalIndex: 2, ownKey: true, check: currentSetup(MINE) },
     ];
-    expect(pickCardPlan(list, SAVE)!.candidate.plan).toBe(date);
+    expect(rightNow(list)!.candidate.plan).toBe(date);
     // Fastest checked after Egg Day: Fastest.
     const later = { ...B, calculatedAt: AT_1159 + 120_000 };
-    expect(pickCardPlan([{ ...list[0], plan: later }, list[1]], SAVE)!.candidate.plan).toBe(later);
+    expect(rightNow([{ ...list[0], plan: later }, list[1]])!.candidate.plan).toBe(later);
     // The same moment: the goal order breaks the tie.
     const same = { ...date, calculatedAt: B.calculatedAt };
-    expect(pickCardPlan([list[0], { ...list[1], plan: same }], SAVE)!.candidate.plan).toBe(B);
+    expect(rightNow([list[0], { ...list[1], plan: same }])!.candidate.plan).toBe(B);
   });
 });
 
 describe('the setup is recorded where answers are kept', () => {
-  it('check history entries keep it (entries from before 23 Oct 2026); the instant snapshot meta writes it', async () => {
-    const { entryFromRecord } = await import('@/search/checkHistory');
-    const rec = { mode: 'fastest', target: 490, currentTE: 191, instant: { chain: [490], end: 1 }, exact: null } as never;
-    expect(entryFromRecord(rec, 's', 1, false, MINE).setup).toEqual(MINE);
-    expect(entryFromRecord(rec, 's', 1).setup).toBeUndefined();
+  it('the instant snapshot meta writes it (check history entries kept it until 23 Oct 2026, and are only read now)', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const src = fs.readFileSync(path.resolve(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');

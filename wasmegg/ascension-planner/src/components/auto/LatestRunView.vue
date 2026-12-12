@@ -424,7 +424,6 @@ import { spareLabel } from '@/search/deadlineSummary';
 import HelpTip from './HelpTip.vue';
 import ResultTable from './ResultTable.vue';
 import RouteTimeline from './RouteTimeline.vue';
-import { useStrongerStore } from '@/stores/stronger';
 import { createChainSearchPool } from '@/search/pool';
 import { createLegsOnDemand, driftNote, legsKey, type LegsOnDemand } from '@/search/legsOnDemand';
 import { useInitialStateStore } from '@/stores/initialState';
@@ -654,7 +653,6 @@ function scheduleCost(row: ShortlistRow): number | null {
  * handoff ('now'). Cancelled when any search or Check exactly starts, and when this view closes.
  */
 const onDemand = createLegsOnDemand(createChainSearchPool);
-const stronger = useStrongerStore();
 /** The route start the run's routes were priced from. */
 const runStart = computed(() => store.planStartUsed || store.planStart);
 const anythingRunning = computed(() => store.busy);

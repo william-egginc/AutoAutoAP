@@ -1,18 +1,6 @@
-/** My Runs' filters and sort (lib/myRuns.ts): everything by default, best first per kind. */
+/** My Runs' kinds, stops and sort (lib/myRuns.ts): best first per kind. */
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_MY_RUNS_FILTERS,
-  activeFilterCount,
-  compareBest,
-  hasStops,
-  inMyRunsFilters,
-  isMyRun,
-  parseStops,
-  raceTargets,
-  runKind,
-  sortMyRuns,
-  type MyRunsFilters,
-} from './myRuns';
+import { compareBest, hasStops, isMyRun, parseStops, runKind, sortMyRuns } from './myRuns';
 import { accountKeyOf, type BoardRow } from './leaderboardRank';
 
 const EGG_DAY = 1_815_840_000; // a stand-in for Egg Day's moment (unix seconds)
@@ -50,8 +38,6 @@ const dated = (
   ...extra,
 });
 
-const f = (over: Partial<MyRunsFilters>): MyRunsFilters => ({ ...DEFAULT_MY_RUNS_FILTERS, ...over });
-
 describe('which runs are mine', () => {
   const key = accountKeyOf({ timezone: 'UTC', artifacts: ['T4L Gusset'] });
   const looksMine = race(490, [300, 490], 20, { artifacts: ['T4L Gusset'], currentTE: 250 });
@@ -76,62 +62,15 @@ describe('kinds', () => {
     expect(runKind(dated(OTHER_DATE, 300, [300], 2), EGG_DAY)).toBe('dates');
     expect(runKind(race(490, [490], 20), EGG_DAY)).toBe('race');
   });
-
-  it('race targets from the races only, lowest first', () => {
-    expect(
-      raceTargets([race(490, [490], 1), race(300, [300], 1), dated(EGG_DAY, 307, [307], 1), race(490, [400, 490], 1)])
-    ).toEqual([300, 490]);
-  });
 });
 
-describe('filters', () => {
-  const rows = [
-    race(490, [250, 300, 490], 20, { window: 'every day 07:00-23:00 UTC' }),
-    race(300, [200, 300], 10),
-    dated(EGG_DAY, 320, [200, 250, 320], 5),
-    dated(OTHER_DATE, 280, [280], 1, { window: 'every day 08:00-22:00 UTC' }),
-  ];
-  const kept = (over: Partial<MyRunsFilters>) => rows.filter(r => inMyRunsFilters(r, f(over), EGG_DAY)).map(r => r.id);
-
-  it("shows everything by default (the tester's Egg Day answer included)", () => {
-    expect(kept({})).toEqual(rows.map(r => r.id));
-    expect(activeFilterCount(DEFAULT_MY_RUNS_FILTERS)).toBe(0);
-  });
-
-  it("Kind, and Race's target", () => {
-    expect(kept({ kind: 'eggday' })).toEqual([rows[2].id]);
-    expect(kept({ kind: 'dates' })).toEqual([rows[3].id]);
-    expect(kept({ kind: 'race' })).toEqual([rows[0].id, rows[1].id]);
-    expect(kept({ kind: 'race', target: 490 })).toEqual([rows[0].id]);
-    // The target means nothing to the other kinds.
-    expect(kept({ kind: 'all', target: 490 })).toEqual(rows.map(r => r.id));
-  });
-
-  it('Awake hours, as Compare reads them: a schedule sent, or none', () => {
-    expect(kept({ hours: 'awake' })).toEqual([rows[0].id, rows[3].id]);
-    expect(kept({ hours: 'any' })).toEqual([rows[1].id, rows[2].id]);
-  });
-
-  it("Ascensions is the route's length", () => {
-    expect(kept({ ascensions: 3 })).toEqual([rows[0].id, rows[2].id]);
-    expect(kept({ ascensions: 1 })).toEqual([rows[3].id]);
-  });
-
-  it('Stops: every number typed is a stop of the route', () => {
+describe('stops', () => {
+  it('every number typed is a stop of the route', () => {
     expect(parseStops('200 250')).toEqual([200, 250]);
     expect(parseStops(' 200,250; x ')).toEqual([200, 250]);
     expect(parseStops('')).toEqual([]);
     expect(hasStops({ chain: [200, 250, 320] }, [250, 200])).toBe(true);
     expect(hasStops({ chain: [200, 300] }, [200, 250])).toBe(false);
-    expect(kept({ stops: '200 250' })).toEqual([rows[2].id]);
-    expect(kept({ stops: '300' })).toEqual([rows[0].id, rows[1].id]);
-  });
-
-  it('counts the filters in use (Kind and its target once; the sort is not a filter)', () => {
-    expect(activeFilterCount(f({ kind: 'race', target: 490 }))).toBe(1);
-    expect(activeFilterCount(f({ hours: 'awake', ascensions: 4, stops: '250' }))).toBe(3);
-    expect(activeFilterCount(f({ stops: ' , ' }))).toBe(0);
-    expect(activeFilterCount(f({ sort: 'newest' }))).toBe(0);
   });
 });
 

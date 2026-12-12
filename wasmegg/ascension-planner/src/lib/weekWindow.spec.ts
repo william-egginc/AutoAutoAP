@@ -20,13 +20,13 @@ import {
   windowHours,
 } from './weekWindow';
 import { contentFingerprint, type BoardRow } from './leaderboardRank';
-import { NO_FILTERS, facetsOf, filterOptions, hoursLabel, hoursTitle, inFilters, parseWindow } from './planFilters';
+import { hoursLabel, hoursTitle, parseWindow } from './planFilters';
 import { availabilityKey, describeAvailability, maskOfWindow } from '../search/availabilitySchedule';
 import { rowSetup } from './currentAnswer';
 import { hoursShort, hoursWords, pricedWithLine } from './pricedWith';
 import { rowHoursWords } from './myRunsDashboard';
 import { inDeadlineFilter } from './leaderboardRank';
-import { inMyRunsFilters, DEFAULT_MY_RUNS_FILTERS } from './myRuns';
+import { hoursOf } from './runsExplore';
 
 const DENVER = 'America/Denver';
 const NONE = Array<boolean>(168).fill(false);
@@ -162,22 +162,10 @@ describe('old readers and old rows keep working (R9 planFilters, currentAnswer, 
     for (const t of [hoursLabel(NEW), hoursTitle(NEW), hoursTitle(one)]) expect(t).not.toContain('wk:');
     expect(hoursLabel(NEW)).not.toMatch(/awake|blocked/i);
   });
-  it('the Leaderboard hours filter has ONE "Custom weekly hours" choice for every mask (Words, 21 Nov), never under "Any hour" (the empty value)', () => {
+  it("two masks read as one \"Custom weekly hours\", and the row's own hover is where they are told apart", () => {
     const other = `wk:${encodeWeekMask(mask((_d, h) => h >= 6 && h < 9))} ${DENVER}`;
-    const rows = [base(NEW), base(other), base(OLD), base(null)];
-    const key = facetsOf(rows[0], DENVER).hours;
-    expect(key).not.toBe('');
-    expect(facetsOf(rows[1], DENVER).hours).toBe(key); // two different masks, one filter value
-    expect(key).not.toBe(facetsOf(rows[2], DENVER).hours);
-    expect(key).not.toContain('wk:');
-    const opts = filterOptions(rows, DENVER).hours;
-    expect(opts.map(o => o.label).sort()).toEqual(['7:00 AM–11:00 PM', 'Any hour', 'Custom weekly hours']);
-    expect(opts.find(o => o.value === key)!.title).toBe('Awake hours that differ by day.'); // no count, no zone
-    expect(opts.find(o => o.value === '')!.label).toBe('Any hour');
-    const f = { ...NO_FILTERS, hours: key };
-    expect(rows.filter(r => inFilters(r, f, DENVER))).toEqual([rows[0], rows[1]]);
-    // the row's own hover is where two masks are told apart
-    expect(hoursTitle(rows[0].window)).not.toBe(hoursTitle(rows[1].window));
+    expect(hoursLabel(other)).toBe(hoursLabel(NEW));
+    expect(hoursTitle(NEW)).not.toBe(hoursTitle(other));
   });
   it('a row recorded with a mask gives its setup back (the zone and the hours), where an unreadable text gives null', () => {
     const s = rowSetup({ window: NEW });
@@ -188,11 +176,9 @@ describe('old readers and old rows keep working (R9 planFilters, currentAnswer, 
     expect(rowSetup({ window: OLD })!.availability).toMatchObject({ days: [], fromHour: 7, toHour: 23, timezone: DENVER });
   });
   it('the awake / any-hour filters count a mask row as an awake-hours row', () => {
-    const awake = { ...DEFAULT_MY_RUNS_FILTERS, hours: 'awake' as const };
-    const any = { ...DEFAULT_MY_RUNS_FILTERS, hours: 'any' as const };
-    const EGG_DAY = 1_815_840_000;
-    expect(inMyRunsFilters(base(NEW), awake, EGG_DAY)).toBe(true);
-    expect(inMyRunsFilters(base(NEW), any, EGG_DAY)).toBe(false);
+    // My Runs' Awake hours chips (lib/runsExplore.ts): "My awake hours", never "Any time".
+    expect(hoursOf(base(NEW))).toBe('mine');
+    expect(hoursOf(base(null))).toBe('any');
     expect(inDeadlineFilter(base(NEW), { hours: 'awake' })).toBe(true);
     expect(inDeadlineFilter(base(NEW), { hours: 'any' })).toBe(false);
   });

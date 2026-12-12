@@ -5,8 +5,8 @@
  * date) is never picked, however much TE it reaches; with nothing in time the nearest is only said.
  */
 import { describe, expect, it } from 'vitest';
-import { pickCardPlan, pickGoalPlan, planInTime, currentSetup, type CardCandidate } from './currentAnswer';
-import { goalDefs, goalOptions, plansByGoal, emptyGoalWords } from './planGoals';
+import { pickGoalPlan, planInTime, currentSetup, type CardCandidate } from './currentAnswer';
+import { defaultGoalKey, goalDefs, goalOptions, plansByGoal, emptyGoalWords } from './planGoals';
 import { planFromSnapshot, type NowPlan, type SnapLike } from './nowPlan';
 import { buildTile, type TileInput } from './savedTiles';
 import { madeDeadline, type BoardRow } from './leaderboardRank';
@@ -61,12 +61,15 @@ describe('Right now’s plan: only a plan in time is the pick', () => {
 
   it('every plan late: no pick at all', () => {
     expect(pickGoalPlan([cand(late)], SAVE)).toBeNull();
-    expect(pickCardPlan([cand(late)], SAVE)).toBeNull();
   });
 
-  it('pickCardPlan over goals: the goal with a late plan only is skipped', () => {
+  it('over goals (plansByGoal, defaultGoalKey): the goal with a late plan only is skipped', () => {
     const race: NowPlan = { ...plan({ end: START + 400 * 86400, endTE: 490 }), goal: 'fastest', deadline: null, spareHours: null, calculatedAt: NOW - 5 * H * 1000 };
-    expect(pickCardPlan([cand(late), cand(race, 'fastest-490', 0)], SAVE)?.candidate.plan).toBe(race);
+    const goals = goalDefs({ ownTarget: 490, raceTarget: 490, eggDay: EGG_DAY, otherDates: [], dayWords: () => '' });
+    const list = plansByGoal(goals, [cand(late), cand(race, 'fastest-490', 0)], [], SAVE);
+    const key = defaultGoalKey(list, SAVE);
+    expect(key).toBe('fastest-490');
+    expect(list.find(p => p.goal.key === key)?.pick?.candidate.plan).toBe(race);
   });
 
   it('the player’s own followed route is still priced late (`anyTime`): the card marks it', () => {

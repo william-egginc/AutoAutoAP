@@ -2,9 +2,10 @@
  * THE CODE A KEPT RESULT WAS WORKED OUT BY (Release 7, allanfieldhouse: after reloading onto a new build the page kept
  * the old code's answer, because his inputs had not changed). `resultCode()` is a hash of the code that decides
  * results (lib/resultCodeHash.ts, at build time; wording is left out, so a wording-only deploy keeps every kept
- * answer). Every kept result carries it, in its key (`withResultCode`) or as an `rc` field checked on read
- * (`sameResultCode`): one kept under another code, or with none (kept before this), is worked out again. User data
- * (saved runs and answers, follows, ticks, consent, Setup, names) never carries it and is never dropped for it.
+ * answer). Every kept result carries it as an `rc` field checked on read (`sameResultCode`): one kept under another
+ * code, or with none (kept before this), is worked out again. `withResultCode` (the code in a key) has a spec caller
+ * only (lib/resultCodeHash.spec.ts); production uses only the `rc` field. User data (saved runs and answers, follows,
+ * ticks, consent, Setup, names) never carries it and is never dropped for it.
  *
  * In dev the build's hash; in tests, where nothing defines it, 'dev', so specs are deterministic (`setResultCode` lets a
  * spec load a page "under another build").

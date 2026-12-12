@@ -126,22 +126,6 @@ export const useUIStore = defineStore('ui', () => {
     report: { ok: boolean; text: string } | null;
   } | null>(null);
 
-  function setActiveTab(tab: PlannerTab) {
-    plannerTab.value = tab;
-  }
-
-  function setHeaderCollapsed(collapsed: boolean) {
-    isHeaderCollapsed.value = collapsed;
-  }
-
-  function setLoading(l: boolean) {
-    loading.value = l;
-  }
-
-  function setError(e: string) {
-    error.value = e;
-  }
-
   return {
     plannerTab,
     autoView,
@@ -168,9 +152,5 @@ export const useUIStore = defineStore('ui', () => {
     byDateRequest,
     scienceRun,
     fullSweepBands,
-    setActiveTab,
-    setHeaderCollapsed,
-    setLoading,
-    setError,
   };
 });
