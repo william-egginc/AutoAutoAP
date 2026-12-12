@@ -28,7 +28,7 @@ describe('withSetTableAnswered: the record never says no table when one answered
   });
   it('noTable stays true (their set has none) when the maxed table answered, and absent stays absent', () => {
     expect(withSetTableAnswered({ noTable: true }, maxed)).toEqual({ noTable: true });
-    expect(withSetTableAnswered({ delivery: 'T4L-T4E-T4L' }, maxed)).toEqual({ delivery: 'T4L-T4E-T4L' });
+    expect(withSetTableAnswered<{ delivery: string; noTable?: boolean }>({ delivery: 'T4L-T4E-T4L' }, maxed)).toEqual({ delivery: 'T4L-T4E-T4L' });
   });
   it('no gear stamp stays none', () => {
     expect(withSetTableAnswered(null, nearest)).toBeNull();
