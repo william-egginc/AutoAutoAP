@@ -739,7 +739,17 @@ export function afterPaint(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
 
+/** Past this wait (seconds) a 429 is not the collector's per-minute gate: the long-wait line, in hours. */
+const LONG_WAIT_SECONDS = 120;
+
 export function tooManySubmissionsMessage(retryAfter?: number): string {
+  // R11.10 (code review 22 Nov, coll-gaps-b-5): a long wait read "in the last minute ... about 29700 seconds". Words'
+  // line (12 Dec), the hours rounded up. Submit, the rename (/claim) and the Science sweep all read it; each refusal
+  // comes before the collector writes anything, and the result stays on the page to send again.
+  if (retryAfter && retryAfter > LONG_WAIT_SECONDS) {
+    const hours = Math.ceil(retryAfter / 3600);
+    return `The Leaderboard has taken all it can from you for now. Nothing was lost: press Submit again in about ${hours} h.`;
+  }
   const wait = retryAfter && retryAfter > 0 ? `about ${retryAfter} second${retryAfter === 1 ? '' : 's'}` : 'a minute';
   return `too many submissions from your connection in the last minute. Nothing was lost: wait ${wait} and press Submit again.`;
 }
