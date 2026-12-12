@@ -26,7 +26,7 @@ import { rowSetup } from './currentAnswer';
 import { hoursShort, hoursWords, pricedWithLine } from './pricedWith';
 import { rowHoursWords } from './myRunsDashboard';
 import { inDeadlineFilter } from './leaderboardRank';
-import { inMyRunsFilters, DEFAULT_MY_RUNS_FILTERS } from './myRuns';
+import { hoursOf } from './runsExplore';
 
 const DENVER = 'America/Denver';
 const NONE = Array<boolean>(168).fill(false);
@@ -176,11 +176,9 @@ describe('old readers and old rows keep working (R9 planFilters, currentAnswer, 
     expect(rowSetup({ window: OLD })!.availability).toMatchObject({ days: [], fromHour: 7, toHour: 23, timezone: DENVER });
   });
   it('the awake / any-hour filters count a mask row as an awake-hours row', () => {
-    const awake = { ...DEFAULT_MY_RUNS_FILTERS, hours: 'awake' as const };
-    const any = { ...DEFAULT_MY_RUNS_FILTERS, hours: 'any' as const };
-    const EGG_DAY = 1_815_840_000;
-    expect(inMyRunsFilters(base(NEW), awake, EGG_DAY)).toBe(true);
-    expect(inMyRunsFilters(base(NEW), any, EGG_DAY)).toBe(false);
+    // My Runs' Awake hours chips (lib/runsExplore.ts): "My awake hours", never "Any time".
+    expect(hoursOf(base(NEW))).toBe('mine');
+    expect(hoursOf(base(null))).toBe('any');
     expect(inDeadlineFilter(base(NEW), { hours: 'awake' })).toBe(true);
     expect(inDeadlineFilter(base(NEW), { hours: 'any' })).toBe(false);
   });
