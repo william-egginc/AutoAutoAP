@@ -167,7 +167,7 @@ import { buildUpWanted } from './useBuildUpTracker';
 import { buildUpLog, maskIds, perfStep } from '@/lib/buildUpDebug';
 import { setupSummary } from '@/lib/nowWords';
 import { saveFarmFor } from '@/lib/buildUpBought';
-import { findSimRecord, readSimRecords, simKey, simSetupKey, withCurrentSim, withSimShifts } from '@/lib/followSim';
+import { farmPrint, findSimRecord, readSimRecords, simKey, simSetupKey, withCurrentSim, withSimShifts } from '@/lib/followSim';
 import {
   A1_SETUP,
   a1Candidates,
@@ -1486,6 +1486,12 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     // exact legs left the tracker "working it out…" with nothing ever asked).
     if (!fs || !simAskedFor({ followed: true, exactLegs: !!p?.legs && !olderExact.value, planWanted: buildUpWanted.value }) || !acct || !storeReady.value || onVirtue.value === false)
       return null;
+    // THE HALF-APPLIED SAVE (11 Dec 2026, QA + Tables: a run read the stores while a newer save was still being set up, and its
+    // plan's first buy came 1 h 34 min late, read off an account switch's quick load): nothing is asked until the save is set up
+    // the Auto Planner's way (`startWait`, as the instant answer and its pricing record wait). Not `saveNotReady`: it is set on
+    // every Manual planner recalculation, which would let a running simulation go; its TE check is `storeReady`'s. A run that
+    // still reads another farm is never kept under these keys (`farmKey`).
+    if (store.startWait) return null;
     const route = followedFromNow(p ? p.chain : fs.card.chain, teSoFar.value);
     if (!route.length) return null;
     const useHours = useHoursFromStores();
@@ -1503,6 +1509,9 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
     const keepGoing = !freshOpen && !fastest && store.firstAscension === 'auto';
     const firstSetting = freshOpen ? 'fresh' : keepGoing ? 'buildup' : store.firstAscension;
     const building = !fastest && !!saveBuildLeft.value?.length && firstSetting !== 'fresh';
+    // The save's own farm (lib/followSim.ts `farmPrint`), the one the stores hand the run once set up from it: part of every
+    // key, so a run whose inputs read another farm (a load moving it on) is never kept under these (composables/useCurrentSim.ts).
+    const farmKey = farmPrint(farm.value);
     const setupFor = (firstAscension: string) =>
       simSetupKey({
         availability: store.availability,
@@ -1514,13 +1523,14 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         siloTrick: !!store.siloTrick,
         humilityStay: store.humilityStay,
         zone: zone.value,
+        farm: farmKey,
       });
     const backupTime = saveSeconds.value;
     // The two sides' keys (A1 CHOICE): the record of either side says what the choice is.
     const sideKeys = building
       ? { buildup: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.buildup) }), continue: simKey({ account: acct, backupTime, route, setup: setupFor(A1_SETUP.continue) }) }
       : null;
-    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, keepGoing, firstSetting, setupFor, sideKeys, trackerOnly: !!p?.legs && !olderExact.value };
+    return { account: acct, backupTime, route, useHours, building, fastest, freshOpen, keepGoing, firstSetting, setupFor, sideKeys, farm: farmKey, trackerOnly: !!p?.legs && !olderExact.value };
   });
   /**
    * MY RUNS' A1 CHOICE (spec-a1choice, 1 Nov 2026, lib/a1Choice.ts). On the unfinished-build path a build-up that buys
@@ -1596,6 +1606,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       backupTime,
       route,
       setup,
+      farm: b.farm,
       inputs: () => {
         const i = perfStep('collectInputs', () => store.collectInputs());
         // The build carried on (above), unless the plan starts too late to continue the save (firstAscensionFor); or,
@@ -1773,6 +1784,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       backupTime: b.backupTime,
       route: b.route,
       setup,
+      farm: b.farm,
       inputs: () => {
         const i = perfStep('collectInputs', () => store.collectInputs());
         return { ...i, firstAscension: 'fresh' as const, milestones: [], ...(b.useHours ? {} : { availability: null }) };

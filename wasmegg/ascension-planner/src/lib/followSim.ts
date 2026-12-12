@@ -99,6 +99,10 @@ export function simSetupKey(o: {
   /** humility-stay (SearchInputs.humilityStay): the simulation reads it (search/leg.ts). A part only when on, so the records
    *  kept with it off stay found. */
   humilityStay?: boolean;
+  /** The stores' farm the run will read (`farmPrint`, 11 Dec 2026, the half-applied save): a part only when given, so a
+   *  result simulated on a farm read mid-load is never kept under the save's key, and a record kept on another farm is
+   *  not found. */
+  farm?: string;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -112,7 +116,21 @@ export function simSetupKey(o: {
     !!o.siloTrick,
     o.zone ?? null,
     ...(o.humilityStay ? ['humility'] : []),
+    ...(o.farm ? [o.farm] : []),
   ]);
+}
+
+/**
+ * THE FARM A RUN IS MADE ON (QA + Tables, 11 Dec 2026, notes/qa-34e53655e-2026-12-11.md addendum 3): its last step,
+ * eggs delivered and population, short. A save being set up moves the stores' farm on to the clock minute with nobody
+ * on it (lib/modes/utils.ts `catchUpFarmState`), so a run that read the stores then simulated another farm under the
+ * save's key: the plan's first buy 1 h 34 min late. '' without a farm.
+ */
+export function farmPrint(farm: unknown): string {
+  if (!farm || typeof farm !== 'object') return '';
+  const f = farm as { lastStepTime?: unknown; deliveredEggs?: unknown; population?: unknown };
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? String(x) : '-');
+  return `farm ${n(f.lastStepTime)}/${n(f.deliveredEggs)}/${n(f.population)}`;
 }
 
 /** The record's key: account, save, route and setup. */
