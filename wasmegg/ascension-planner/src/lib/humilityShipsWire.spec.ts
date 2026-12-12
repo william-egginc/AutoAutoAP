@@ -1,7 +1,7 @@
 /**
  * humility-stay, ships (11 Dec 2026), page side: Tables' `humilityShipsStaySeconds` (lib/humilityShipsStay.ts) wired to the search inputs.
- * Only while "Next TE, then leave" is on (humilityStayOn: the mode 'te' and TE_MODE_CHANGES_ROUTE), so with the flag off nothing is read
- * and every key is what it was. The ships-out wait needs only the save; the launch plan is the loaded humility missions file's FIRST
+ * Only while the wait for the ships is on (humilityShipsOn: the hidden mode 'wait', lib/humilityWaitMode.spec.ts), so with it off nothing is
+ * read and every key is what it was. The ships-out wait needs only the save; the launch plan is the loaded humility missions file's FIRST
  * visit (lowest visitIndex): the leg's first Humility stop.
  */
 import { readFileSync } from 'node:fs';

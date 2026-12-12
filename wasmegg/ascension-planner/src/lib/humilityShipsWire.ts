@@ -3,8 +3,8 @@ import { humilityShipsStaySeconds } from './humilityShipsStay';
 import type { HumilityMissionsFile } from './humilityMissions';
 
 /**
- * humility-stay, ships (11 Dec 2026), page side: the two SearchInputs Tables' `humilityShipsStaySeconds` fills, only while "Next TE, then
- * leave" is on (`on`: lib/sendShipsSetting.ts `humilityStayOn`), else `{}` so every key stays what it was. The launch plan is the loaded
+ * humility-stay, ships (11 Dec 2026), page side: the two SearchInputs Tables' `humilityShipsStaySeconds` fills, only while the wait for the
+ * ships is on (`on`: lib/sendShipsSetting.ts `humilityShipsOn`, the mode 'wait'), else `{}` so every key stays what it was. The launch plan is the loaded
  * humility missions file's FIRST visit (lowest `visitIndex`: the leg's first Humility stop); the ships already out come from the save.
  */
 export function shipsStayInputs(o: {

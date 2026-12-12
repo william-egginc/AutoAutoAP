@@ -13,7 +13,7 @@
  * a worker never has — the same split researchCalc.worker.ts documents. Everything the simulation
  * itself calls is already Pinia-free.
  */
-import { humilityStayOn } from '@/lib/sendShipsSetting';
+import { humilityShipsOn, humilityStayOn } from '@/lib/sendShipsSetting';
 import { shipsKeyParts, shipsStayInputs } from '@/lib/humilityShipsWire';
 import { useHumilityMissionsStore } from './humilityMissions';
 import { farmAgeOf } from '@/lib/farmFacts';
@@ -831,11 +831,11 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   /** "Next TE, then leave" as a search input (lib/sendShipsSetting.ts `humilityStayOn`: the mode 'te' once Jordan OKs its words). From this browser's
    *  setting, not Setup's remembered set, so it is in the keys below only when on and every key with it off is what it was. */
   const humilityStay = computed(() => humilityStayOn.value);
-  /** humility-stay, ships (lib/humilityShipsWire.ts): the wait for the ships, as the two inputs it fills; `{}` unless "Next TE, then leave"
-   *  is on, so every key with it off is what it was. The launch plan is the loaded humility missions file's first visit; the ships
+  /** humility-stay, ships (lib/humilityShipsWire.ts): the wait for the ships, as the two inputs it fills; `{}` unless the wait mode
+   *  is on (lib/sendShipsSetting.ts `humilityShipsOn`: 'wait', hidden until Jordan picks; not "Next TE, then leave"), so every key with it off is what it was. The launch plan is the loaded humility missions file's first visit; the ships
    *  already out come from the save. */
   const humilityShips = computed(() => {
-    if (!humilityStay.value) return {};
+    if (!humilityShipsOn.value) return {};
     const ctx = getSimulationContext();
     return shipsStayInputs({
       on: true,
@@ -10532,6 +10532,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     siloTrick,
     humilityStay,
     humilityShips,
+    humilityShipsOn,
     planStartUsed,
     resultsPlanStart,
     scheduleIsEmpty,

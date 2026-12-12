@@ -26,6 +26,11 @@ export const TE_MODE_OFFERED = true;
 /** Whether "Next TE, then leave" changes the ROUTE. False while it is the interim (the rockets card only). When the Joo patch lands and this turns true,
  *  the default for an absent key becomes Ships, then shift: a route-changing default is not OK. */
 export const TE_MODE_CHANGES_ROUTE = false;
+/** Whether the mode 'wait' ("Wait for ships, then shift", Words' version b) is offered. False: it is not in the dropdown and a stored 'wait' is
+ *  ignored, until Jordan picks and OKs the words. */
+export const WAIT_MODE_OFFERED = false;
+/** Version a instead: "Ships, then shift" becomes the wait for the ships. The one-line switch; false while Jordan has not picked. */
+export const SHIPS_MODE_WAITS = false;
 export const HUMILITY_MODE_LABEL = 'Humility stops';
 export const HUMILITY_MODE_OPTIONS = {
   none: 'No ships',

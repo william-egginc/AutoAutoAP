@@ -17,7 +17,7 @@
     >
       <option v-for="(label, m) in HUMILITY_MODE_OPTIONS" :key="m" :value="m" :selected="m === humilityMode">{{ label }}</option>
     </select>
-    <p id="myruns-humility-mode-help" class="mt-1 text-small text-slate-600 max-w-prose">{{ HUMILITY_MODE_HELP[humilityMode] }}</p>
+    <p id="myruns-humility-mode-help" class="mt-1 text-small text-slate-600 max-w-prose">{{ HUMILITY_MODE_HELP[humilityMode as keyof typeof HUMILITY_MODE_HELP] }}</p>
   </div>
 </template>
 
