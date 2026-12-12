@@ -8,19 +8,14 @@
  * browser and per site, so the runs an account sent from live or the PC never reached it on beta (18 Oct
  * 2026: the alt's 248 rows, sent from the PC). /all and /mine are read together here.
  *
- * Only reads what the board already shows. The last /all is kept a minute in memory per collector
- * (`rememberAll`, `recentAll`): the board writes it on every load, so Light, run after a visit to My
- * runs or Compare, asks nothing again; the collector's edge caches /all for a minute anyway.
+ * Only reads what the board already shows; the collector's edge caches /all for a minute.
  */
 import { accountKeyOf, type BoardRow } from '@/lib/leaderboardRank';
 import { isMyRun, nameKeys, type LookAlike } from '@/lib/myRuns';
 import { normalizeBoardRows } from '@/lib/boardRowGuard';
 import { thisDevice } from './device';
 
-/** How long a remembered /all stands in for a new read. */
-export const ALL_FRESH_MS = 60_000;
-
-/** How long one board read waits before giving up (My Runs, Compare, Light). */
+/** How long one board read waits before giving up (My Runs, Compare). */
 export const BOARD_TIMEOUT_MS = 10_000;
 
 /** Why a board read failed: `unreachable` (no answer in time, or no connection) or `read` (it answered, with an
