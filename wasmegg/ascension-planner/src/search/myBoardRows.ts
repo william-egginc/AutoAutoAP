@@ -4,9 +4,9 @@
  * `isMyRun` counts as the viewer's (sent with this browser's code, or looking like theirs: one of the
  * account's keys and, from another browser or site, one of its names).
  *
- * Light (components/auto/StrongerCheck.vue) used to read /mine alone. Owner codes are per browser and
- * per site, so the runs an account sent from live or the PC never reached Light's earlier routes on beta
- * (18 Oct 2026: the alt's 248 rows, sent from the PC, while Light ended on 247). Now both read here.
+ * Light (components/auto/StrongerCheck.vue, gone 23 Oct 2026) read /mine alone. Owner codes are per
+ * browser and per site, so the runs an account sent from live or the PC never reached it on beta (18 Oct
+ * 2026: the alt's 248 rows, sent from the PC). /all and /mine are read together here.
  *
  * Only reads what the board already shows. The last /all is kept a minute in memory per collector
  * (`rememberAll`, `recentAll`): the board writes it on every load, so Light, run after a visit to My

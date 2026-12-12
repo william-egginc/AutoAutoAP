@@ -1113,7 +1113,7 @@ const TABS: Tab[] = COMPARE_VIEWS;
  *  snapshot, uncapped, and says so by carrying `builtAt`; only an answer without it is checked. */
 const ALL_CAP = 1000;
 /** How long one /all read waits (search/myBoardRows.ts `withBoardTimeout`): the whole board, a few MB on a slow
- *  phone, so twice Light's 10 s. A collector that never answers used to leave the board on "loading" for good. */
+ *  phone, so twice a /mine read's 10 s (`BOARD_TIMEOUT_MS`). A collector that never answers used to leave the board on "loading" for good. */
 const ALL_TIMEOUT_MS = 20_000;
 /** "Near me" means a best plan that starts within this many TE of the loaded save. */
 const NEAR_TE = 20;
@@ -1278,8 +1278,8 @@ const saveName = computed(() => {
   return own ? (raw?.userName ?? '') : '';
 });
 const sharedName = useSharedName(() => props.playerId ?? '');
-/** What My Runs' look-alike match and its "isn't here?" answer read (search/myBoardRows.ts `lookAlikeFor`,
- *  which Light reads too): every key that is the viewer's -- the save's, the remembered ones, /mine's
+/** What My Runs' look-alike match and its "isn't here?" answer read (search/myBoardRows.ts `lookAlikeFor`):
+ *  every key that is the viewer's -- the save's, the remembered ones, /mine's
  *  rows' -- and the account's names; no look-alikes without a save. */
 const lookAlike = computed(() =>
   lookAlikeFor({
@@ -1851,7 +1851,7 @@ async function load(): Promise<void> {
     }
     allRows.value = rows;
     capped.value = cut;
-    // Light (StrongerCheck.vue) reads the viewer's runs from this for a minute (search/myBoardRows.ts).
+    // Light (StrongerCheck.vue, gone 23 Oct 2026) read the viewer's runs from this; nothing reads it now.
     if (!cut) rememberAll(root.value, rows);
     now.value = Date.now();
     failedKind.value = null;

@@ -1,11 +1,9 @@
 /**
- * Light's earlier routes read the account's board runs as My Runs does (18 Oct 2026, the alt on beta).
+ * The account's board runs, read as My Runs does (18 Oct 2026, the alt on beta; search/myBoardRows.ts).
  *
- * The report: Light said "Your earlier routes: None" and ended on 247 (165 200 223 247), while the alt had a
- * Fast run on the save loaded now reaching 248 (165 200 224 248, about 10 h to spare) and a 161 198 218 248
- * run, both sent from the PC under the account's name. Light read GET /mine only, which answers for this
- * site's code in this browser; those runs carry the PC's code, so they never came back. Now Light reads
- * /all and /mine merged and keeps `isMyRun` rows (search/myBoardRows.ts), the same set My Runs lists.
+ * The report: Light (gone since 23 Oct 2026) read GET /mine only, which answers for this site's code in this
+ * browser, so the alt's 248 runs sent from the PC under the account's name never came back. Now /all and
+ * /mine are merged and kept to `isMyRun` rows, the same set My Runs lists.
  * Made-up rows; no player ID anywhere.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,14 +18,6 @@ import {
   recentAll,
   rememberAll,
 } from './myBoardRows';
-import {
-  boardOrder,
-  earlierFromText,
-  earlierRoutes,
-  onCurrentSave,
-  sourceLabel,
-  type Goal,
-} from './strongerCheck';
 
 const ZONE = 'America/Chicago';
 const GEAR = ['T4L Gusset', 'T4L Necklace', 'T4L Ankh'];
@@ -35,7 +25,6 @@ const KEY = accountKeyOf({ timezone: ZONE, artifacts: GEAR });
 const DEADLINE = 1_815_840_000;
 const HOUR = 3600;
 const TE_NOW = 160;
-const DATE: Goal = { kind: 'date', deadline: DEADLINE };
 /** The PC's code, as /all shows it on a named row (an HMAC tag, not the code). */
 const PC_ACCT = 'abc123def456';
 
@@ -79,12 +68,7 @@ const MINE: BoardRow[] = [{ ...ALL[2], yours: true }];
 const look = (mine: readonly BoardRow[] | null) =>
   lookAlikeFor({ saveKey: KEY, remembered: [], mine, names: ['AltPlayer', ''], viewerTE: TE_NOW });
 
-describe("the rows Light now reads are My Runs' rows", () => {
-  it('/mine alone (before) had only the 247 run', () => {
-    const before = earlierRoutes({ goal: DATE, currentTE: TE_NOW, board: MINE, exclude: [[165, 200, 223, 247]] });
-    expect(before.map(r => r.chain.join(' '))).toEqual(['166 201 223 247']);
-  });
-
+describe("the account's rows are My Runs' rows", () => {
   it('merged and matched: the PC runs come in under the account name and key, the others stay out', () => {
     const rows = myBoardRows(ALL, MINE, look(MINE));
     expect(rows.map(r => r.id).sort()).toEqual(['fast248aaaa', 'mine247aaaa', 'old248aaaa']);
@@ -102,51 +86,6 @@ describe("the rows Light now reads are My Runs' rows", () => {
     const merged = mergeMine(ALL, [...MINE, hidden]);
     expect(merged.filter(r => r.id === 'mine247aaaa')).toHaveLength(1);
     expect(merged.some(r => r.id === 'hidden1aaaa')).toBe(true);
-  });
-});
-
-describe("Light's candidate list and its order", () => {
-  const board = myBoardRows(ALL, MINE, look(MINE));
-  // The instant answer's rows Light prices anyway (here the 247 the report ended on).
-  const exclude = [[165, 200, 223, 247]];
-
-  it("the save loaded now first, then the best by the run's own result; each route once", () => {
-    expect(onCurrentSave(ALL[0], TE_NOW)).toBe(true);
-    expect(onCurrentSave(ALL[1], TE_NOW)).toBe(false);
-    expect(boardOrder(board, DATE, TE_NOW).map(r => r.id)).toEqual(['fast248aaaa', 'mine247aaaa', 'old248aaaa']);
-    const twice = [...board, { ...ALL[0], id: 'copyaaaaaa' }];
-    const r = earlierRoutes({ goal: DATE, currentTE: TE_NOW, board: twice, exclude });
-    expect(r.map(x => [x.source, x.chain.join(' ')])).toEqual([
-      ['board-other', '165 200 224 248'],
-      ['board', '166 201 223 247'],
-      ['board-other', '161 198 218 248'],
-    ]);
-  });
-
-  it('another date is another goal; the cap still holds', () => {
-    const elsewhere = board.map(r => ({ ...r, deadline: DEADLINE + 5 * 86400 }));
-    expect(earlierRoutes({ goal: DATE, currentTE: TE_NOW, board: elsewhere })).toEqual([]);
-    expect(earlierRoutes({ goal: DATE, currentTE: TE_NOW, board, max: 1 }).map(r => r.chain.join(' '))).toEqual([
-      '165 200 224 248',
-    ]);
-  });
-
-  it('says where they came from', () => {
-    const r = earlierRoutes({ goal: DATE, currentTE: TE_NOW, board, exclude });
-    expect(earlierFromText(r)).toBe('from your Leaderboard runs, 2 of them sent from another browser');
-    expect(earlierFromText(r.filter(x => x.source === 'board-other'))).toBe(
-      'from your Leaderboard runs sent from another browser'
-    );
-    expect(
-      earlierFromText([
-        { chain: [1], source: 'board-other' },
-        { chain: [2], source: 'saved-answer' },
-      ])
-    ).toBe('from your Leaderboard run sent from another browser and your saved answer');
-    expect(earlierFromText([])).toBe('');
-    expect(sourceLabel(r[0], t => `T${t}`)).toBe(
-      `your Leaderboard run, sent T${Date.parse('2026-10-17T12:00:00Z')} from another browser`
-    );
   });
 });
 
