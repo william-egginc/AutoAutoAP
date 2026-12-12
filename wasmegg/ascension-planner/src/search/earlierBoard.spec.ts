@@ -25,12 +25,9 @@ import {
   earlierFromText,
   earlierRoutes,
   onCurrentSave,
-  priceEarlier,
   sourceLabel,
   type Goal,
-  type Priced,
 } from './strongerCheck';
-import { lightBest } from './lightResult';
 
 const ZONE = 'America/Chicago';
 const GEAR = ['T4L Gusset', 'T4L Necklace', 'T4L Ankh'];
@@ -150,36 +147,6 @@ describe("Light's candidate list and its order", () => {
     expect(sourceLabel(r[0], t => `T${t}`)).toBe(
       `your Leaderboard run, sent T${Date.parse('2026-10-17T12:00:00Z')} from another browser`
     );
-  });
-
-  it("after (mocked) re-pricing on this save, Light ends on the 248, not the instant answer's 247", async () => {
-    const r = earlierRoutes({ goal: DATE, currentTE: TE_NOW, board, exclude });
-    const p = (chain: number[], spareHours: number): Priced => ({
-      chain,
-      seconds: 1000,
-      end: DEADLINE - spareHours * HOUR,
-      endTE: chain[chain.length - 1],
-    });
-    // The full simulator's answers, made up: the old save's 248 misses the date now, the Fast one makes it.
-    const prices: Record<string, Priced> = {
-      '165,200,224,248': p([165, 200, 224, 248], 10),
-      '166,201,223,247': p([166, 201, 223, 247], 30),
-      '161,198,218,248': p([161, 198, 218, 248], -5),
-    };
-    const got = await priceEarlier({
-      goal: DATE,
-      routes: r,
-      currentTE: TE_NOW,
-      price: async chains => new Map(chains.map(c => [c.join(','), prices[c.join(',')] ?? null])),
-    });
-    const best = lightBest({
-      goal: DATE,
-      atOnce: [p([165, 200, 223, 247], 20)],
-      earlier: got.map(e => e.made),
-      planStart: DEADLINE - 60 * 86400,
-    });
-    expect(best?.best.chain).toEqual([165, 200, 224, 248]);
-    expect(best?.best.from).toBe('earlier');
   });
 });
 

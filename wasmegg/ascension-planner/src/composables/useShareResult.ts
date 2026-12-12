@@ -26,7 +26,6 @@ import { useShareConsent } from './useShareConsent';
 import { useShareExtras } from './useShareExtras';
 import type { useChainSearchStore } from '@/stores/chainSearch';
 import type { DeadlineRoute } from '@/search/deadline';
-import type { LightResult } from '@/search/lightResult';
 
 type Store = ReturnType<typeof useChainSearchStore>;
 
@@ -422,5 +421,3 @@ export function useByDateShare(
     claim,
   };
 }
-
-/** The parts of the chain search store Light's send reads (stores/chainSearch.ts). */
