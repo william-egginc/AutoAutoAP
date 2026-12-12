@@ -7,7 +7,7 @@
  */
 import { computed, ref } from 'vue';
 
-import { HUMILITY_MODE_DRAFT, TE_MODE_CHANGES_ROUTE, TE_MODE_OFFERED } from './sendShipsWords';
+import { HUMILITY_MODE_DRAFT, SHIPS_MODE_WAITS, TE_MODE_CHANGES_ROUTE, TE_MODE_OFFERED, WAIT_MODE_OFFERED } from './sendShipsWords';
 
 export const SEND_SHIPS_KEY = 'aap.sendShips';
 
@@ -18,14 +18,15 @@ export const SEND_SHIPS_KEY = 'aap.sendShips';
  * card, the pass-through visit planned to the next Humility TE) while mode 3 is the interim, so nobody's card changes under them;
  * 'ships' if mode 3 is hidden (TE_MODE_OFFERED) or once it changes the route (TE_MODE_CHANGES_ROUTE): a route-changing default is not OK.
  */
-export type HumilityMode = 'none' | 'ships' | 'te';
+export type HumilityMode = 'none' | 'ships' | 'te' | 'wait';
 export const HUMILITY_MODE_KEY = 'aap.humilityMode';
-const isMode = (m: unknown): m is HumilityMode => m === 'none' || m === 'ships' || m === 'te';
+/** 'wait' (wait for the ships, then shift) is a mode only once it is offered (WAIT_MODE_OFFERED); until then a stored one is ignored. */
+const isMode = (m: unknown, waitOffered = false): m is HumilityMode => m === 'none' || m === 'ships' || m === 'te' || (waitOffered && m === 'wait');
 
 /** The mode from what this browser remembers: pure. */
-export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean; teChangesRoute: boolean }): HumilityMode {
-  if (o.tickOff && (o.draft || !isMode(o.mode))) return 'none';
-  if (!o.draft && isMode(o.mode)) return o.mode;
+export function humilityModeFrom(o: { mode: unknown; tickOff: boolean; draft: boolean; teOffered: boolean; teChangesRoute: boolean; waitOffered?: boolean }): HumilityMode {
+  if (o.tickOff && (o.draft || !isMode(o.mode, o.waitOffered))) return 'none';
+  if (!o.draft && isMode(o.mode, o.waitOffered)) return o.mode;
   // An absent key or tick on keeps today's stay card ('te') while mode 3 is the interim (it changes the rockets card only). A mode that
   // changes the ROUTE is never the default (Jordan, via the orchestrator, 9 Dec 2026): once it does, an absent key is 'ships'.
   return o.teOffered && !o.teChangesRoute ? 'te' : 'ships';
@@ -44,7 +45,7 @@ function readStored(key: string): string | null {
 }
 const readTickOff = (): boolean => readStored(SEND_SHIPS_KEY) === '0';
 const readMode = (): HumilityMode =>
-  humilityModeFrom({ mode: readStored(HUMILITY_MODE_KEY), tickOff: readTickOff(), draft: HUMILITY_MODE_DRAFT, teOffered: TE_MODE_OFFERED, teChangesRoute: TE_MODE_CHANGES_ROUTE });
+  humilityModeFrom({ mode: readStored(HUMILITY_MODE_KEY), tickOff: readTickOff(), draft: HUMILITY_MODE_DRAFT, teOffered: TE_MODE_OFFERED, teChangesRoute: TE_MODE_CHANGES_ROUTE, waitOffered: WAIT_MODE_OFFERED });
 
 /** On unless this browser remembers off; storage that is blocked or throws reads as on. */
 export function readSendShips(): boolean {
@@ -61,6 +62,12 @@ export const passThroughCardOn = computed(() => stayCardOfMode(humilityMode.valu
 export const humilityStayOf = (m: HumilityMode, changesRoute: boolean): boolean => changesRoute && m === 'te';
 /** The stores pass it into the search inputs and every key (stores/chainSearch.ts `humilityStay`); search/, auto/ and the workers never import this. */
 export const humilityStayOn = computed(() => humilityStayOf(humilityMode.value, TE_MODE_CHANGES_ROUTE));
+
+/** The wait for the ships (SearchInputs.humilityStayForSeconds / humilityShipsBackAt; lib/humilityShipsWire.ts): mode 'wait' once it is offered, or 'ships'
+ *  under version a (SHIPS_MODE_WAITS). Never 'te': "Next TE, then leave" is the next-TE stay only. Pure. */
+export const humilityShipsOf = (m: HumilityMode, waitOffered: boolean, shipsWaits: boolean): boolean => (m === 'wait' && waitOffered) || (m === 'ships' && shipsWaits);
+/** The store passes it into the search inputs and every key (stores/chainSearch.ts `humilityShips`); search/, auto/ and the workers never import this. */
+export const humilityShipsOn = computed(() => humilityShipsOf(humilityMode.value, WAIT_MODE_OFFERED, SHIPS_MODE_WAITS));
 
 export function setSendShips(on: boolean): void {
   try {

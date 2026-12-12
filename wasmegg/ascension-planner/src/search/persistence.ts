@@ -212,6 +212,10 @@ export function fingerprintRun(args: {
   siloTrick?: boolean;
   /** humility-stay (SearchInputs.humilityStay, 11 Dec 2026): appended only when on, so every fingerprint written before still matches. */
   humilityStay?: boolean;
+  /** humility-stay, ships (SearchInputs.humilityStayForSeconds): `hships:<seconds>`, only when set. */
+  humilityStayForSeconds?: number;
+  /** humility-stay, ships already out (SearchInputs.humilityShipsBackAt): `hback:<unix seconds>`, only when set. */
+  humilityShipsBackAt?: number;
 }): string {
   const parts = [
     args.playerId,
@@ -232,6 +236,8 @@ export function fingerprintRun(args: {
   if (args.noPrestige?.length) parts.push('np:' + args.noPrestige.map(w => `${w.from}-${w.to}`).join(','));
   if (args.siloTrick) parts.push('trick');
   if (args.humilityStay) parts.push('humility');
+  if (args.humilityStayForSeconds != null) parts.push(`hships:${args.humilityStayForSeconds}`);
+  if (args.humilityShipsBackAt != null) parts.push(`hback:${args.humilityShipsBackAt}`);
   // The simulator (sim3, 3 Nov 2026): a checkpoint priced by an older one does not resume as current.
   parts.push(`sim:${SIM_VERSION}`);
   return parts.join('|');
@@ -295,6 +301,10 @@ export interface FingerprintSettings {
   siloTrick: boolean;
   /** Present (true) only when the fingerprint has the humility-stay part. */
   humilityStay?: true;
+  /** Present only when the fingerprint has the ships-stay part. */
+  humilityStayForSeconds?: number;
+  /** Present only when the fingerprint has the ships-out part. */
+  humilityShipsBackAt?: number;
 }
 
 /**
@@ -330,6 +340,12 @@ export function fingerprintSettings(fp: string): FingerprintSettings | null {
       out.siloTrick = true;
     } else if (part === 'humility') {
       out.humilityStay = true;
+    } else if (part.startsWith('hships:')) {
+      const n = Number(part.slice(7));
+      if (Number.isFinite(n)) out.humilityStayForSeconds = n;
+    } else if (part.startsWith('hback:')) {
+      const n = Number(part.slice(6));
+      if (Number.isFinite(n)) out.humilityShipsBackAt = n;
     } else if (part.startsWith('sim:')) {
       continue;
     } else if (part.startsWith('np:')) {
@@ -394,7 +410,7 @@ function tailChanges(a: string[], b: string[]): string[] {
   const isNp = (p: string) => p.startsWith('np:');
   const isSim = (p: string) => p.startsWith('sim:');
   const isTrick = (p: string) => p === 'trick';
-  const isHumility = (p: string) => p === 'humility';
+  const isHumility = (p: string) => p === 'humility' || p.startsWith('hships:') || p.startsWith('hback:');
   const isAvail = (p: string) => !isOff(p) && !isMs(p) && !isNp(p) && !isSim(p) && !isTrick(p) && !isHumility(p);
   if (tail(a, isAvail) !== tail(b, isAvail)) out.push('the availability schedule changed');
   if (tail(a, isMs) !== tail(b, isMs)) out.push('the TE milestones changed');

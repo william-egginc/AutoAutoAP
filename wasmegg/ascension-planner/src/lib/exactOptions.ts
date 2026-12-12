@@ -36,6 +36,10 @@ export function instantExactKey(o: {
   siloTrick?: boolean;
   /** humility-stay (SearchInputs.humilityStay): the simulator reads it, the instant answer does not. Only when on. */
   humilityStay?: boolean;
+  /** humility-stay, ships (SearchInputs.humilityStayForSeconds): only when set. */
+  humilityStayForSeconds?: number;
+  /** humility-stay, ships already out (SearchInputs.humilityShipsBackAt): only when set. */
+  humilityShipsBackAt?: number;
 }): string {
   const wins = (ws: readonly { from: number; to: number }[] | null | undefined) => (ws ?? []).map(w => `${w.from}-${w.to}`).join(',');
   const alt = o.alt?.length && o.alt.join('>') !== o.chain.join('>') ? o.alt.join('>') : null;
@@ -53,6 +57,8 @@ export function instantExactKey(o: {
     ...(wins(o.noPrestige) ? [`np ${wins(o.noPrestige)}`] : []),
     ...(o.siloTrick ? ['silo'] : []),
     ...(o.humilityStay ? ['humility'] : []),
+    ...(o.humilityStayForSeconds != null ? [`hships ${o.humilityStayForSeconds}`] : []),
+    ...(o.humilityShipsBackAt != null ? [`hback ${o.humilityShipsBackAt}`] : []),
   ].join('|');
 }
 

@@ -313,6 +313,7 @@ export function pricingSetupFromStores(): string {
     target: store.finalTE,
     siloTrick: !!store.siloTrick,
     humilityStay: store.humilityStay,
+    ...store.humilityShips,
   });
 }
 
@@ -346,6 +347,7 @@ export function instantKeyFromStores(deadline: number | null, finalTE: number): 
       siloTrick: store.siloTrick,
       holdShifts: !!store.deferShifts,
       humilityStay: store.humilityStay,
+    ...store.humilityShips,
     });
   } catch {
     return null;
@@ -1522,6 +1524,7 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
         deferShifts: !!store.deferShifts,
         siloTrick: !!store.siloTrick,
         humilityStay: store.humilityStay,
+    ...store.humilityShips,
         zone: zone.value,
         farm: farmKey,
       });

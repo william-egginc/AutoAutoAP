@@ -72,11 +72,11 @@ describe('the page hands it to every key and to the search inputs', () => {
 describe('while the mode is "te" the instant answer is off (the tables model the route without a stay): the page works the route out exactly', () => {
   const instant = read('components/auto/InstantRoute.vue');
   it('run() drops any answer and works nothing out while the input is on, as when already at the target', () => {
-    expect(instant).toMatch(/async function run\([^)]*\): Promise<void> \{[\s\S]*?if \(store\.humilityStay\) \{[\s\S]*?result\.value = null;[\s\S]*?status\.value = 'idle';\s*return;\s*\}/);
+    expect(instant).toMatch(/async function run\([^)]*\): Promise<void> \{[\s\S]*?if \(store\.humilityStay(?: \|\| store\.humilityShipsOn)?\) \{[\s\S]*?result\.value = null;[\s\S]*?status\.value = 'idle';\s*return;\s*\}/);
   });
   it('the card says why, in the approved line (HUMILITY_MODE_INSTANT_OFF), with no button to work it out', () => {
     expect(instant).toMatch(/HUMILITY_MODE_INSTANT_OFF/);
-    expect(instant).toMatch(/const idle = computed\(\(\) =>\s*store\.humilityStay\s*\? \{ text: HUMILITY_MODE_INSTANT_OFF, spin: false, button: false \}/);
+    expect(instant).toMatch(/const idle = computed\(\(\) =>\s*store\.humilityStay(?: \|\| store\.humilityShipsOn)?\s*\? \{ text: HUMILITY_MODE_INSTANT_OFF, spin: false, button: false \}/);
   });
 });
 

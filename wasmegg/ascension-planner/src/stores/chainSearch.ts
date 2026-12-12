@@ -13,7 +13,9 @@
  * a worker never has — the same split researchCalc.worker.ts documents. Everything the simulation
  * itself calls is already Pinia-free.
  */
-import { humilityStayOn } from '@/lib/sendShipsSetting';
+import { humilityShipsOn, humilityStayOn } from '@/lib/sendShipsSetting';
+import { shipsKeyParts, shipsStayInputs } from '@/lib/humilityShipsWire';
+import { useHumilityMissionsStore } from './humilityMissions';
 import { farmAgeOf } from '@/lib/farmFacts';
 import { plainError } from '@/lib/plainError';
 import { TARGET_TE_WORDS } from '@/lib/targetTeWords';
@@ -829,6 +831,20 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   /** "Next TE, then leave" as a search input (lib/sendShipsSetting.ts `humilityStayOn`: the mode 'te' once Jordan OKs its words). From this browser's
    *  setting, not Setup's remembered set, so it is in the keys below only when on and every key with it off is what it was. */
   const humilityStay = computed(() => humilityStayOn.value);
+  /** humility-stay, ships (lib/humilityShipsWire.ts): the wait for the ships, as the two inputs it fills; `{}` unless the wait mode
+   *  is on (lib/sendShipsSetting.ts `humilityShipsOn`: 'wait', hidden until Jordan picks; not "Next TE, then leave"), so every key with it off is what it was. The launch plan is the loaded humility missions file's first visit; the ships
+   *  already out come from the save. */
+  const humilityShips = computed(() => {
+    if (!humilityShipsOn.value) return {};
+    const ctx = getSimulationContext();
+    return shipsStayInputs({
+      on: true,
+      file: useHumilityMissionsStore().file,
+      ftlLevel: (ctx.epicResearchLevels as Record<string, number> | undefined)?.afx_mission_time ?? 0,
+      backup: ctx.rawBackup as never,
+      planStart: planStart.value,
+    });
+  });
 
   const availabilityLabel = computed(() => describeAvailability(availability.value));
 
@@ -2107,6 +2123,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       held,
       inputs.siloTrick ? 'silo' : '',
       inputs.humilityStay ? 'humility' : '',
+      inputs.humilityStayForSeconds ?? '',
+      inputs.humilityShipsBackAt ?? '',
     ].join('|');
     if (buildUpTailsMemo?.key === key) return buildUpTailsMemo.tails;
     const tails = (async (): Promise<BuildUpTailsResult> => {
@@ -3426,6 +3444,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
       humilityStay: humilityStay.value,
+      ...humilityShips.value,
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     });
@@ -3728,6 +3747,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
       ...(humilityStay.value ? { humilityStay: true } : {}),
+      ...humilityShips.value,
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     };
@@ -4836,6 +4856,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       // run's settings: read live, as before.
       ...(used.siloTrick ? ['trick'] : []),
       ...(humilityStay.value ? ['humility'] : []),
+      ...shipsKeyParts(humilityShips.value),
       // What makes it a different ROW on the board even with the same answer: a different space or
       // sweep, or a partial run versus the finished one.
       sp ? JSON.stringify([sp.mode, sp.bands ?? sp.range, sp.minGap]) : 'staged',
@@ -10487,6 +10508,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       deferShifts: deferShifts.value,
       siloTrick: siloTrick.value,
       humilityStay: humilityStay.value,
+      ...humilityShips.value,
       timeOff: timeOffWindows(timeOff.value, planTimezone()),
       noPrestige: timeOffWindows(noPrestige.value, planTimezone()),
     })
@@ -10650,6 +10672,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     deferShifts,
     siloTrick,
     humilityStay,
+    humilityShips,
+    humilityShipsOn,
     planStartUsed,
     resultsPlanStart,
     scheduleIsEmpty,

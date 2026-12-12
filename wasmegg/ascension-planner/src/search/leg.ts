@@ -517,7 +517,27 @@ function keptActions(actions: Action[]): Action[] {
 /** humility-stay (SearchInputs.humilityStay): the C3 params `runAscensionFromC3Variant` takes, or undefined when off, so a
  *  run with it off calls exactly as before. */
 function stayParams(inputs: SearchInputs): C3Params | undefined {
+  const ships = shipsSeconds(inputs);
+  const back = shipsBackAt(inputs);
+  if (ships !== undefined || back !== undefined)
+    return {
+      ...(inputs.humilityStay ? { humilityStay: true } : {}),
+      ...(ships !== undefined ? { humilityStayForSeconds: ships } : {}),
+      ...(back !== undefined ? { humilityShipsBackAt: back } : {}),
+    };
   return inputs.humilityStay ? { humilityStay: true } : undefined;
+}
+
+/** humility-stay, ships (SearchInputs.humilityShipsBackAt): unix seconds when set (finite), else undefined. */
+function shipsBackAt(inputs: SearchInputs): number | undefined {
+  const x = inputs.humilityShipsBackAt;
+  return typeof x === 'number' && Number.isFinite(x) ? x : undefined;
+}
+
+/** humility-stay, ships (SearchInputs.humilityStayForSeconds): the seconds when set (a finite number above 0), else undefined. */
+function shipsSeconds(inputs: SearchInputs): number | undefined {
+  const x = inputs.humilityStayForSeconds;
+  return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : undefined;
 }
 
 /** Everything the build reads: the start state, the context (its save by identity, the rest by value,
@@ -540,6 +560,8 @@ function legBuildKey(inputs: SearchInputs, baseState: EngineState, ctx: Simulati
     ...(inputs.siloTrick ? { t: true } : {}),
     // humility-stay: only when on, so the keys with it off are what they were (cached legs with it on and off never mix).
     ...(inputs.humilityStay ? { h: true } : {}),
+    ...(shipsSeconds(inputs) !== undefined ? { hs: shipsSeconds(inputs) } : {}),
+    ...(shipsBackAt(inputs) !== undefined ? { hb: shipsBackAt(inputs) } : {}),
   });
   return `${id}|${startTE}|${hours}|${context}|${JSON.stringify(baseState)}`;
 }
@@ -744,7 +766,7 @@ function buildContinueVariant(
   const ctx = legContext(inputs, startTime);
   const elrNow = computeSnapshot(state, ctx, { skipGrowth: true }).elr;
   if (!(elrNow > 0)) return null;
-  return runContinueCurrent(state, ctx, startTime, elrNow, targetTE, `asc_${idx}_continue`, endOverride, !!inputs.humilityStay);
+  return runContinueCurrent(state, ctx, startTime, elrNow, targetTE, `asc_${idx}_continue`, endOverride, !!inputs.humilityStay, shipsSeconds(inputs), shipsBackAt(inputs));
 }
 
 /**

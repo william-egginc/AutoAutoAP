@@ -1,7 +1,7 @@
 import { type Action, generateActionId } from '@/types/actions/meta';
 import { computeSnapshot } from 'lib/planners/engine/compute';
 import { catchUpSeconds } from '@/lib/saveAge';
-import { countTEThresholdsPassed, getThresholdForTE } from '@/lib/truthEggs';
+import { countTEThresholdsPassed, getThresholdForTE, TE_BREAKPOINTS } from '@/lib/truthEggs';
 import { timeToEarnTE } from './te-thresholds';
 import { computeShiftCosts } from './se-tracker';
 import { eggOfShift, holdForPlayer } from './hold';
@@ -733,7 +733,12 @@ export function runAscension(
       // peak delivery rate, so H1 does K3's build-phase wait on Humility rather than shifting to
       // Kindness first. K3 then becomes a plain TE wait like C4, and H2 drops out (Humility is done).
       const h1Shift = h1.actions.find(a => a.type === 'shift');
-      if (c3Params?.humilityStay && h1Shift?.type === 'shift') {
+      const shipsSeconds = shipsWaitAt(
+        c3Params?.humilityStayForSeconds,
+        c3Params?.humilityShipsBackAt,
+        startTime + totalElapsedSeconds + h1.elapsedSeconds
+      );
+      if ((c3Params?.humilityStay || shipsSeconds) && h1Shift?.type === 'shift') {
         // AAAP (humility-stay): stay on Humility for ITS NEXT TE only, then carry on with the usual route, build included. K3 still waits
         // out whatever is left of the build phase on Kindness. Humility is locked (so H2 drops out) only when its share of the goal is at
         // most this one TE, see below; the later distributions see Humility's TE in the egg counts either way. Skipped when the goal is
@@ -757,8 +762,20 @@ export function runAscension(
             ? distributeTargetTE(h1.endState.eggsDelivered, targetTE, lockedEggs).humility
             : solveTEDistributionForDeadline(passedTEs, h1.endState.eggsDelivered, peak, Math.max(0, (targetEndTime ?? 0) - (startTime + at)), lockedEggs).targets
                 .humility;
-          if (share <= humilityPassed + 1) lockedEggs.push('humility');
-          const stay = runTEWaitShift(h1.endState, context, 'humility', humilityPassed + 1, peak, left);
+          // AAAP (humility-stay, ships): the farm waits on Humility until the ships are back (the seconds from its arrival), or
+          // until the goal would be met on Humility alone, whichever is first; then Humility is locked only if that met its share.
+          const stay = shipsSeconds
+            ? runTEWaitShift(
+                h1.endState,
+                context,
+                'humility',
+                Math.min(TE_CAP, humilityPassed + (targetTE ? targetTE - passedNow : TE_CAP)),
+                peak,
+                Math.min(left, shipsSeconds)
+              )
+            : runTEWaitShift(h1.endState, context, 'humility', humilityPassed + 1, peak, left);
+          const humilityAfter = shipsSeconds ? countTEThresholdsPassed(stay.endState.eggsDelivered['humility'] || 0) : humilityPassed + 1;
+          if (share <= humilityAfter) lockedEggs.push('humility');
           h1Shift.payload.peakELR = peak;
           result = {
             actions: [...h1.actions, ...stay.actions],
@@ -924,6 +941,26 @@ export function runAscensionFromC3Variant(
   );
 }
 
+/** AAAP (humility-stay, ships): the most TE an egg can have. */
+const TE_CAP = TE_BREAKPOINTS.length;
+
+/** AAAP (humility-stay, ships): the launch plan's seconds when set (a finite number above 0), else undefined. */
+function shipsStaySeconds(x: number | undefined): number | undefined {
+  return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : undefined;
+}
+
+/** AAAP (humility-stay, ships): whether the ships stay is asked for at all (a launch plan, or ships already out). */
+function shipsSet(forSeconds: number | undefined, backAt: number | undefined): boolean {
+  return shipsStaySeconds(forSeconds) !== undefined || (typeof backAt === 'number' && Number.isFinite(backAt));
+}
+
+/** AAAP (humility-stay, ships): the wait on Humility for an arrival at `arrivedAt` (unix seconds): the longer of the launch plan's
+ *  seconds (from arrival) and the time until the ships already out are back. Undefined when that is at or below 0 (no ships wait). */
+function shipsWaitAt(forSeconds: number | undefined, backAt: number | undefined, arrivedAt: number): number | undefined {
+  const out = typeof backAt === 'number' && Number.isFinite(backAt) ? backAt - arrivedAt : 0;
+  return shipsStaySeconds(Math.max(shipsStaySeconds(forSeconds) ?? 0, out));
+}
+
 /**
  * Simulates continuing the current ascension without any purchases or build phase.
  * Only shifts between eggs and waits for TE at the player's current ELR.
@@ -953,8 +990,18 @@ export function runContinueCurrent(
   targetEndTime?: number,
   /** AAAP (humility-stay): Humility gets one TE more than it has passed (unless the goal is already met); the player's own egg is
    *  visited first, so a save on Humility stays there for that TE, then goes on. */
-  humilityStay?: boolean
+  humilityStay?: boolean,
+  /** AAAP (humility-stay, ships): the Humility visit sends the ships and waits on Humility this many seconds from its arrival
+   *  (until they are back), then the route goes on. Set (a finite number above 0), it takes the place of `humilityStay`'s
+   *  next-TE stay; absent, everything is as it was. */
+  humilityStayForSeconds?: number,
+  /** AAAP (humility-stay, ships): when the last ship already out is back, unix seconds. The Humility visit waits until then,
+   *  counted from its arrival (a save on Humility: from the start); the stay is the longer of this and `humilityStayForSeconds`.
+   *  Back by the arrival: no ships-out wait. Absent: as it was. */
+  humilityShipsBackAt?: number
 ): { actions: Action[]; summary: AscensionSummary } {
+  const shipsOn = shipsSet(humilityStayForSeconds, humilityShipsBackAt);
+  const anyStay = !!humilityStay || shipsOn;
   const actualStartState: EngineState = JSON.parse(JSON.stringify(startState));
 
   // Catch-up: add eggs laid since the farm's last sync (lastStepTime) up to the plan
@@ -996,7 +1043,7 @@ export function runContinueCurrent(
   // comment for why).
   const hasDeadline = !targetTE && targetEndTime !== undefined;
   const targets = targetTE
-    ? distributeTargetTE(currentState.eggsDelivered, targetTE, [], humilityStay ? { humility: 1 } : undefined)
+    ? distributeTargetTE(currentState.eggsDelivered, targetTE, [], anyStay ? { humility: 1 } : undefined)
     : hasDeadline
       ? solveTEDistributionForDeadline(
           currentTEs, currentState.eggsDelivered, currentELR, Math.max(0, targetEndTime! - startTime)
@@ -1027,14 +1074,20 @@ export function runContinueCurrent(
   // the rest of the route goes on in the usual order. Where Humility's share of the goal is more than that one TE it is not
   // done: it goes back into the order for the rest of its share (H2's part). Skipped when the goal is already met; under a
   // deadline the stay is clipped to the time left. Off: the list and the loop are exactly what they were.
-  if (humilityStay) {
+  // Ships, by a deadline: the visit is made even where the deadline's share gives Humility nothing (the ships go out); the stay
+  // is clipped to the time left, and so is every visit after it.
+  if (shipsOn && hasDeadline && !eggsToVisit.includes('humility') && currentTEs.humility < TE_CAP) {
+    targets.humility = currentTEs.humility + 1;
+    eggsToVisit.push('humility');
+  }
+  if (anyStay) {
     const at = eggsToVisit.indexOf('humility');
     if (at > 0) {
       eggsToVisit.splice(at, 1);
       eggsToVisit.splice(eggsToVisit[0] === currentState.currentEgg ? 1 : 0, 0, 'humility');
     }
   }
-  let humilityStayed = !humilityStay;
+  let humilityStayed = !anyStay;
   while (eggsToVisit.length) {
     const egg = eggsToVisit.shift()!;
     {
@@ -1051,7 +1104,28 @@ export function runContinueCurrent(
       const passed = (e: VirtueEgg) => countTEThresholdsPassed(currentState.eggsDelivered[e] || 0);
       const passedNow = allEggs.reduce((n, e) => n + passed(e), 0);
       const next = passed('humility') + 1;
-      if ((!targetTE || passedNow < targetTE) && next < targets.humility) {
+      const ships = shipsOn ? shipsWaitAt(humilityStayForSeconds, humilityShipsBackAt, startTime + totalElapsedSeconds) : undefined;
+      if (ships !== undefined && (!targetTE || passedNow < targetTE)) {
+        // AAAP (humility-stay, ships): wait on Humility until the ships are back, or until the goal would be met on Humility
+        // alone, whichever is first; by a deadline, no later than it. Then the rest of the goal is shared again from where the
+        // eggs are (the eggs already visited keep what they have), and the route goes on in the usual order.
+        const left = hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity;
+        const upTo = Math.min(TE_CAP, passed('humility') + (targetTE ? targetTE - passedNow : TE_CAP));
+        const stay = runTEWaitShift(currentState, context, 'humility', upTo, currentELR, Math.min(left, ships));
+        currentActions.push(...stay.actions);
+        currentState = stay.endState;
+        totalElapsedSeconds += stay.elapsedSeconds;
+        if (targetTE) {
+          const done = allEggs.filter(e => e !== 'humility' && !eggsToVisit.includes(e));
+          Object.assign(targets, distributeTargetTE(currentState.eggsDelivered, targetTE, done));
+        }
+        if (targets.humility > passed('humility') && !eggsToVisit.includes('humility')) eggsToVisit.push('humility');
+        for (let i = eggsToVisit.length - 1; i >= 0; i--) if (!(targets[eggsToVisit[i]] > passed(eggsToVisit[i]))) eggsToVisit.splice(i, 1);
+        const need = (e: VirtueEgg) => targets[e] - passed(e);
+        eggsToVisit.sort((a, b) => need(a) - need(b));
+        continue;
+      }
+      if (humilityStay && ships === undefined && (!targetTE || passedNow < targetTE) && next < targets.humility) {
         const left = hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity;
         const stay = runTEWaitShift(currentState, context, 'humility', next, currentELR, left);
         currentActions.push(...stay.actions);
@@ -1067,7 +1141,15 @@ export function runContinueCurrent(
       }
       // A share of one TE or less: the stay is the whole visit (below, to its target, which is passed + 1). Humility is done.
     }
-    const result = runTEWaitShift(currentState, context, egg, targets[egg], currentELR);
+    const result = runTEWaitShift(
+      currentState,
+      context,
+      egg,
+      targets[egg],
+      currentELR,
+      // Ships by a deadline only: the stay took time the deadline's shares did not plan, so no visit runs past it. Else Infinity, the default.
+      shipsOn && hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity
+    );
 
     currentActions.push(...result.actions);
     currentState = result.endState;

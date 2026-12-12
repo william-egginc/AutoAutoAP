@@ -2213,7 +2213,7 @@ async function run(force = false, goAhead = false): Promise<void> {
   }
   // "Next TE, then leave" (SearchInputs.humilityStay): the instant answers' tables model the route without a stay, so there is none while it is on;
   // the page's exact search answers it (lib/sendShipsWords.ts HUMILITY_MODE_INSTANT_OFF says so on the card). Dropped as at the target.
-  if (store.humilityStay) {
+  if (store.humilityStay || store.humilityShipsOn) {
     ++runs;
     ++bracketRuns;
     result.value = null;
@@ -3780,7 +3780,7 @@ watch(result, () => {
 const saveWaitText = computed(() => startWaitText(store.startWait));
 /** The card's line when it would otherwise show nothing (search/instantDeferral.ts `idleLine`). */
 const idle = computed(() =>
-  store.humilityStay
+  store.humilityStay || store.humilityShipsOn
     ? { text: HUMILITY_MODE_INSTANT_OFF, spin: false, button: false }
     : idleLine({ due: runDue.value || tablesWait.value, setupLoaded: store.setupLoaded, te: Math.floor(store.currentTE) })
 );

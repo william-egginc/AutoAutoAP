@@ -227,6 +227,10 @@ export function pricingSetupKey(o: {
   siloTrick?: boolean;
   /** humility-stay (SearchInputs.humilityStay): the simulation reads it (search/leg.ts). A part only when on. */
   humilityStay?: boolean;
+  /** humility-stay, ships (SearchInputs.humilityStayForSeconds): a part only when set. */
+  humilityStayForSeconds?: number;
+  /** humility-stay, ships already out (SearchInputs.humilityShipsBackAt): only when set. */
+  humilityShipsBackAt?: number;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -240,6 +244,8 @@ export function pricingSetupKey(o: {
     resultCode(),
     ...(o.siloTrick ? ['silo'] : []),
     ...(o.humilityStay ? ['humility'] : []),
+    ...(o.humilityStayForSeconds != null ? [`hships ${o.humilityStayForSeconds}`] : []),
+    ...(o.humilityShipsBackAt != null ? [`hback ${o.humilityShipsBackAt}`] : []),
   ]);
 }
 

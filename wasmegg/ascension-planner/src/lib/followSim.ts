@@ -103,6 +103,10 @@ export function simSetupKey(o: {
    *  result simulated on a farm read mid-load is never kept under the save's key, and a record kept on another farm is
    *  not found. */
   farm?: string;
+  /** humility-stay, ships (SearchInputs.humilityStayForSeconds): a part only when set. */
+  humilityStayForSeconds?: number;
+  /** humility-stay, ships already out (SearchInputs.humilityShipsBackAt): only when set. */
+  humilityShipsBackAt?: number;
 }): string {
   const list = (x: unknown) => (Array.isArray(x) ? x : []);
   return JSON.stringify([
@@ -117,6 +121,8 @@ export function simSetupKey(o: {
     o.zone ?? null,
     ...(o.humilityStay ? ['humility'] : []),
     ...(o.farm ? [o.farm] : []),
+    ...(o.humilityStayForSeconds != null ? [`hships ${o.humilityStayForSeconds}`] : []),
+    ...(o.humilityShipsBackAt != null ? [`hback ${o.humilityShipsBackAt}`] : []),
   ]);
 }
 
