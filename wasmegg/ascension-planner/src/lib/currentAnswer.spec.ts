@@ -223,11 +223,7 @@ describe('Right now and the Fastest tile name the same plan (beta, 16 Oct)', () 
 });
 
 describe('the setup is recorded where answers are kept', () => {
-  it('check history entries keep it (entries from before 23 Oct 2026); the instant snapshot meta writes it', async () => {
-    const { entryFromRecord } = await import('@/search/checkHistory');
-    const rec = { mode: 'fastest', target: 490, currentTE: 191, instant: { chain: [490], end: 1 }, exact: null } as never;
-    expect(entryFromRecord(rec, 's', 1, false, MINE).setup).toEqual(MINE);
-    expect(entryFromRecord(rec, 's', 1).setup).toBeUndefined();
+  it('the instant snapshot meta writes it (check history entries kept it until 23 Oct 2026, and are only read now)', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const src = fs.readFileSync(path.resolve(__dirname, '../components/auto/InstantRoute.vue'), 'utf8');
