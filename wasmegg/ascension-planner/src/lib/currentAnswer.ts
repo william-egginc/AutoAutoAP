@@ -215,7 +215,7 @@ export function pickAnswer<T extends Rankable>(list: readonly T[], goal: 'fastes
 export interface CardCandidate {
   plan: NowPlan;
   /** Which goal it is for (its place in My Runs' goal list): candidates of one goal are ranked together; across
-   *  goals the place is only the last tie-break (`pickCardPlan`). */
+   *  goals the place is only the last tie-break (lib/planGoals.ts `defaultGoalKey`). */
   goalIndex: number;
   /** lib/planGoals.ts's key for the goal ('fastest-490', 'eggday-2027', 'date-<unix>'), when known. */
   goalKey?: string;
@@ -311,23 +311,4 @@ export function pickGoalPlan(all: readonly CardCandidate[], loadedSave: number, 
     lead.plan.goal
   );
   return { candidate: lead, state, secondary: secondary && secondary.c !== lead ? secondary.c : null };
-}
-
-/**
- * Right now's default plan over every goal: each goal's lead by the same rule as the tiles (`pickGoalPlan`), then
- * the goals by the save tier and the setup of their lead (as before), then the goal the player checked LAST
- * (the newest calculated time of its plans), then the goal order. The fixed order Fastest 490 > own target > Egg
- * Day is now only the last tie-break. My Runs lets the player pick another goal (lib/planGoals.ts).
- */
-export function pickCardPlan(list: readonly CardCandidate[], loadedSave: number): CardPick | null {
-  if (!list.length) return null;
-  const groups = new Map<number, CardCandidate[]>();
-  for (const c of list) groups.set(c.goalIndex, [...(groups.get(c.goalIndex) ?? []), c]);
-  const goals = [...groups.entries()].flatMap(([order, g]) => {
-    const pick = pickGoalPlan(g, loadedSave);
-    return pick ? [{ pick, o: { tier: cardTier(pick.candidate, loadedSave), lastAt: newestPlanAt(g, loadedSave), order } }] : [];
-  });
-  if (!goals.length) return null;
-  goals.sort((a, b) => compareGoals(a.o, b.o));
-  return goals[0].pick;
 }

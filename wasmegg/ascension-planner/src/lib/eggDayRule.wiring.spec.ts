@@ -28,12 +28,11 @@ function allSources(dir = SRC): string[] {
 }
 
 describe('the picks', () => {
-  it('Right now: pickGoalPlan keeps only plans in time (planInTime -> finishesBefore), and pickCardPlan goes through it', () => {
+  it('Right now: pickGoalPlan keeps only plans in time (planInTime -> finishesBefore)', () => {
     const t = src('lib/currentAnswer.ts');
     expect(t).toContain("import { finishesBefore } from './eggDayRule';");
     expect(fn(t, 'planInTime')).toContain('finishesBefore(planFinish(p), p.deadline)');
     expect(fn(t, 'pickGoalPlan')).toContain('const list = opts.anyTime ? all : all.filter(c => planInTime(c.plan));');
-    expect(fn(t, 'pickCardPlan')).toContain('pickGoalPlan(g, loadedSave)');
   });
 
   it('only the player’s own followed route is priced late (`anyTime`), nowhere else', () => {
