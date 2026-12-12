@@ -6,18 +6,9 @@
  * /mine are merged and kept to `isMyRun` rows, the same set My Runs lists.
  * Made-up rows; no player ID anywhere.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { accountKeyOf, type BoardRow } from '@/lib/leaderboardRank';
-import {
-  ALL_FRESH_MS,
-  forgetAll,
-  lookAlikeFor,
-  mergeMine,
-  myBoardRows,
-  readMyBoardRows,
-  recentAll,
-  rememberAll,
-} from './myBoardRows';
+import { lookAlikeFor, mergeMine, myBoardRows } from './myBoardRows';
 
 const ZONE = 'America/Chicago';
 const GEAR = ['T4L Gusset', 'T4L Necklace', 'T4L Ankh'];
@@ -89,55 +80,10 @@ describe("the account's rows are My Runs' rows", () => {
   });
 });
 
-describe("readMyBoardRows: one fetch layer, the board's /all reused for a minute", () => {
-  const calls: string[] = [];
-  beforeEach(() => {
-    forgetAll();
-    calls.length = 0;
-    vi.stubGlobal('fetch', async (url: string) => {
-      calls.push(url.replace('https://c.example', ''));
-      const body = url.endsWith('/mine')
-        ? { rows: MINE.map(r => ({ ...r, yours: undefined })) }
-        : { rows: ALL, builtAt: 1 };
-      return { ok: true, json: async () => body } as Response;
-    });
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    forgetAll();
-  });
-
-  it("reads /mine and /all and returns the account's rows, /mine's marked yours", async () => {
-    const rows = await readMyBoardRows({ root: 'https://c.example', token: 'a'.repeat(32), look });
-    expect(calls.sort()).toEqual(['/all', '/mine']);
-    expect(rows.map(r => r.id).sort()).toEqual(['fast248aaaa', 'mine247aaaa', 'old248aaaa']);
-    expect(rows.find(r => r.id === 'mine247aaaa')?.yours).toBe(true);
-  });
-
-  it('a board /all under a minute old is reused; without a code /mine is not asked', async () => {
-    rememberAll('https://c.example', ALL, 1_000);
-    const rows = await readMyBoardRows({ root: 'https://c.example', token: null, look, now: 1_000 + ALL_FRESH_MS - 1 });
-    expect(calls).toEqual([]);
-    expect(rows.map(r => r.id).sort()).toEqual(['fast248aaaa', 'mine247aaaa', 'old248aaaa']);
-    expect(recentAll('https://c.example', ALL_FRESH_MS, 1_000 + ALL_FRESH_MS + 1)).toBeNull();
-  });
-
-  it("a board that cannot be read leaves /mine's rows", async () => {
-    vi.stubGlobal('fetch', async (url: string) =>
-      url.endsWith('/mine')
-        ? ({ ok: true, json: async () => ({ rows: MINE }) } as Response)
-        : ({ ok: false, status: 503, json: async () => ({}) } as Response)
-    );
-    const rows = await readMyBoardRows({ root: 'https://c.example', token: 'a'.repeat(32), look });
-    expect(rows.map(r => r.id)).toEqual(['mine247aaaa']);
-  });
-});
-
 describe('the sources wire through', () => {
-  it('the board panel reads the account\'s runs through search/myBoardRows.ts (StrongerCheck.vue, gone 23 Oct 2026, did too)', async () => {
+  it('the board panel reads the account\'s runs through search/myBoardRows.ts', async () => {
     const fs = await import('node:fs');
     const board = fs.readFileSync(new URL('../components/auto/LeaderboardPanel.vue', import.meta.url), 'utf8');
-    expect(board).toContain('rememberAll(root.value, rows)');
     expect(board).toContain('lookAlikeFor(');
     expect(board).toContain('mergeMine(');
   });

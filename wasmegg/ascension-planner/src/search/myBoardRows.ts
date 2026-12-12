@@ -141,24 +141,6 @@ export async function fetchAllRows(
   }, o);
 }
 
-const lastAll = new Map<string, { at: number; rows: readonly BoardRow[] }>();
-
-/** Keep the board's last full /all for `root` (only a whole, uncut list). */
-export function rememberAll(root: string, rows: readonly BoardRow[], at = Date.now()): void {
-  lastAll.set(root, { at, rows });
-}
-
-/** The /all read in the last `maxAgeMs` for `root`, or null. */
-export function recentAll(root: string, maxAgeMs = ALL_FRESH_MS, now = Date.now()): readonly BoardRow[] | null {
-  const held = lastAll.get(root);
-  return held && now - held.at <= maxAgeMs ? held.rows : null;
-}
-
-/** Specs only. */
-export function forgetAll(): void {
-  lastAll.clear();
-}
-
 /**
  * Every public row, the viewer's marked `yours`, plus any of theirs /all does not show (hidden, or not
  * on the edge's cached list yet). My Runs' `mergedRows`.
@@ -198,33 +180,4 @@ export function lookAlikeFor(o: {
 /** The viewer's runs: /all and /mine merged, kept to `isMyRun`. Each id once. */
 export function myBoardRows(all: readonly BoardRow[], mine: readonly BoardRow[] | null, l: LookAlike): BoardRow[] {
   return mergeMine(all, mine ?? []).filter(r => isMyRun(r, l.keys, l.viewerTE, l.names));
-}
-
-/**
- * Light's read: /mine (when this browser holds a code) and /all (the board's last read when under a
- * minute old), then `myBoardRows`. Never throws: without the board, whatever /mine gave.
- */
-export async function readMyBoardRows(o: {
-  root: string;
-  token: string | null;
-  look: (mine: readonly BoardRow[] | null) => LookAlike;
-  timeoutMs?: number;
-  now?: number;
-}): Promise<BoardRow[]> {
-  // Each read has its own limit (withBoardTimeout), so neither can hold the other past it.
-  const timeoutMs = o.timeoutMs ?? BOARD_TIMEOUT_MS;
-  const held = recentAll(o.root, ALL_FRESH_MS, o.now ?? Date.now());
-  const [mine, all] = await Promise.all([
-    o.token ? fetchMineRows(o.root, o.token, { timeoutMs }) : Promise.resolve(null),
-    held
-      ? Promise.resolve(held)
-      : fetchAllRows(o.root, '', { timeoutMs }).then(
-          a => {
-            rememberAll(o.root, a.rows);
-            return a.rows;
-          },
-          () => [] as BoardRow[]
-        ),
-  ]);
-  return myBoardRows(all, mine, o.look(mine));
 }

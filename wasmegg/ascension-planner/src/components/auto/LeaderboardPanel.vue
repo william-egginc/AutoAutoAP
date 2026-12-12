@@ -1052,7 +1052,6 @@ import {
   fetchMineRows,
   lookAlikeFor,
   mergeMine,
-  rememberAll,
   type BoardReadKind,
 } from '@/search/myBoardRows';
 import { csvFileName, fetchOwnCsv, setRunsHidden, type HideResult, type HideTarget } from '@/search/hideRuns';
@@ -1851,8 +1850,6 @@ async function load(): Promise<void> {
     }
     allRows.value = rows;
     capped.value = cut;
-    // Light (StrongerCheck.vue, gone 23 Oct 2026) read the viewer's runs from this; nothing reads it now.
-    if (!cut) rememberAll(root.value, rows);
     now.value = Date.now();
     failedKind.value = null;
   } catch (e) {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkWorkers, isSafari, isSmallDevice, releaseRouteWorkers, SAFARI_CHECK_WORKERS } from './device';
+import { isSafari, isSmallDevice, releaseRouteWorkers } from './device';
 
 const desktop = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/129.0 Safari/537.36';
 describe('isSmallDevice', () => {
@@ -52,16 +52,6 @@ describe('isSafari', () => {
     expect(isSafari({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/130 Mobile Safari/604.1' })).toBe(false);
     expect(isSafari({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile Safari' })).toBe(false);
     expect(isSafari({})).toBe(false);
-  });
-});
-
-describe('checkWorkers', () => {
-  it('holds Check exactly and Light to three workers on Safari, as asked elsewhere', () => {
-    expect(SAFARI_CHECK_WORKERS).toBe(3);
-    expect(checkWorkers(4, true)).toBe(3);
-    expect(checkWorkers(2, true)).toBe(2);
-    expect(checkWorkers(4, false)).toBe(4);
-    expect(checkWorkers(0, false)).toBe(1);
   });
 });
 

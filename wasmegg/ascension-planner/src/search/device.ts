@@ -28,10 +28,6 @@ export function isSafari(nav: Partial<Navigator> = globalThis.navigator ?? {}): 
   return /safari/i.test(ua) && !/chrome|chromium|crios|fxios|edg|android/i.test(ua);
 }
 
-/** Workers for the instant answer's Check exactly and Light on Safari: at most three (22 Oct 2026), so with the
- *  route workers asleep the tab never runs more than three simulators at once. Each route is priced the same on any
- *  worker; fewer only take longer. */
-export const SAFARI_CHECK_WORKERS = 3;
 /** Route workers for the instant answer's background polish and "Prestige by" on Safari (22 Oct 2026): the pool's
  *  parts take turns on two workers (search/routePool.ts `limitWorkers`), so the answer is the same. */
 export const SAFARI_ROUTE_WORKERS = 2;
@@ -51,11 +47,6 @@ export function releaseRouteWorkers(s: {
   prestige: 'idle' | 'running' | 'done' | 'error' | string;
 }): boolean {
   return s.safari && s.answer !== 'loading' && s.polish !== 'running' && s.prestige !== 'running';
-}
-
-/** The worker count Check exactly and Light ask for: `want`, at most three on Safari. */
-export function checkWorkers(want: number, safari: boolean = isSafari()): number {
-  return Math.max(1, safari ? Math.min(want, SAFARI_CHECK_WORKERS) : want);
 }
 
 /**
