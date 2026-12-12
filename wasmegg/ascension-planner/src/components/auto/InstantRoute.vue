@@ -1123,7 +1123,7 @@ import { autoFollowsGoal, instantAutoFollowOf } from '@/lib/followPolicy';
 import { noteMyRuns } from '@/lib/myRunsShown';
 import { ownerToken } from '@/search/owner';
 import { appBuildId } from '@/search/submission';
-import { savedTablePick, sendTablePick, tablePickUrlOf, type SavedTablePick } from '@/lib/tablePick';
+import { savedTablePick, sendTablePick, tablePickUrlOf, setTableAnswered, withSetTableAnswered, type SavedTablePick } from '@/lib/tablePick';
 import { tablePickAllowed } from '@/composables/useStudy';
 import { SIM_VERSION, tableSimMismatch } from '@/search/simVersion';
 import { simMismatchWords } from '@/lib/simMismatchWords';
@@ -2313,7 +2313,8 @@ async function run(force = false, goAhead = false): Promise<void> {
     answerStaleTable.value = !!choice.stale;
     deliveryUsed.value = choice.deliveryKey ?? '';
     playerDelivery.value = choice.playerDeliveryKey ?? '';
-    keptGear.value = choice.playerGear ?? null;
+    // No table when one of the sets answered (exact or nearest) is not what the record says (lib/tablePick.ts).
+    keptGear.value = withSetTableAnswered(choice.playerGear ?? null, url);
     header.value = h;
     tableUrl.value = url;
     // This answer is saved with the chain it was read from named in its identity (a rebuilt or removed link makes it stale).
@@ -2334,14 +2335,14 @@ async function run(force = false, goAhead = false): Promise<void> {
     // Only once there is an answer to show: under the table's first row there is none (29 Nov 2026 review). What it
     // said is kept with the answer (`answerPick`), so a saved answer put back is counted too (restoreSnapshot).
     answerPick = {
-      kind: deliveryUsed.value ? 'delivery' : answerTable.value,
+      kind: deliveryUsed.value ? 'delivery' : setTableAnswered(url) ? 'nearest' : answerTable.value,
       answered: deliveryUsed.value,
       delivery: playerDelivery.value,
       ...(typeof keptGear.value?.noTable === 'boolean' ? { noTable: keptGear.value.noTable } : {}),
     };
     sendTablePick(
       {
-        kind: deliveryUsed.value ? 'delivery' : answerTable.value,
+        kind: deliveryUsed.value ? 'delivery' : setTableAnswered(url) ? 'nearest' : answerTable.value,
         answered: deliveryUsed.value,
         delivery: playerDelivery.value,
         noTable: keptGear.value?.noTable,

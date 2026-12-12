@@ -18,7 +18,7 @@ describe('InstantRoute run: a superseded chooser', () => {
       'stampHash.value = choice.stampHash;',
       "deliveryUsed.value = choice.deliveryKey ?? '';",
       "playerDelivery.value = choice.playerDeliveryKey ?? '';",
-      'keptGear.value = choice.playerGear ?? null;',
+      'keptGear.value = withSetTableAnswered(choice.playerGear ?? null, url);',
     ]) {
       expect(after.indexOf(set), set).toBeGreaterThan(guard);
     }
