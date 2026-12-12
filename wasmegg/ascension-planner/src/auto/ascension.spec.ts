@@ -373,9 +373,12 @@ describe('humilityStayForSeconds (ships): the Humility visit sends ships and wai
       const acts = on.actions as Act[];
       const h1 = acts.findIndex(a => a.type === 'shift' && a.payload?.autoShiftName === 'H1');
       expect(h1).toBeGreaterThan(-1);
-      const { next, seconds } = humilityWaitFrom(acts, h1);
+      const { next, seconds, waits } = humilityWaitFrom(acts, h1);
       expect(acts[next].payload?.autoShiftName).toBe('K3');
-      expect(Math.abs(seconds - SHIPS)).toBeLessThan(1);
+      // v3 (Jordan, 11 Dec: "whichever is later"): here Humility's next TE comes after the 2 days, so the stay is to that TE.
+      const humilityAtH1 = (waits[0].payload as { startTE?: number }).startTE ?? 0;
+      expect(seconds).toBeGreaterThan(SHIPS - 1);
+      expect(waits[waits.length - 1].payload?.targetTE).toBeGreaterThanOrEqual(humilityAtH1 + 1);
       expect(on.summary.endTE).toBe(401);
       expect(on.summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
     }, 120000);
