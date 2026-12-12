@@ -373,9 +373,12 @@ describe('humilityStayForSeconds (ships): the Humility visit sends ships and wai
       const acts = on.actions as Act[];
       const h1 = acts.findIndex(a => a.type === 'shift' && a.payload?.autoShiftName === 'H1');
       expect(h1).toBeGreaterThan(-1);
-      const { next, seconds } = humilityWaitFrom(acts, h1);
+      const { next, seconds, waits } = humilityWaitFrom(acts, h1);
       expect(acts[next].payload?.autoShiftName).toBe('K3');
-      expect(Math.abs(seconds - SHIPS)).toBeLessThan(1);
+      // v3 (Jordan, 11 Dec: "whichever is later"): here Humility's next TE comes after the 2 days, so the stay is to that TE.
+      const humilityAtH1 = (waits[0].payload as { startTE?: number }).startTE ?? 0;
+      expect(seconds).toBeGreaterThan(SHIPS - 1);
+      expect(waits[waits.length - 1].payload?.targetTE).toBeGreaterThanOrEqual(humilityAtH1 + 1);
       expect(on.summary.endTE).toBe(401);
       expect(on.summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
     }, 120000);
@@ -421,6 +424,30 @@ describe('humilityStayForSeconds (ships): the Humility visit sends ships and wai
       expect(r1.summary.endTE).toBe(401);
     }, 240000);
 
+    test('ships back before Humility\'s next TE (1 minute from arrival): the stay goes on to that TE, the next-TE route', () => {
+      // Jordan, 11 Dec: "whichever is later". Same route as humilityStay true without ships.
+      const a = setup();
+      const t = runAscensionFromC3Variant(a.state, a.preC3, a.variant, a.context, a.start, 'a', 401, undefined, { humilityStay: true });
+      const b = setup();
+      const u = runAscensionFromC3Variant(b.state, b.preC3, b.variant, b.context, b.start, 'a', 401, undefined, { humilityStayForSeconds: 60 });
+      const route = (r: { actions: unknown[] }) =>
+        (r.actions as Act[]).map(x => [x.type, x.payload?.toEgg ?? x.payload?.egg ?? null, x.payload?.targetTE ?? null, x.payload?.timeSeconds ?? null]);
+      expect(route(u)).toEqual(route(t));
+      expect(same(u.summary)).toBe(same(t.summary));
+    }, 240000);
+
+    test('the goal met on Humility before the ships are back: it still waits for the ships (no early finish)', () => {
+      // Jordan, 11 Dec: "always wait for ships". 197 passed, a goal of 198: Humility's next TE meets it, the ships take 10 days.
+      const { state, start, context, preC3, variant } = setup();
+      const WAIT = 10 * 86400;
+      const on = runAscensionFromC3Variant(state, preC3, variant, context, start, 'a', 198, undefined, { humilityStayForSeconds: WAIT });
+      const acts = on.actions as Act[];
+      const h1 = acts.findIndex(a => a.type === 'shift' && a.payload?.autoShiftName === 'H1');
+      expect(h1).toBeGreaterThan(-1);
+      expect(Math.abs(humilityWaitFrom(acts, h1).seconds - WAIT)).toBeLessThan(1);
+      expect(on.summary.endTE).toBeGreaterThanOrEqual(198);
+    }, 120000);
+
     test('ships back before the arrival: no ships wait (humilityStay true is the next-TE stay it was)', () => {
       const a = setup();
       const t = runAscensionFromC3Variant(a.state, a.preC3, a.variant, a.context, a.start, 'a', 401, undefined, { humilityStay: true });
@@ -459,10 +486,34 @@ describe('humilityStayForSeconds (ships): the Humility visit sends ships and wai
       expect(shiftsTo(acts)[0]).toBe('humility');
       const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
       const { next, seconds } = humilityWaitFrom(acts, toH);
-      // The goal is met on Humility before the ships are back, so it ends there: no need to wait on.
-      expect(seconds).toBeLessThanOrEqual(1000 + 1e-6);
-      expect(on.summary.endTE).toBe(GOAL);
+      // Jordan, 11 Dec: "always wait for ships". The goal is met on Humility before the ships are back, and it still waits
+      // the whole 1000 s: no early finish.
+      expect(Math.abs(seconds - 1000)).toBeLessThan(1e-6);
+      expect(on.summary.endTE).toBeGreaterThanOrEqual(GOAL);
       if (next !== -1) expect(acts[next].payload?.toEgg).not.toBe('humility');
+    });
+
+    test('ships back before Humility\'s next TE: it stays on to that TE (the later of the two), then on', () => {
+      // Jordan, 11 Dec: "whichever is later". 1 s of ships is far less than the time to Humility's next TE.
+      const on = run('curiosity', GOAL, undefined, undefined, 1);
+      const acts = on.actions as Act[];
+      expect(shiftsTo(acts)[0]).toBe('humility');
+      const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
+      const { waits, seconds } = humilityWaitFrom(acts, toH);
+      expect(seconds).toBeGreaterThan(1);
+      expect(waits[waits.length - 1].payload?.targetTE).toBe(counts.humility + 1);
+      expect(on.summary.endTE).toBe(GOAL);
+    });
+
+    test('ships already out, back before Humility\'s next TE: it stays on to that TE', () => {
+      // Back 1 s after its arrival (the own egg's wait comes first).
+      const probe = runB('curiosity', 1e9).actions as Act[];
+      const on = runB('curiosity', arrival(probe) + 1);
+      const acts = on.actions as Act[];
+      const toH = acts.findIndex(a => a.type === 'shift' && a.payload?.toEgg === 'humility');
+      const { waits, seconds } = humilityWaitFrom(acts, toH);
+      expect(seconds).toBeGreaterThan(1);
+      expect(waits[waits.length - 1].payload?.targetTE).toBe(counts.humility + 1);
     });
 
     test('on another egg, ships back before the goal: the full wait, then the rest of the route; the goal lands', () => {

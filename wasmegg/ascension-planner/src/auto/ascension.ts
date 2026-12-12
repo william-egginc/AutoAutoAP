@@ -762,19 +762,16 @@ export function runAscension(
             ? distributeTargetTE(h1.endState.eggsDelivered, targetTE, lockedEggs).humility
             : solveTEDistributionForDeadline(passedTEs, h1.endState.eggsDelivered, peak, Math.max(0, (targetEndTime ?? 0) - (startTime + at)), lockedEggs).targets
                 .humility;
-          // AAAP (humility-stay, ships): the farm waits on Humility until the ships are back (the seconds from its arrival), or
-          // until the goal would be met on Humility alone, whichever is first; then Humility is locked only if that met its share.
+          // AAAP (humility-stay, ships; Jordan, 11 Dec: "always wait for ships and whichever is later"): the farm waits on Humility
+          // until the ships are back (the seconds from its arrival) or its next TE, whichever is later, even when the goal is met on
+          // Humility first; then Humility is locked only if what it reached covers its share.
           const stay = shipsSeconds
-            ? runTEWaitShift(
-                h1.endState,
-                context,
-                'humility',
-                Math.min(TE_CAP, humilityPassed + (targetTE ? targetTE - passedNow : TE_CAP)),
-                peak,
-                Math.min(left, shipsSeconds)
-              )
+            ? shipsStay(h1.endState, context, humilityPassed, peak, left, shipsSeconds)
             : runTEWaitShift(h1.endState, context, 'humility', humilityPassed + 1, peak, left);
-          const humilityAfter = shipsSeconds ? countTEThresholdsPassed(stay.endState.eggsDelivered['humility'] || 0) : humilityPassed + 1;
+          // At least its next TE, as the next-TE stay counts it (a wait of exactly the time to it can land a hair short in floats).
+          const humilityAfter = shipsSeconds
+            ? Math.max(humilityPassed + 1, countTEThresholdsPassed(stay.endState.eggsDelivered['humility'] || 0))
+            : humilityPassed + 1;
           if (share <= humilityAfter) lockedEggs.push('humility');
           h1Shift.payload.peakELR = peak;
           result = {
@@ -954,6 +951,23 @@ function shipsSet(forSeconds: number | undefined, backAt: number | undefined): b
   return shipsStaySeconds(forSeconds) !== undefined || (typeof backAt === 'number' && Number.isFinite(backAt));
 }
 
+/** AAAP (humility-stay, ships; Jordan, 11 Dec: "always wait for ships and whichever is later"): the stay on Humility, from
+ *  `state` (on Humility, or shifting there first), at `rate`. It lasts until the ships are back (`shipsSeconds`) or Humility's
+ *  next TE, whichever is later, and never past `left`. The goal being met on Humility first does not end it.
+ *  When the next TE is the later, this is exactly the next-TE stay (`runTEWaitShift` to passed + 1). */
+function shipsStay(
+  state: EngineState,
+  context: SimulationContext,
+  humilityPassed: number,
+  rate: number,
+  left: number,
+  shipsSeconds: number
+): ShiftResult {
+  const toNext = humilityPassed < TE_CAP ? timeToEarnTE(state.eggsDelivered['humility'] || 0, rate, 1) : 0;
+  if (shipsSeconds <= toNext) return runTEWaitShift(state, context, 'humility', humilityPassed + 1, rate, left);
+  return runTEWaitShift(state, context, 'humility', TE_CAP, rate, Math.min(left, shipsSeconds));
+}
+
 /** AAAP (humility-stay, ships): the wait on Humility for an arrival at `arrivedAt` (unix seconds): the longer of the launch plan's
  *  seconds (from arrival) and the time until the ships already out are back. Undefined when that is at or below 0 (no ships wait). */
 function shipsWaitAt(forSeconds: number | undefined, backAt: number | undefined, arrivedAt: number): number | undefined {
@@ -992,8 +1006,9 @@ export function runContinueCurrent(
    *  visited first, so a save on Humility stays there for that TE, then goes on. */
   humilityStay?: boolean,
   /** AAAP (humility-stay, ships): the Humility visit sends the ships and waits on Humility this many seconds from its arrival
-   *  (until they are back), then the route goes on. Set (a finite number above 0), it takes the place of `humilityStay`'s
-   *  next-TE stay; absent, everything is as it was. */
+   *  (until they are back), or to its next TE if that is later, then the route goes on; the goal being met on Humility first
+   *  does not end it. Set (a finite number above 0), it takes the place of `humilityStay`'s next-TE stay; absent, everything is
+   *  as it was. */
   humilityStayForSeconds?: number,
   /** AAAP (humility-stay, ships): when the last ship already out is back, unix seconds. The Humility visit waits until then,
    *  counted from its arrival (a save on Humility: from the start); the stay is the longer of this and `humilityStayForSeconds`.
@@ -1106,12 +1121,12 @@ export function runContinueCurrent(
       const next = passed('humility') + 1;
       const ships = shipsOn ? shipsWaitAt(humilityStayForSeconds, humilityShipsBackAt, startTime + totalElapsedSeconds) : undefined;
       if (ships !== undefined && (!targetTE || passedNow < targetTE)) {
-        // AAAP (humility-stay, ships): wait on Humility until the ships are back, or until the goal would be met on Humility
-        // alone, whichever is first; by a deadline, no later than it. Then the rest of the goal is shared again from where the
-        // eggs are (the eggs already visited keep what they have), and the route goes on in the usual order.
+        // AAAP (humility-stay, ships; Jordan, 11 Dec: "always wait for ships and whichever is later"): wait on Humility until the
+        // ships are back or its next TE, whichever is later, even when the goal is met on Humility first; by a deadline, no later
+        // than it. Then the rest of the goal is shared again from where the eggs are (the eggs already visited keep what they
+        // have), and the route goes on in the usual order.
         const left = hasDeadline ? Math.max(0, targetEndTime! - (startTime + totalElapsedSeconds)) : Infinity;
-        const upTo = Math.min(TE_CAP, passed('humility') + (targetTE ? targetTE - passedNow : TE_CAP));
-        const stay = runTEWaitShift(currentState, context, 'humility', upTo, currentELR, Math.min(left, ships));
+        const stay = shipsStay(currentState, context, passed('humility'), currentELR, left, ships);
         currentActions.push(...stay.actions);
         currentState = stay.endState;
         totalElapsedSeconds += stay.elapsedSeconds;
