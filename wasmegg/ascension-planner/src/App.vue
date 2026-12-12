@@ -2061,7 +2061,10 @@ const storesSetUpFromSave = computed(
 let myRunsReady = false;
 let myRunsLoadFor = '';
 function loadSaveForMyRuns(): void {
-  if (!myRunsReady || plannerTab.value !== 'myruns' || !playerId.value || loading.value || storesSetUpFromSave.value) return;
+  // Set up only when the stores are this save's AND set up the Auto Planner's way (`startWait` ''): an account switch's quick
+  // load of a save with no Truth Eggs pending passes the time-and-TE check, and was never set up (QA 11 Dec 2026, t1362/t1370:
+  // My Runs' simulation, which waits for `startWait`, never started).
+  if (!myRunsReady || plannerTab.value !== 'myruns' || !playerId.value || loading.value || (storesSetUpFromSave.value && chainSearchStore.startWait === '')) return;
   // Once per account and save time: a newer save (the header's refresh, a stale tab) is set up again, a failed
   // set-up isn't retried.
   const forSave = `${playerId.value}|${backupSecondsOf(initialStateStore.rawBackup)}`;
@@ -2103,7 +2106,7 @@ function setUpAgainForMyRuns(): void {
 // A switch back to an account counts again (its stores were loaded the switch's way). A set-up put off by a running
 // search or a picked save is looked at again when that ends (spec-overridestart, 7 Nov 2026).
 watch(playerId, () => (myRunsLoadFor = ''));
-watch([plannerTab, playerId, loading, storesSetUpFromSave, searchActive, () => uiStore.runSaveLoaded], loadSaveForMyRuns);
+watch([plannerTab, playerId, loading, storesSetUpFromSave, searchActive, () => uiStore.runSaveLoaded, () => chainSearchStore.startWait], loadSaveForMyRuns);
 
 /**
  * The same for the Auto Planner, whose instant answer waits for the save set up the Auto Planner's way

@@ -1725,7 +1725,8 @@ export function useNowPage(o: { myRows: Ref<BoardRow[] | null>; boardRows: Ref<B
       onVirtue: onVirtue.value,
       followed: !!followState.value,
       account: !!account.value,
-      storeReady: storeReady.value,
+      // Still being set up (simBase waits for `startWait`): the waiting line, never "no stop ahead" (QA 11 Dec 2026).
+      storeReady: storeReady.value && !store.startWait,
     })
   );
   watch(

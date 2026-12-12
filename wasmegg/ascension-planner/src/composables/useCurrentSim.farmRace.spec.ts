@@ -186,6 +186,32 @@ describe('a run reads the farm its key was made with', () => {
   });
 });
 
+describe('a set-up starting while a run goes (QA t1370, 11 Dec 2026: an account load of the same save mid-run)', () => {
+  it('the run is let go (its answer never kept); asked again under the same key once set up, it runs and is kept', async () => {
+    const r = req(() => SAVE_FARM);
+    const request = ref<SimRequest | null>(r);
+    const scope = effectScope();
+    const { state } = scope.run(() => useCurrentSim(request, ref(false)))!;
+    await flush();
+    expect(runs).toHaveLength(1);
+    // The load starts: no request while the save is being set up (useNowPage simBase, startWait).
+    request.value = null;
+    await flush();
+    runs[0].resolve(legOf(T0 + 9999));
+    await flush();
+    expect(readSimRecords()).toHaveLength(0);
+    // Set up again from the same save: the same key, asked again.
+    request.value = req(() => SAVE_FARM);
+    await flush();
+    expect(runs).toHaveLength(2);
+    runs[1].resolve(legOf(T0 + 3600));
+    await flush();
+    expect(state.value).toMatchObject({ key: r.key, status: 'done', leg: { endTime: T0 + 3600 } });
+    expect(readSimRecords()).toHaveLength(1);
+    scope.stop();
+  });
+});
+
 describe('My Runs asks for no simulation while the save is still being set up', () => {
   const src = readFileSync(resolve(__dirname, 'useNowPage.ts'), 'utf8');
   const simBase = src.slice(src.indexOf('const simBase = computed('), src.indexOf('const a1PickVersion'));
