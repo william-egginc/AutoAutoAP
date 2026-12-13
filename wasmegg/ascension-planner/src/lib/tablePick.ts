@@ -20,12 +20,14 @@
  */
 import { consentAgreed } from '@/composables/useConsent';
 import { asksNotToTrack, type CountNavigator } from './buildCount';
+import { parseDeliveryUrl } from '@/search/precomputedTable';
 
 /** The collector's fixed lower edges (worker code holds the same list; its table edges are 75, 150 and 340). */
 export const TE_EDGES = [0, 50, 75, 100, 125, 150, 200, 250, 300, 340, 400] as const;
 
-export type PickKind = 'own' | 'gear' | 'delivery' | 'maxed';
-const KINDS: readonly PickKind[] = ['own', 'gear', 'delivery', 'maxed'];
+/** `nearest`: a table of the delivery sets answered that is not the player's own set's (the collector's /tablepick takes it). */
+export type PickKind = 'own' | 'gear' | 'delivery' | 'maxed' | 'nearest';
+const KINDS: readonly PickKind[] = ['own', 'gear', 'delivery', 'maxed', 'nearest'];
 
 /** collector/worker.js DELIVERY_KEY (a set key). */
 const SET_KEY = /^[A-Za-z0-9_-]{1,24}$/;
@@ -260,4 +262,22 @@ export function sendTablePick(i: PickInput, o: SendOptions): boolean {
 /** For specs: forget what this visit has seen. */
 export function resetTablePickMemory(): void {
   memory = { d: '', k: [] };
+}
+
+/**
+ * Whether a table of the delivery sets answered, the player's own set's (exact) or the nearest (R10): the answer's url is a
+ * `delivery:` composite (search/precomputedTable.ts). The maxed table, moved to the gear or not, and an own table are not.
+ */
+export function setTableAnswered(url: string): boolean {
+  return !!url && parseDeliveryUrl(url) !== null;
+}
+
+/**
+ * The record's gear with `noTable` corrected (12 Dec 2026): the search side says no table is LISTED for the player's own set,
+ * which stays true to that; but when a set table answered (exact or nearest) the record must not say they have none, so
+ * `noTable` is false then. Absent stays absent, and the gear is otherwise as it was.
+ */
+export function withSetTableAnswered<G extends { noTable?: boolean }>(gear: G | null, url: string): G | null {
+  if (!gear || gear.noTable !== true || !setTableAnswered(url)) return gear;
+  return { ...gear, noTable: false };
 }

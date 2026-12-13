@@ -28,6 +28,6 @@ describe('the record says own, gear or maxed, nothing else', () => {
     expect(gear).toContain("consentAgreed('shareGearDetail')");
     expect(gear).not.toMatch(/deliveryKey|noTable|Stones|earnings:/);
     expect(script).toContain("deliveryUsed.value = choice.deliveryKey ?? '';");
-    expect(script).toContain('keptGear.value = choice.playerGear ?? null;');
+    expect(script).toContain('keptGear.value = withSetTableAnswered(choice.playerGear ?? null, url);');
   });
 });
