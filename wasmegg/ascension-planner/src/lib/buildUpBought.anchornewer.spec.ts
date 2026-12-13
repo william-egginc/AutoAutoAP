@@ -17,7 +17,8 @@
  * lines it holds. The prestige case keeps 'beforePrestige' (control).
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker } from './buildUpTracker';
+import { buildUpTracker, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { boughtFromSave, saveFit, type SaveFarm } from './buildUpBought';
 import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction, BuildUpStart } from '@/search/buildUpActions';
@@ -45,7 +46,7 @@ const actions: BuildUpAction[] = [
   buy(mt(11, 6, 14, 2), 'enlightened_chickens', 'Enlightened Chickens', 101, 102),
   buy(mt(11, 6, 14, 27), 'enlightened_chickens', 'Enlightened Chickens', 102, 103),
 ];
-const lines = buildUpTracker({ actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: mt(11, 6, 14, 51) }).lines;
+const lines = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: mt(11, 6, 14, 51) }).lines;
 const save = farm(102, 30, 14);
 
 describe('a build-up plan with an anchor farm newer than its start farm', () => {

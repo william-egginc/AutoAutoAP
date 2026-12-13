@@ -10,14 +10,15 @@ import { createSSRApp, h, type Component } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { renderHtml, textWithDots as textOf } from '@/test/renderComponent';
 import BuildUpTracker from './BuildUpTracker.vue';
-import { buildUpTracker, dayView, lineText, trackerSummary } from '@/lib/buildUpTracker';
+import { buildUpTracker, CHECK_IN_GAP, dayView, lineText, trackerSummary } from '@/lib/buildUpTracker';
+// The placeholder plan is pinned to the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in lib/buildUpTracker.window.spec.ts.
 import { fixturePlan, HOURS, mt, NO_BUY_TIME, ZONE } from '@/lib/buildUpTracker.fixture';
 import { boughtFromSave, effectiveTicks, farmOfStart, type SaveFarm } from '@/lib/buildUpBought';
 import type { TrackerState } from '@/composables/useBuildUpTracker';
 
 const NOW = mt(10, 30, 12, 10);
 const plan = fixturePlan();
-const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, sendShips: false, ...NO_BUY_TIME });
+const result = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, sendShips: false, ...NO_BUY_TIME });
 
 function props(state: TrackerState, over: Record<string, unknown> = {}) {
   const ticks = new Set<string>();
@@ -77,7 +78,7 @@ describe('BuildUpTracker: the list', () => {
     expect(t).toMatch(/Now Fri Oct 30 12:10 PM · your save Fri Oct 30 12:05 PM \(5 min old\) ?\./);
     // Behind the "?" after the save line since 5 Nov 2026 (UX fluff review 2, item R12): a HelpTip, read from the source.
     expect(t).not.toContain('Plan from your save of');
-    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toContain('<HelpTip data-testid="buildup-plan" >Plan from your save of {{ dayClock(planSave, zone, now) }} · check-ins at least 1 min apart');
+    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toContain('<HelpTip data-testid="buildup-plan" :glyph="TIP_GLYPH" >{{ PLAN_TIP_WORDS(dayClock(planSave, zone, now)) }}{{ \' \' }}{{ SPACING_TIP_WORDS }}');
     expect(t).toContain('Fri Oct 30 18 check-ins Show less');
     expect(t).toContain('Fri Nov 13 1 check-in 10:00 AM');
     expect(t).toContain('9:02 AM · buy 14 Hyperloop Trains (slots 1-14), cars to 5 · offline 1 min');
@@ -121,7 +122,7 @@ describe('BuildUpTracker: the list', () => {
     for (const ymd of more) expect(html, ymd).not.toContain(`data-testid="buildup-showall-${ymd}"`);
   });
   it('the silo strip when the trick does not fit', async () => {
-    const short = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: 3600, startSilos: 1, startEgg: 'curiosity', now: NOW });
+    const short = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: 3600, startSilos: 1, startEgg: 'curiosity', now: NOW });
     const t = textOf(await render('ready', { result: short, summary: trackerSummary(short, new Set()), siloWarnings: 2 }));
     expect(t).toContain('The silo trick does not fit 2 times: see the amber lines.');
     expect(t).toContain('Your silos hold 9 h: going offline Mon Nov 2 12:59 AM does not reach Mon Nov 2 10:01 AM.');
@@ -319,29 +320,29 @@ describe('the template rules (Phase 2)', () => {
 // ------------------------------------------------------------------ spec-buylabel: the Smart Buy line, cheap sweep marks
 describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
   const withRule = (saleCount: number) =>
-    buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, saleCount });
+    buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, saleCount });
   it('behind the plan line\'s "?" since 5 Nov 2026 (UX fluff review 2, item R12); the words are the lib\'s', async () => {
     expect(withRule(3).buyRule).toBe("Buys follow Smart Buy, set to 3 sales (the Manual Planner's 70% Return card with its stepper on 3)");
-    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toMatch(/tick the rest by hand\.<template v-if="shown\.buyRule" >\{\{ ' ' \}\}\{\{ shown\.buyRule \}\}<\/template >/);
+    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toMatch(/\{\{ TICK_TIP_WORDS \}\}<template v-if="shown\.buyRule" >\{\{ ' ' \}\}\{\{ shown\.buyRule \}\}<\/template >/);
     expect(textOf(await render('ready', { result: withRule(3) }))).not.toContain('Buys follow Smart Buy');
   });
   it('1 sale, singular', async () => {
     expect(withRule(1).buyRule).toContain('set to 1 sale (the Manual Planner');
   });
   it("none for a plan that buys nothing ('continue')", async () => {
-    const r = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, now: NOW, variantKey: 'continue' });
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, now: NOW, variantKey: 'continue' });
     expect(await render('ready', { result: r })).not.toContain('buildup-buyrule');
   });
   it('a mixed line (sweep and non-sweep buys) marks the sweep names', async () => {
     const acts = plan.actions.map(a => (a.kind === 'research' && a.id === 'comfy_nests' ? { ...a, cheap: true as const } : a));
-    const r = buildUpTracker({ actions: acts, zone: ZONE, hours: HOURS, now: NOW, startEgg: 'curiosity' });
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: acts, zone: ZONE, hours: HOURS, now: NOW, startEgg: 'curiosity' });
     expect(textOf(await render('ready', { result: r }))).toContain('buy Comfortable Nests (0 → max) (cheap sweep), Excitable Chickens (0 → max)');
   });
 
   // R7 (31 Oct 2026): the first check-in all sweep, as on a fresh ascension.
   const firstAt = result.lines.find(l => l.kind === 'research')!.at;
   const sweepActs = plan.actions.map(a => (a.kind === 'research' && a.t <= firstAt ? { ...a, cheap: true as const } : a));
-  const sweepResult = buildUpTracker({ actions: sweepActs, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
+  const sweepResult = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: sweepActs, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
   const ALL_SWEEP =
     '8:42 AM · buy Comfortable Nests (0 → max), Bigger Eggs (0 → 1) (cheap sweep) · offline 5 min';
   // The fixture's other sweep buys here (Excitable Chickens, the two Internal Hatchery Expansions) are held to the 10:00 am sale: they

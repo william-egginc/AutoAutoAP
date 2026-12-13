@@ -83,6 +83,13 @@ export interface BuildUpAction {
    *  before the buy), the opening sweep's rule: the tracker marks it "(cheap sweep)" so it is not read as an ROI pick
    *  (spec-buylabel, 30 Oct 2026). Absent otherwise, and on records made before it existed. */
   cheap?: true;
+  /** 'research': the offline earnings per second the buy adds (the engine's `offlineEarnings` after it minus just before it), for the
+   *  check-in window (lib/buildUpTracker.ts `windowFor`: payback = cost / gain). Absent when the buy adds nothing (delivery research),
+   *  the income before it is unknown, or on a plan kept before the field existed: the tracker then uses its 5-minute window. Read,
+   *  never used by the simulation. */
+  gain?: number;
+  /** 'research': seconds the buy takes to pay for itself, `cost / gain`, whole seconds; set with `gain` (the plan keeps it when it drops `cost`). */
+  payback?: number;
 }
 
 /** The farm the build-up starts from (the chosen variant's start, before its first action). */
@@ -291,8 +298,12 @@ export function toBuildUpActions(actions: readonly Action[], legStart: number): 
   for (const a of actions) {
     const r = recordOf(a, legStart);
     if (r && r.kind === 'research' && finite(r.cost) && rate > 0 && r.cost <= CHEAP_SWEEP_SECONDS * rate) r.cheap = true;
-    if (r) out.push(r);
     const next = a.endState?.offlineEarnings;
+    if (r && r.kind === 'research' && rate > 0 && finite(next) && next > rate) {
+      r.gain = next - rate;
+      if (finite(r.cost) && r.cost > 0) r.payback = Math.round(r.cost / r.gain);
+    }
+    if (r) out.push(r);
     if (finite(next)) rate = next;
   }
   // Array.prototype.sort is stable; the engine's own order already is by time, so this rarely moves anything.

@@ -17,14 +17,15 @@ import { createSSRApp, h, type Component } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { textOf } from '@/test/renderComponent';
 import BuildUpTracker from './BuildUpTracker.vue';
-import { buildUpTracker, lineText, trackerSummary } from '@/lib/buildUpTracker';
+import { buildUpTracker, CHECK_IN_GAP, lineText, trackerSummary } from '@/lib/buildUpTracker';
+// Pinned to the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in lib/buildUpTracker.window.spec.ts.
 import { fixturePlan, HOURS, mt, ZONE } from '@/lib/buildUpTracker.fixture';
 import { effectiveTicks } from '@/lib/buildUpBought';
 import { toDoCount } from '@/lib/buildUpDays';
 
 const NOW = mt(10, 30, 12, 10);
 const plan = fixturePlan();
-const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
+const result = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
 const fri = result.days[0];
 const boxed = fri.lines.filter(l => l.tickable);
 const boxedOf = (i: number) => result.days[i].lines.filter(l => l.tickable).map(l => l.key);

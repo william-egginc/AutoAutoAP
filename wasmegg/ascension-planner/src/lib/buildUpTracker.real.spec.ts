@@ -19,7 +19,8 @@ import { virtueEggType } from './virtueEggs';
 import { createChainEvaluator } from '@/search/chain';
 import { buildUpPlanFromSegments } from './followSim';
 import { siloSeconds } from './saveAge';
-import { buildPart, buildUpTracker, compactPlan, lineText, trackerSummary, type TrackerResult } from './buildUpTracker';
+import { buildPart, buildUpTracker, compactPlan, lineText, trackerSummary, type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { levelWords, researchMaxLevel } from './buildUpWords';
 import { renderHtml, textOf } from '@/test/renderComponent';
 import BuildUpTracker from '@/components/myruns/BuildUpTracker.vue';
@@ -45,7 +46,7 @@ beforeAll(async () => {
   // As useCurrentSim does: the start farm's silos (1 on a fresh ascension), not the save's 4.
   plan = { ...made, siloSeconds: siloSeconds(made.start!.siloCount, level) };
   now = plan.startedAt + 600;
-  r = buildUpTracker({
+  r = buildUpTracker({ gapSeconds: CHECK_IN_GAP,
     actions: plan.actions,
     zone: ZONE,
     hours: HOURS,
@@ -391,7 +392,7 @@ describe('perf budget on the real plan shape', () => {
     return out;
   }
   const run = (actions: BuildUpAction[]) =>
-    buildUpTracker({ actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: plan.start?.siloCount ?? null, startEgg: plan.start?.egg ?? null, now });
+    buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: plan.start?.siloCount ?? null, startEgg: plan.start?.egg ?? null, now });
   function best<T>(f: () => T): { ms: number; v: T } {
     let ms = Infinity;
     let v!: T;

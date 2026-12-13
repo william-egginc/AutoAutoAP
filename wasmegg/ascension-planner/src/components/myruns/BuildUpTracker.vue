@@ -105,13 +105,16 @@
           <p class="text-small text-slate-600 tabular-nums" data-testid="buildup-now">
             Now {{ dayClock(now, zone, now) }} · your save
             <span :class="saveOld ? 'text-amber-800' : ''">{{ dayClock(saveSeconds, zone, now) }} ({{ saveAge }} old)</span>.
-            Load a newer save to tick off what you bought.{{ ' ' }}<HelpTip data-testid="buildup-plan"
-              >Plan from your save of {{ dayClock(planSave, zone, now) }} · check-ins at least 1 min apart · lines tick
-              themselves from your save; tick the rest by hand.<template v-if="shown.buyRule"
+            Load a newer save to tick off what you bought.{{ ' ' }}<HelpTip data-testid="buildup-plan" :glyph="TIP_GLYPH"
+              >{{ PLAN_TIP_WORDS(dayClock(planSave, zone, now)) }}{{ ' ' }}{{ SPACING_TIP_WORDS }}{{ ' ' }}{{ TICK_TIP_WORDS }}<template v-if="shown.buyRule"
                 >{{ ' ' }}{{ shown.buyRule }}</template
               ></HelpTip
             >
           </p>
+          <!-- THE NEXT CHECK-IN, at the top, so people know when to go offline (Jordan, 12 Dec 2026; words lib/researchBundleWords.ts). The time is the
+               header's own value (`nextCheckInClock`, lib/buildUpNext.ts). Due or overdue: "Check in now" once Jordan OKs it (CHECK_IN_NOW_OFFERED),
+               else no line (the "Due now" fold below says it). None left: no line. -->
+          <p v-if="nextCheckInLine" class="text-small text-slate-600 tabular-nums" data-testid="buildup-nextcheckin">{{ nextCheckInLine }}</p>
           <!-- NIGHT-BUY NOTE (spec-nightbuynote, Jordan's option b until Joo's fix after #729; words lib/nightBuyWords.ts):
                with awake hours set, this plan's research buys can fall outside them, so its finish is a best case. Once. -->
           <p v-if="nightBuy" class="text-small text-slate-600" data-testid="buildup-night-buy">
@@ -324,6 +327,8 @@
                     <span v-else :class="l.bold ? 'font-bold' : ''">{{ l.text }}</span>
                     <span v-if="l.tail" class="tabular-nums text-slate-600">{{ ' · ' }}{{ l.tail }}</span>
                     <span v-if="l.sub" class="text-slate-600">{{ ' · ' }}{{ l.sub }}</span>
+                    <!-- The payback tip (the check-in's first buy; words lib/researchBundleWords.ts): a component, so it is in no line's text or tick. -->
+                    <HelpTip v-if="paybackTip(l)" :glyph="TIP_GLYPH" :data-testid="`buildup-payback-${l.key}`">{{ paybackTip(l) }}</HelpTip>
                     <!-- A research tier unlocks on this check-in (lib/buildUpTiers.ts): a label, not a control. -->
                     <span v-if="tierAt.get(l.key)" class="font-bold text-indigo-700" :data-testid="`buildup-tier-${l.key}`"
                       >{{ ' · ' }}{{ tierUnlocksWords(tierAt.get(l.key)!) }}</span
@@ -545,6 +550,9 @@ import { boost2xLine, sleepBeforeR1Tracker } from '@/lib/sleepBeforeR1Words';
 import { boostCheckIn } from '@/lib/boostCheckIn';
 import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
+import { CHECK_IN_NOW_OFFERED, CHECK_IN_NOW_WORDS, NEXT_CHECK_IN_WORDS, PLAN_TIP_WORDS, SPACING_TIP_WORDS, TICK_TIP_WORDS, TIP_GLYPH, paybackTipWords } from '@/lib/researchBundleWords';
+import { nextCheckInClock, paybackDuration } from '@/lib/buildUpNext';
+import { doneRangesShown } from '@/lib/buildUpMoreDone';
 import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, DUE_NOW_TICK_NOTE, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
 import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, settleTight, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
@@ -722,7 +730,7 @@ const hint = computed(() => {
   if (!s.next) return `all ${s.total} check-ins done`;
   const wait = s.next.at - props.now;
   const when = wait > 60 ? ` (in ${gapWords(wait)})` : wait < -60 ? ` (${gapWords(-wait)} ago)` : ' (now)';
-  return `${s.done} of ${s.total} check-ins done · next ${clock12(s.next.at, props.zone)}${when}${stageNow.value}${tierAhead.value}`;
+  return `${s.done} of ${s.total} check-ins done · next ${nextCheckInClock(s.next.at, props.zone, props.now)}${when}${stageNow.value}${tierAhead.value}`;
 });
 
 /** The stages' first lines by key (a band goes before each). */
@@ -842,6 +850,18 @@ const shown = computed(() => {
   return settleTight(r, passed.length ? Math.max(...passed) : 0);
 });
 const restsOnTightBuy = computed(() => !!shown.value?.lines.some(l => l.tight?.length && !ticked.value.has(l.key)));
+/** The top line: "Next check-in about 12:35 PM" (the next one not fully ticked, `summary.next`); "Check in now" when due and offered; '' for none. */
+const nextCheckInLine = computed(() => {
+  const n = props.summary?.next;
+  if (!shown.value || !n) return '';
+  if (n.at <= props.now) return CHECK_IN_NOW_OFFERED ? CHECK_IN_NOW_WORDS : '';
+  return NEXT_CHECK_IN_WORDS(nextCheckInClock(n.at, props.zone, props.now));
+});
+/** A research row's payback tip: its first buy's payback, '' for none (unknown, under a minute, a day or more, ticked). */
+function paybackTip(l: TrackerLine): string {
+  if (l.kind !== 'research' || ticked.value.has(l.key)) return '';
+  return paybackTipWords(paybackDuration(l.payback), l.paybackName ?? '');
+}
 /** The "Due now" batch (lib/buildUpDays.ts `dueNow`): null under two overdue check-ins. A line the save has partly bought, or
  *  that the player ticked or unticked by hand, ends it and stays in List with its own box. */
 const dueBlock = computed(() => (shown.value ? dueNow(shown.value.lines, ticked.value, props.now, l => statusOf(l) === 'partial' || props.tickSource?.get(l.key) === 'you') : null));
@@ -916,7 +936,7 @@ const rows = computed(() => {
 function doneDayWords(d: TrackerDay): string {
   const w = whatLinesDo(d.lines, ticked.value);
   return boughtWords(
-    w.research.map(r => r.words),
+    doneRangesShown(w.research.map(r => r.words)),
     w.other.map(chipWords)
   );
 }
@@ -927,7 +947,7 @@ function runLead(run: readonly TrackerLine[]): string {
 function runWords(run: readonly TrackerLine[]): string {
   const w = whatLinesDo(run, ticked.value);
   return doneListWords(
-    w.research.map(r => r.words),
+    doneRangesShown(w.research.map(r => r.words)),
     w.other.map(chipWords)
   );
 }

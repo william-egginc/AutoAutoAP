@@ -8,12 +8,13 @@
 import { describe, expect, it } from 'vitest';
 import { renderHtml } from '@/test/renderComponent';
 import BuildUpTracker from './BuildUpTracker.vue';
-import { buildUpTracker, trackerSummary } from '@/lib/buildUpTracker';
+import { buildUpTracker, CHECK_IN_GAP, trackerSummary } from '@/lib/buildUpTracker';
+// Pinned to the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in lib/buildUpTracker.window.spec.ts.
 import { fixturePlan, HOURS, mt, ZONE } from '@/lib/buildUpTracker.fixture';
 
 const NOW = mt(10, 30, 12, 10);
 const plan = fixturePlan();
-const result = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
+const result = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW });
 
 async function render(): Promise<string> {
   const ticks = new Set<string>();

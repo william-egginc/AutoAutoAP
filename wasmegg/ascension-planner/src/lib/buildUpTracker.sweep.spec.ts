@@ -15,7 +15,8 @@
  * Fixed clock, placeholder actions, no wall-clock waits.
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker, buyRuleWords, compactPlan, lineText, sweepTail, type TrackerResult } from './buildUpTracker';
+import { buildUpTracker, buyRuleWords, compactPlan, lineText, sweepTail, type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { buildUpPlanFromSegments } from './followSim';
 import { fixturePlan, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction, BuildUpPlan } from '@/search/buildUpActions';
@@ -34,7 +35,7 @@ const r3 = (id: string, label: string, from: number, to: number, cheap: boolean,
 });
 
 function run(actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult {
-  return buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...over });
+  return buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: null, now: NOW, ...over });
 }
 
 describe('the Smart Buy line (DRAFT words)', () => {

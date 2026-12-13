@@ -16,7 +16,8 @@
  * Any other buy keeps its time.
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker, lineText } from './buildUpTracker';
+import { buildUpTracker, lineText, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -52,7 +53,7 @@ function plan(extra: BuildUpAction[]): BuildUpAction[] {
   ];
 }
 const run = (actions: BuildUpAction[], now = mt(11, 6, 9, 3)) =>
-  buildUpTracker({ actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now });
 
 describe('a pointless sweep buy just before a research sale', () => {
   it('is held to the sale: no 9:07 AM check-in, and the buys are in the 10:00 AM line', () => {

@@ -19,8 +19,8 @@ import {
   trackerSummary,
   writeTicks,
   clock12,
-  type TrackerResult,
-} from './buildUpTracker';
+  type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { fixtureActions, fixturePlan, HOURS, mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -28,7 +28,7 @@ const NOW = mt(10, 30, 12, 10);
 
 function run(over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult {
   const p = fixturePlan();
-  return buildUpTracker({
+  return buildUpTracker({ gapSeconds: CHECK_IN_GAP,
     actions: p.actions,
     zone: ZONE,
     hours: HOURS,

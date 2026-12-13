@@ -115,7 +115,7 @@ describe('the kept plan is re-timed from a newer save', () => {
     const { t, scope } = await keptThenNewer();
     expect(timesOf(t)).toEqual([mt(11, 6, 13, 59), mt(11, 6, 13, 59), mt(11, 6, 14, 2), mt(11, 6, 14, 39), mt(11, 6, 17, 42)]);
     expect(t.plan.value!.plan.actions.map(a => `${a.id} ${a.level}`)).toEqual(planA().actions.map(a => `${a.id} ${a.level}`));
-    expect(lineWith(t, 'Enlightened Chickens (101 → 102)').time).toBe('2:39 PM');
+    expect(lineWith(t, 'Enlightened Chickens (101 → 102)').time).toBe('2:44 PM'); // the buy is at 2:39 PM; its check-in is at the end of its 5 minute window (13 Dec 2026)
     scope.stop();
   });
 
@@ -134,7 +134,7 @@ describe('the kept plan is re-timed from a newer save', () => {
     const { t, scope } = await keptThenNewer();
     expect(t.ticks.value.has(lineWith(t, 'Neural Linking').key)).toBe(true);
     expect(t.ticks.value.has(lineWith(t, 'Enlightened Chickens (101 → 102)').key)).toBe(false);
-    expect(t.summary.value?.done).toBe(2);
+    expect(t.summary.value?.done).toBe(1); // was 2 before the check-in window merged two buys 3 minutes apart into one check-in
     scope.stop();
   });
 

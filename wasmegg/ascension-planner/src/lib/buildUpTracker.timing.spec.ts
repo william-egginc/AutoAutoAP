@@ -18,8 +18,8 @@ import {
   buildUpTracker,
   buySeconds,
   researchParts,
-  type TrackerResult,
-} from './buildUpTracker';
+  type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { HOURS, mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import { SALE_TIGHT_TAG, tightSaleWords } from './buildUpWords';
 import type { BuildUpAction } from '@/search/buildUpActions';
@@ -30,7 +30,7 @@ const buy = (t: number, id: string, label: string, from: number, to: number): Bu
  *  is; the defaults are pinned on their own below. */
 const MECH = { ...NO_BUY_TIME, buySecondsPerLevel: 0.5 };
 const run = (actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult =>
-  buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...MECH, ...over });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: null, now: NOW, ...MECH, ...over });
 const at = (r: TrackerResult) => r.checkIns.map(c => c.at);
 
 describe('buying time', () => {
@@ -43,11 +43,11 @@ describe('buying time', () => {
     const levels = items.reduce((n, a) => n + ((a.level ?? 0) - (a.fromLevel ?? 0)), 0);
     expect(levels).toBe(1418);
     const next = buy(mt(10, 29, 12, 20), 'zz_after', 'After', 0, 1);
-    const r = buildUpTracker({ actions: [...items, next], zone: ZONE, hours: null, now: NOW });
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: [...items, next], zone: ZONE, hours: null, now: NOW });
     // 1.5 s to open Research + 30 names x 1.4 s + 1,418 levels / 65 = 65.3 s; the next check-in is 60 s after that at most (planned 20 minutes later).
     expect(buySeconds(items, BUY_SECONDS_PER_LEVEL, BUY_SECONDS_PER_NAME)).toBeCloseTo(1.5 + 42 + 1418 / 65, 2);
     expect(at(r)).toEqual([mt(10, 29, 12, 0), mt(10, 29, 12, 20)]);
-    const dense = buildUpTracker({ actions: [...items, buy(mt(10, 29, 12, 1), 'zz_after', 'After', 0, 1)], zone: ZONE, hours: null, now: NOW });
+    const dense = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: [...items, buy(mt(10, 29, 12, 1), 'zz_after', 'After', 0, 1)], zone: ZONE, hours: null, now: NOW });
     expect(at(dense)[1] - at(dense)[0]).toBeCloseTo(1.5 + 42 + 1418 / 65 + 60, 1);
   });
   const T0 = mt(10, 29, 12, 0, 0);

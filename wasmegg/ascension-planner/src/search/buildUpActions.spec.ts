@@ -72,3 +72,29 @@ describe('toBuildUpActions: waits that end on a sale or 2x end (Joo 38bf12db)', 
     ]);
   });
 });
+
+describe('toBuildUpActions: gain (offline earnings per second a research buy adds; the check-in build\'s payback, 13 Dec 2026)', () => {
+  const only = (list: ReturnType<typeof toBuildUpActions>) => list.filter(a => a.kind === 'research');
+  it('is the income after the buy minus the income just before it', () => {
+    step = 0;
+    const list = only(toBuildUpActions([act('notification', {}, 0, 1e10), buy('neural_linking', 24, 5e10, 1.5e10), buy('neural_linking', 25, 5e10, 1.6e10)], START));
+    expect(list.map(a => a.gain)).toEqual([5e9, expect.closeTo(1e9, 0)]);
+    // payback = cost / gain, whole seconds: 5e10 / 5e9 = 10 s, 5e10 / 1e9 = 50 s.
+    expect(list.map(a => a.payback)).toEqual([10, 50]);
+  });
+  it('is absent when the buy adds nothing (delivery research) or the income is unknown before it', () => {
+    step = 0;
+    expect(only(toBuildUpActions([act('notification', {}, 0, 1e10), buy('neural_linking', 24, 5e10, 1e10)], START))[0].gain).toBeUndefined();
+    step = 0;
+    expect(only(toBuildUpActions([buy('neural_linking', 24, 5e10, 2e10)], START))[0].gain).toBeUndefined();
+    step = 0;
+    expect(only(toBuildUpActions([act('notification', {}, 0, 1e10), buy('neural_linking', 24, 5e10, 5e9)], START))[0].gain).toBeUndefined();
+  });
+  it('is only on research buys; cheap and cost are unchanged', () => {
+    step = 0;
+    const list = toBuildUpActions([act('notification', {}, 0, 1e10), buy('neural_linking', 24, 5e10, 1.5e10)], START);
+    for (const a of list.filter(a => a.kind !== 'research')) expect(a.gain).toBeUndefined();
+    expect(only(list)[0].cheap).toBe(true);
+    expect(only(list)[0].cost).toBe(5e10);
+  });
+});

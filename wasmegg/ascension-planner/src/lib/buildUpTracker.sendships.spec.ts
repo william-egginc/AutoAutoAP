@@ -13,8 +13,8 @@ import {
   BUY_SECONDS_SHIPS_OPEN,
   SHIP_LAUNCHES,
   buildUpTracker,
-  type TrackerResult,
-} from './buildUpTracker';
+  type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import { sendShipsLine } from './sendShipsWords';
 import type { BuildUpAction } from '@/search/buildUpActions';
@@ -26,7 +26,7 @@ const shift = (t: number, egg: string): BuildUpAction => ({ t, kind: 'shift', la
 const set = (t: number, id: string): BuildUpAction => ({ t, kind: 'artifactSet', label: `${id} set`, id, detail: 'equip_artifact_set' });
 const cars = (t: number, slot: number, from: number, to: number): BuildUpAction => ({ t, kind: 'trainCar', label: 'train car', slot, fromLevel: from, level: to });
 const run = (actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult =>
-  buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...over });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: null, now: NOW, ...over });
 const kinds = (r: TrackerResult, ci = 0) => r.lines.filter(l => l.checkIn === ci).map(l => l.kind);
 const at = (r: TrackerResult) => r.checkIns.map(c => c.at);
 /** The H1 check-in as Jordan's screenshot has it: research, shift to Humility, set swap, shift to Kindness, train cars, all at one minute. */

@@ -28,7 +28,7 @@
       @blur="open = false"
       @click.prevent="open ? (open = false) : show()"
     >
-      ?
+      {{ glyph }}
     </button>
 
     <Teleport to="body">
@@ -47,6 +47,9 @@
 
 <script setup lang="ts">
 import { nextTick, ref, useId } from 'vue';
+
+/** The mark: the app's "?" (default) or a literal "i" (Jordan's "small i", 12 Dec 2026; the choice is lib/researchBundleWords.ts TIP_GLYPH). */
+withDefaults(defineProps<{ glyph?: '?' | 'i' }>(), { glyph: '?' });
 
 /** One id per instance so `aria-describedby` points at THIS bubble, not the first on the page. */
 const id = `helptip-${useId()}`;
