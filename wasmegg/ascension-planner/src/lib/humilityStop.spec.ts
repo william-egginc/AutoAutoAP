@@ -192,3 +192,28 @@ describe('a route visit that passes straight through Humility (Jordan, 9 Dec 202
     expect(s?.offRoute).toBe(true);
   });
 });
+
+// humility-stay now (13 Dec 2026, QA rc2 FAIL): a save already on Humility with the wait or TE mode on stays there first, so the
+// route has no shift to Humility at its start and its first visit is the later H1 pass-through. The card must read the stay the
+// route holds now as the route's own stop (not "your route has you on another egg").
+describe('the route stays on Humility now (no shift to Humility; the first shift is hours away)', () => {
+  const NOW = 2_000_000;
+  const SAVE = { at: NOW - 60, nextTeSeconds: 40 * 3600 };
+  const STAY = leg([{ at: NOW + 6 * 86400, egg: 'curiosity' }, { at: NOW + 16 * 86400, egg: 'humility' }, { at: NOW + 16 * 86400 + 60, egg: 'kindness' }], NOW + 30 * 86400, { start: NOW - 60 });
+  it('is the current stop, from the plan start to the shift off, and not off-route', () => {
+    const s = humilityStopOf(STAY, NOW, 'humility', SAVE, { nextTeSeconds: 40 * 3600 });
+    expect(s).toEqual({ arrival: NOW - 60, end: NOW + 6 * 86400, lengthSeconds: 6 * 86400 + 60, current: true, approximate: false });
+    expect(s?.offRoute).toBeUndefined();
+  });
+  it('the same without the pass-through plan', () => {
+    expect(humilityStopOf(STAY, NOW, 'humility', SAVE)).toMatchObject({ current: true, end: NOW + 6 * 86400 });
+    expect(humilityStopOf(STAY, NOW, 'humility', SAVE)?.offRoute).toBeUndefined();
+  });
+  it('a first shift under an hour away (the held shift of mode off) keeps the off-route stop', () => {
+    const held = leg([{ at: NOW + 600, egg: 'curiosity' }, { at: NOW + 16 * 86400, egg: 'humility' }, { at: NOW + 17 * 86400, egg: 'kindness' }], NOW + 30 * 86400, { start: NOW - 60 });
+    expect(humilityStopOf(held, NOW, 'humility', SAVE)?.offRoute).toBe(true);
+  });
+  it('a save not on Humility still reads the route\'s later visit', () => {
+    expect(humilityStopOf(STAY, NOW, 'curiosity', null)).toMatchObject({ arrival: NOW + 16 * 86400, current: false });
+  });
+});

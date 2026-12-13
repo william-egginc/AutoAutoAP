@@ -64,6 +64,15 @@ function routeStopOf(leg: ActionLeg | null | undefined, now: number, saveEgg?: s
   if (!leg?.shifts?.length) return null;
   const approximate = !leg.simulated;
   const shifts = [...leg.shifts].sort((a, b) => a.at - b.at);
+  // humility-stay now (13 Dec 2026, QA rc2): a save on Humility with the wait or TE mode on stays there first, so the route has no shift
+  // to Humility at its start and its first shift off is hours away; a later Humility visit (H1) would read as the next stop. The stay
+  // the route holds now is the stop: from the plan start to that first shift. Under an hour is a held shift (mode off), not a stay.
+  if (saveEgg === 'humility' && now >= leg.start && now < leg.end && !shifts.some(sh => sh.at <= now)) {
+    const first = shifts.find(sh => sh.at > now);
+    if (first && first.egg !== 'humility' && first.at - now >= PASS_THROUGH_NO_RATE_SECONDS) {
+      return { arrival: leg.start, end: first.at, lengthSeconds: first.at - leg.start, current: true, approximate };
+    }
+  }
   for (let i = 0; i < shifts.length; i++) {
     if (shifts[i].egg !== 'humility') continue;
     const end = shifts[i + 1]?.at ?? leg.end;
