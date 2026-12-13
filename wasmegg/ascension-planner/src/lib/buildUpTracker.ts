@@ -208,6 +208,9 @@ export interface TrackerLine {
   /** Which parts have to be bought before the sale ends (part i, item i): the sale-priced names of a tight check-in; absent
    *  when none. All true: the one tag follows the last part (`tightTail`), else each tight part carries it. */
   tight?: boolean[];
+  /** A research line: seconds the check-in's first buy takes to pay for itself (`BuildUpAction.payback`) and that buy's name, for the payback tip. Absent when unknown. Not part of the line's text or ticks. */
+  payback?: number;
+  paybackName?: string;
   /** When the sale ends, on a line with `tight` names and on the tight warning line: the tag is only true before it (`settleTight`). */
   tightEnd?: number;
 }
@@ -782,6 +785,8 @@ interface Draft {
   parts?: string[];
   sweep?: boolean[];
   tight?: boolean[];
+  payback?: number;
+  paybackName?: string;
   /** Each research part's level before its first buy (parallel to `items`): for folding hidden sweep levels into the next shown range (buildUpSweepShown.ts); not kept on a line. */
   befores?: number[];
   /** How many hidden sweep drafts came before it in its check-in: added to the line key's number, so a hidden line leaves the keys of the rest as they were. */
@@ -810,6 +815,7 @@ function checkInLines(
       let j = i;
       while (j < items.length && items[j].kind === 'research') j++;
       const ps = researchParts(items.slice(i, j), st.sameName, tightOf);
+      const first = items[i];
       const m = sweepMarked(ps);
       // The names to buy before the sale ends: one tag at the end when every name is, else each on its own.
       const tight = ps.map(p => p.tight);
@@ -824,6 +830,7 @@ function checkInLines(
         parts,
         ...(m.sweep ? { sweep: m.sweep } : {}),
         ...(anyTight ? { tight } : {}),
+        ...(first.payback ? { payback: first.payback, paybackName: first.label } : {}),
       });
       i = j;
       continue;
@@ -1181,6 +1188,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
         ...(d.parts ? { parts: d.parts } : {}),
         ...(d.sweep ? { sweep: d.sweep } : {}),
         ...(d.tight ? { tight: d.tight, ...(ci.tightEnd ? { tightEnd: ci.tightEnd } : {}) } : {}),
+        ...(d.payback ? { payback: d.payback, ...(d.paybackName ? { paybackName: d.paybackName } : {}) } : {}),
         bold: BOLD.has(d.kind),
         granular: d.kind === 'research',
         tickable,

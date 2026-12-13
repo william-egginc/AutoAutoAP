@@ -78,7 +78,7 @@ describe('BuildUpTracker: the list', () => {
     expect(t).toMatch(/Now Fri Oct 30 12:10 PM · your save Fri Oct 30 12:05 PM \(5 min old\) ?\./);
     // Behind the "?" after the save line since 5 Nov 2026 (UX fluff review 2, item R12): a HelpTip, read from the source.
     expect(t).not.toContain('Plan from your save of');
-    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toContain('<HelpTip data-testid="buildup-plan" >Plan from your save of {{ dayClock(planSave, zone, now) }} · check-ins at least 1 min apart');
+    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toContain('<HelpTip data-testid="buildup-plan" :glyph="TIP_GLYPH" >{{ PLAN_TIP_WORDS(dayClock(planSave, zone, now)) }}{{ \' \' }}{{ SPACING_TIP_WORDS }}');
     expect(t).toContain('Fri Oct 30 18 check-ins Show less');
     expect(t).toContain('Fri Nov 13 1 check-in 10:00 AM');
     expect(t).toContain('9:02 AM · buy 14 Hyperloop Trains (slots 1-14), cars to 5 · offline 1 min');
@@ -323,7 +323,7 @@ describe('BuildUpTracker: the Smart Buy line (DRAFT words)', () => {
     buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: NOW, saleCount });
   it('behind the plan line\'s "?" since 5 Nov 2026 (UX fluff review 2, item R12); the words are the lib\'s', async () => {
     expect(withRule(3).buyRule).toBe("Buys follow Smart Buy, set to 3 sales (the Manual Planner's 70% Return card with its stepper on 3)");
-    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toMatch(/tick the rest by hand\.<template v-if="shown\.buyRule" >\{\{ ' ' \}\}\{\{ shown\.buyRule \}\}<\/template >/);
+    expect(fs.readFileSync(path.join(__dirname, 'BuildUpTracker.vue'), 'utf8').replace(/\s+/g, ' ')).toMatch(/\{\{ TICK_TIP_WORDS \}\}<template v-if="shown\.buyRule" >\{\{ ' ' \}\}\{\{ shown\.buyRule \}\}<\/template >/);
     expect(textOf(await render('ready', { result: withRule(3) }))).not.toContain('Buys follow Smart Buy');
   });
   it('1 sale, singular', async () => {
