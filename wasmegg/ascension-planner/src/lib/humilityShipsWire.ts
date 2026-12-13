@@ -1,11 +1,14 @@
 import type { ei } from 'lib';
 import { humilityShipsStaySeconds } from './humilityShipsStay';
-import type { HumilityMissionsFile } from './humilityMissions';
+import { launchSchedule, type HumilityMissionsFile } from './humilityMissions';
+import { defaultLaunchPlan } from './humilityShipsDefault';
 
 /**
  * humility-stay, ships (11 Dec 2026), page side: the two SearchInputs Tables' `humilityShipsStaySeconds` fills, only while the wait for the
  * ships is on (`on`: lib/sendShipsSetting.ts `humilityShipsOn`, the mode 'wait'), else `{}` so every key stays what it was. The launch plan is the loaded
  * humility missions file's FIRST visit (lowest `visitIndex`: the leg's first Humility stop); the ships already out come from the save.
+ * With NO file (no visit), 13 Dec 2026 (Jordan: option A): a standard launch plan is assumed, whether or not ships are out
+ * (lib/humilityShipsDefault.ts); the sim waits for the later of that and the ships' return.
  */
 export function shipsStayInputs(o: {
   on: boolean;
@@ -18,8 +21,14 @@ export function shipsStayInputs(o: {
   const visits = o.file?.visits ?? [];
   const first = visits.length ? visits.reduce((a, b) => (b.visitIndex < a.visitIndex ? b : a)) : null;
   const s = humilityShipsStaySeconds({ visit: first, ftlLevel: o.ftlLevel, backup: o.backup, planStart: o.planStart });
+  let forSeconds = s.forSeconds;
+  if (!first) {
+    const plan = defaultLaunchPlan(o.backup, o.ftlLevel);
+    const seconds = plan ? launchSchedule(plan, o.ftlLevel).totalSeconds : 0;
+    if (seconds > 0 && Number.isFinite(seconds)) forSeconds = seconds;
+  }
   return {
-    ...(s.forSeconds !== undefined ? { humilityStayForSeconds: s.forSeconds } : {}),
+    ...(forSeconds !== undefined ? { humilityStayForSeconds: forSeconds } : {}),
     ...(s.shipsBackAt !== undefined ? { humilityShipsBackAt: s.shipsBackAt } : {}),
   };
 }
