@@ -130,3 +130,29 @@ describe('the literal reading: the check-in is at the window END (the default un
     expect(at[0]).toBe(T + 20 * 60);
   });
 });
+
+describe('the sale-end exception under the literal reading', () => {
+  it('a sale buy two minutes before the sale ends is checked in AT the sale end, not at its 5 minute window\'s end', () => {
+    const buys = [
+      { t: mt(11, 6, 10, 0), kind: 'event', label: 'research sale', id: 'research', on: true } as BuildUpAction,
+      research(mt(11, 7, 9, 58), 'comfy_nests', 1, 100 * H),
+      { t: mt(11, 7, 10, 0), kind: 'event', label: 'research sale', id: 'research', on: false } as BuildUpAction,
+    ];
+    expect(checkIns(buys, undefined, 'end')).toEqual([mt(11, 7, 10, 0)]);
+  });
+  it('a sale buy with room is checked in at its own window\'s end (5 minutes)', () => {
+    const buys = [
+      { t: mt(11, 6, 10, 0), kind: 'event', label: 'research sale', id: 'research', on: true } as BuildUpAction,
+      research(mt(11, 6, 12, 0), 'comfy_nests', 1, 100 * H),
+    ];
+    expect(checkIns(buys, undefined, 'end')).toEqual([mt(11, 6, 12, 5)]);
+  });
+  it('a buy before the sale starts does not join a window with a sale buy: the sale ends the bundle', () => {
+    const buys = [
+      research(mt(11, 6, 9, 50), 'comfy_nests', 1, 20 * H),
+      { t: mt(11, 6, 10, 0), kind: 'event', label: 'research sale', id: 'research', on: true } as BuildUpAction,
+      research(mt(11, 6, 10, 10), 'chrystal_shells', 1, 20 * H),
+    ];
+    expect(checkIns(buys)).toEqual([mt(11, 6, 9, 50), mt(11, 6, 10, 10)]);
+  });
+});

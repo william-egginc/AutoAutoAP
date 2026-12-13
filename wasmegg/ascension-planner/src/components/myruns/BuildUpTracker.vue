@@ -552,6 +552,7 @@ import HelpTip from '@/components/auto/HelpTip.vue';
 import AnimatedDots from '@/components/auto/AnimatedDots.vue';
 import { CHECK_IN_NOW_OFFERED, CHECK_IN_NOW_WORDS, NEXT_CHECK_IN_WORDS, PLAN_TIP_WORDS, SPACING_TIP_WORDS, TICK_TIP_WORDS, TIP_GLYPH, paybackTipWords } from '@/lib/researchBundleWords';
 import { nextCheckInClock, paybackDuration } from '@/lib/buildUpNext';
+import { doneRangesShown } from '@/lib/buildUpMoreDone';
 import { BUY_TIME_NOTE, DATE_TIGHT_NOTE, DUE_NOW_SUB, DUE_NOW_TICK_NOTE, SALE_TIGHT_MARK, dueNowWords, tightSaleWords } from '@/lib/buildUpWords';
 import { clock12, dayClock, dayTitle, dayView, gapWords, lineText, settleTight, sweepTail, tightTail, type TrackerDay, type TrackerLine, type TrackerResult, type TrackerSummary } from '@/lib/buildUpTracker';
 import { getNextSaleEnd } from 'lib/planners/events';
@@ -935,7 +936,7 @@ const rows = computed(() => {
 function doneDayWords(d: TrackerDay): string {
   const w = whatLinesDo(d.lines, ticked.value);
   return boughtWords(
-    w.research.map(r => r.words),
+    doneRangesShown(w.research.map(r => r.words)),
     w.other.map(chipWords)
   );
 }
@@ -946,7 +947,7 @@ function runLead(run: readonly TrackerLine[]): string {
 function runWords(run: readonly TrackerLine[]): string {
   const w = whatLinesDo(run, ticked.value);
   return doneListWords(
-    w.research.map(r => r.words),
+    doneRangesShown(w.research.map(r => r.words)),
     w.other.map(chipWords)
   );
 }
