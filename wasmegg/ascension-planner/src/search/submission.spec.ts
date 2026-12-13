@@ -41,6 +41,34 @@ describe('tooManySubmissionsMessage', () => {
     expect(tooManySubmissionsMessage()).toMatch(/wait a minute/);
     expect(tooManySubmissionsMessage(0)).toMatch(/wait a minute/);
   });
+
+  // R11.10 (code review 22 Nov, coll-gaps-b-5): a long wait read "too many submissions from your connection in the
+  // last minute ... wait about 29700 seconds". A wait past two minutes is not the per-minute gate: Words' line
+  // (Jordan's go, 12 Dec), the hours rounded up.
+  it('a long wait: the Leaderboard has taken all it can for now, in whole hours rounded up', () => {
+    expect(tooManySubmissionsMessage(29700)).toBe(
+      'The Leaderboard has taken all it can from you for now. Nothing was lost: press Submit again in about 9 h.'
+    );
+    expect(tooManySubmissionsMessage(8 * 3600)).toMatch(/in about 8 h\.$/);
+    expect(tooManySubmissionsMessage(121)).toMatch(/in about 1 h\.$/);
+    expect(tooManySubmissionsMessage(29700)).not.toMatch(/last minute|seconds/);
+  });
+
+  it('the per-minute gate (two minutes or less) keeps its line', () => {
+    expect(tooManySubmissionsMessage(120)).toMatch(/about 120 seconds/);
+    expect(tooManySubmissionsMessage(60)).toMatch(/in the last minute/);
+  });
+
+  it('the rename and the sweep read the same line ("press it" for a rename)', () => {
+    expect(tooManySubmissionsMessage(29700).replace('press Submit', 'press it')).toMatch(/press it again in about 9 h/);
+    const sweepRead = readFileSync(new URL('../explorer/SweepUpload.vue', import.meta.url), 'utf8');
+    expect(sweepRead).toContain('const msg = tooManySubmissionsMessage(body.retryAfter);');
+    const store = readFileSync(new URL('../stores/chainSearch.ts', import.meta.url), 'utf8');
+    expect(store).toContain("tooManySubmissionsMessage(detail.retryAfter).replace('press Submit', 'press it')");
+    expect(store).toContain(
+      'if (res.status === 429) return { ok: false, message: tooManySubmissionsMessage(detail.retryAfter) };'
+    );
+  });
 });
 import type { LegSummary } from './types';
 
