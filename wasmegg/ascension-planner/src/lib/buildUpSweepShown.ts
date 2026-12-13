@@ -13,7 +13,9 @@
  * totals (the engine bought them) and never reach the tracker's lines, so they are never "behind" or "next"; the line keys
  * are the tracker's own (it keeps each line's slot), so ticks stored before stay on the same lines.
  *
- * NOT A RESULT CODE INPUT: it reads the tracker's drafts only. Words: lib/buildUpWords.ts.
+ * A RESULT CODE INPUT (lib/resultCodeHash.ts): lib/buildUpTracker.ts is one and imports this file, so an edit here, even a comment,
+ * changes the hash (the 4 Dec 2026 rule and the 12 Dec fold both did). It reads the tracker's drafts only. Words: lib/buildUpWords.ts,
+ * which is not an input.
  */
 import { getCommonResearches, TIER_UNLOCK_THRESHOLDS } from '@/calculations/commonResearch';
 import type { PlanItem } from './buildUpBought';
