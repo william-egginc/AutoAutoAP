@@ -113,8 +113,12 @@ export const SIM_SOURCES = [
  *  wait counted from the arrival). Unset by default, never set by the generator: no cell can move. No SIM_VERSION bump.
  *  12 Dec 2026 (humility-stay ships v3, beta): re-pasted for auto/ascension.ts (the ships stay lasts until the ships are back or
  *  Humility's next TE, whichever is later; no early finish). Only with a ships wait set, never by the generator: no cell can move.
+ *  No SIM_VERSION bump.
+ *  13 Dec 2026 (humility-stay now, beta): re-pasted for auto/ascension.ts (shipsStay and shipsWaitAt exported, unchanged) and
+ *  auto/buildUp.ts (`stayNow`: a build-up farm already on Humility stays first). Only with a stay set by the search for a save
+ *  on Humility; the generator never calls the build-up, and with no `stayNow` the walk is as it was: no cell can move.
  *  No SIM_VERSION bump. */
-export const SIM_SOURCE_HASH = '1b26cc33e89ba50a9f5358c764308362bcbfbd50d540b01712c259ed9f9c6e46';
+export const SIM_SOURCE_HASH = '746aee2cc120a6ac1b5404e4255240ed323e1b78d3d7a03ef9b595a01b116a10';
 
 /**
  * Why a table's cells may not match this page's simulator, or null when they do. A table with no

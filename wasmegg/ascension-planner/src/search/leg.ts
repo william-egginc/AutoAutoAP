@@ -21,9 +21,10 @@ import {
   runContinueCurrent,
   runAscensionFromC3Variant,
   isPurchase,
+  shipsWaitAt,
 } from '@/auto/ascension';
 import { runC3Variants, type C3Params, type C3Variant } from '@/auto/shifts/c3';
-import { runBuildUpUntilC3, type BuildUpPre } from '@/auto/buildUp';
+import { runBuildUpUntilC3, type BuildUpPre, type StayNow } from '@/auto/buildUp';
 import { calculateMaxVehicleSlots } from 'lib/planners/calculations/shippingCapacity';
 import { getResearchById } from '@/calculations/commonResearch';
 // LOW-TE OPENING (auto/lowTeOpening.ts)
@@ -540,6 +541,29 @@ function shipsSeconds(inputs: SearchInputs): number | undefined {
   return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : undefined;
 }
 
+/**
+ * humility-stay now (13 Dec 2026; Jordan's beta 00b892d6c at 2:52 PM: a save on Humility with "Wait for ships, then shift" was
+ * sent to Kindness at once, the stay coming only at H1 five days later): the stay the build-up's farm makes first when the save
+ * is already on Humility (auto/buildUp.ts `StayNow`). Wait for ships: the longer of the launch plan and the ships already out,
+ * from the plan start (`shipsWaitAt`, as H1 counts it from its arrival). Next TE, then leave: its next TE. At `rateOf()`, the
+ * save's own rate, asked for only when there is a stay. Undefined, so the build-up is exactly as before, when the mode is off,
+ * the save is on another egg, or the farm on Humility is bare (the opening visit: it builds first, `builtPastOpening`).
+ */
+export function buildUpStayNow(inputs: SearchInputs, start: EngineState, startTime: number, rateOf: () => number): StayNow | undefined {
+  if (start.currentEgg !== 'humility' || !builtPastOpening(start)) return undefined;
+  const ships = shipsWaitAt(shipsSeconds(inputs), shipsBackAt(inputs), startTime);
+  if (ships === undefined && !inputs.humilityStay) return undefined;
+  const rate = rateOf();
+  if (!(rate > 0)) return undefined;
+  return ships !== undefined ? { shipsSeconds: ships, rate } : { nextTe: true, rate };
+}
+
+/** humility-stay now: the stay params H1 gets on a build-up, none once the farm stayed on Humility first (one stay per leg, as
+ *  the Continue leg's `humilityStayed`); else `stayParams`, as before. */
+export function buildUpH1Params(inputs: SearchInputs, humilityStayed: boolean | undefined): C3Params | undefined {
+  return humilityStayed ? undefined : stayParams(inputs);
+}
+
 /** Everything the build reads: the start state, the context (its save by identity, the rest by value,
  *  the player's hours for the hook that waits for them), the start time and TE. */
 function legBuildKey(inputs: SearchInputs, baseState: EngineState, ctx: SimulationContext, startTE: number): string {
@@ -855,6 +879,8 @@ interface BuildUpBuild {
   /** The one variant in `variants` whose build buys nothing: the farm's buying for this sale is done, so it shifts to
    *  H1 at once (`isShiftNow`). `runLeg` takes it only when it is sooner than continue. */
   shiftNow?: C3Variant;
+  /** humility-stay now: the farm stayed on Humility first (`buildUpStayNow`), so H1 does not stay again. */
+  humilityStayed?: true;
 }
 
 /** Whether a build-up variant's build buys anything: a research, vehicle, train car, hab or silo purchase
@@ -917,7 +943,14 @@ function buildUpBuild(inputs: SearchInputs, baseState: EngineState, startTime: n
     // 30 minutes each time, the shift to Kindness sliding from 3:07 to 3:24 to 4:23 PM).
     const age = inputs.farmAge;
     const c1Spent = age ? age.seconds + Math.max(0, startTime - age.at) : 0;
-    const pre = isMidC3(start) ? midC3Pre(start) : runBuildUpUntilC3(start, ctx, c1Spent);
+    const pre = isMidC3(start)
+      ? midC3Pre(start)
+      : runBuildUpUntilC3(
+          start,
+          ctx,
+          c1Spent,
+          buildUpStayNow(inputs, start, startTime, () => computeSnapshot(start, ctx, { skipGrowth: true }).elr)
+        );
     let { actions, state, elapsedSeconds } = pre;
     if (!pre.stayOnCuriosity) {
       // C3 shifts to Curiosity: it waits for the player, as a fresh build's does (runLeg).
@@ -945,6 +978,7 @@ function buildUpBuild(inputs: SearchInputs, baseState: EngineState, startTime: n
           variants,
           ...(variants.length ? {} : { buysNothing: true as const }),
           ...(shiftNow ? { shiftNow } : {}),
+          ...(pre.humilityStayed ? { humilityStayed: true as const } : {}),
         }
       : null;
   }
@@ -970,7 +1004,7 @@ function buildBuildUpVariant(
   const res: Partial<Record<VariantKey, VariantResult>> = {};
   for (const v of variants) {
     const key = (v.attemptTier13Unlock ? `${v.saleCount}-sale-tier13` : `${v.saleCount}-sale`) as VariantKey;
-    res[key] = runAscensionFromC3Variant(b.start, b.preC3, v, b.ctx, startTime, `asc_${idx}_buildup`, targetTE, endOverride, stayParams(inputs));
+    res[key] = runAscensionFromC3Variant(b.start, b.preC3, v, b.ctx, startTime, `asc_${idx}_buildup`, targetTE, endOverride, buildUpH1Params(inputs, b.humilityStayed));
   }
   if (!Object.keys(res).length) return null;
   const byEnd = endOverride !== undefined;

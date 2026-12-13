@@ -954,8 +954,9 @@ function shipsSet(forSeconds: number | undefined, backAt: number | undefined): b
 /** AAAP (humility-stay, ships; Jordan, 11 Dec: "always wait for ships and whichever is later"): the stay on Humility, from
  *  `state` (on Humility, or shifting there first), at `rate`. It lasts until the ships are back (`shipsSeconds`) or Humility's
  *  next TE, whichever is later, and never past `left`. The goal being met on Humility first does not end it.
- *  When the next TE is the later, this is exactly the next-TE stay (`runTEWaitShift` to passed + 1). */
-function shipsStay(
+ *  When the next TE is the later, this is exactly the next-TE stay (`runTEWaitShift` to passed + 1). Exported for the
+ *  build-up's stay on a farm already on Humility (auto/buildUp.ts `StayNow`, 13 Dec 2026). */
+export function shipsStay(
   state: EngineState,
   context: SimulationContext,
   humilityPassed: number,
@@ -969,8 +970,9 @@ function shipsStay(
 }
 
 /** AAAP (humility-stay, ships): the wait on Humility for an arrival at `arrivedAt` (unix seconds): the longer of the launch plan's
- *  seconds (from arrival) and the time until the ships already out are back. Undefined when that is at or below 0 (no ships wait). */
-function shipsWaitAt(forSeconds: number | undefined, backAt: number | undefined, arrivedAt: number): number | undefined {
+ *  seconds (from arrival) and the time until the ships already out are back. Undefined when that is at or below 0 (no ships wait).
+ *  Exported for the build-up's stay on a farm already on Humility (search/leg.ts `buildUpStayNow`, 13 Dec 2026). */
+export function shipsWaitAt(forSeconds: number | undefined, backAt: number | undefined, arrivedAt: number): number | undefined {
   const out = typeof backAt === 'number' && Number.isFinite(backAt) ? backAt - arrivedAt : 0;
   return shipsStaySeconds(Math.max(shipsStaySeconds(forSeconds) ?? 0, out));
 }

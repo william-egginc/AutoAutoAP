@@ -43,7 +43,9 @@ import { getResearchById, isTierUnlocked } from '@/calculations/commonResearch';
 import { eggOfShift, holdForPlayer } from './hold';
 import { habsMaxed } from './shifts/i1';
 import { HYPERLOOP_ID } from 'lib/planners/calculations/plannerVehiclePurchasePlan';
-import { continueOpeningRounds, isPurchase, SKIP_WHEN_NO_PURCHASES, tagShiftName } from './ascension';
+import { continueOpeningRounds, isPurchase, shipsStay, SKIP_WHEN_NO_PURCHASES, tagShiftName } from './ascension';
+import { runTEWaitShift } from './shifts/te-wait';
+import { countTEThresholdsPassed } from '@/lib/truthEggs';
 
 /** A step whose purchases, made in place, take no longer than this keeps them and drops its shift. */
 export const IN_PLACE_SECONDS = 1800;
@@ -183,6 +185,23 @@ export interface BuildUpPre {
   shifted: string[];
   /** Whether C3 should start without a shift (the farm is on Curiosity by then). */
   stayOnCuriosity: boolean;
+  /** AAAP (humility-stay now): the farm stayed on Humility first (`StayNow`), so H1 does not stay again. Absent otherwise. */
+  humilityStayed?: true;
+}
+
+/**
+ * AAAP (humility-stay now, 13 Dec 2026; Jordan's beta 00b892d6c at 2:52 PM: a save on Humility with "Wait for ships, then shift"
+ * was sent to Kindness at once, the stay coming only at H1 five days later): the stay a farm already on Humility makes before
+ * anything else, as the Continue leg's Humility visit and H1's are (ascension.ts). search/leg.ts `buildUpStayNow` works it out.
+ */
+export interface StayNow {
+  /** "Wait for ships, then shift": the ships wait from the plan start (ascension.ts `shipsWaitAt`), seconds. The stay is the
+   *  longer of this and Humility's next TE (ascension.ts `shipsStay`). */
+  shipsSeconds?: number;
+  /** "Next TE, then leave": the stay is to Humility's next TE. */
+  nextTe?: boolean;
+  /** The save's own laying rate, eggs per second (the Continue leg's: search/leg.ts `elrNow`). */
+  rate: number;
 }
 
 /**
@@ -190,7 +209,7 @@ export interface BuildUpPre {
  * which is the plan start). The result plugs into `runC3Variants` and `runAscensionFromC3Variant`
  * exactly as `runUntilShift(.., 'C3')` does for a fresh build.
  */
-export function runBuildUpUntilC3(start: EngineState, context: SimulationContext, c1Spent = 0): BuildUpPre {
+export function runBuildUpUntilC3(start: EngineState, context: SimulationContext, c1Spent = 0, stayNow?: StayNow): BuildUpPre {
   let state = JSON.parse(JSON.stringify(start)) as EngineState;
   let elapsedSeconds = 0;
   const actions: Action[] = [];
@@ -200,6 +219,24 @@ export function runBuildUpUntilC3(start: EngineState, context: SimulationContext
     state = r.endState;
     elapsedSeconds += r.elapsedSeconds;
   };
+
+  // AAAP (humility-stay now): a farm on Humility with a stay asked for stays first, from the plan start, with no shift (it is
+  // there already) and so no wait for the player; then the walk below goes on from the farm the stay left. Not on Humility,
+  // or no stay asked for: nothing here, the walk exactly as it was.
+  let humilityStayed = false;
+  if (stayNow && state.currentEgg === 'humility' && stayNow.rate > 0 && (stayNow.shipsSeconds !== undefined || stayNow.nextTe)) {
+    const passed = countTEThresholdsPassed(state.eggsDelivered?.['humility'] || 0);
+    state.lastStepTime = elapsedSeconds;
+    const stay =
+      stayNow.shipsSeconds !== undefined
+        ? shipsStay(state, context, passed, stayNow.rate, Infinity, stayNow.shipsSeconds)
+        : runTEWaitShift(state, context, 'humility', passed + 1, stayNow.rate, Infinity);
+    // A stay with nothing to wait (at the TE cap with no ships, or no time to it): H1 keeps its own.
+    if (stay.elapsedSeconds > 0) {
+      take(stay);
+      humilityStayed = true;
+    }
+  }
 
   if (stillInC1(state)) {
     state.lastStepTime = elapsedSeconds;
@@ -278,5 +315,12 @@ export function runBuildUpUntilC3(start: EngineState, context: SimulationContext
   }
 
   state.lastStepTime = elapsedSeconds;
-  return { actions, state, elapsedSeconds, shifted, stayOnCuriosity: state.currentEgg === 'curiosity' };
+  return {
+    actions,
+    state,
+    elapsedSeconds,
+    shifted,
+    stayOnCuriosity: state.currentEgg === 'curiosity',
+    ...(humilityStayed ? { humilityStayed: true as const } : {}),
+  };
 }
