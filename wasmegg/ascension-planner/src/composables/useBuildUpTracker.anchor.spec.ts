@@ -111,10 +111,10 @@ describe('the tracker anchors on the save the plan was simulated from', () => {
     expect(t.plan.value?.saveSeconds).toBe(PLAN_SAVE);
     expect(t.plan.value?.anchorFarm).toEqual(farm(93, 29, 13));
     expect(t.bought.value?.fit).toBe('fits');
-    expect(t.ticks.value.has(lineAt(t, 13, 59))).toBe(true);
-    expect(t.ticks.value.has(lineAt(t, 14, 2))).toBe(true);
-    expect(t.ticks.value.has(lineAt(t, 14, 27))).toBe(false);
-    expect(t.summary.value?.done).toBe(2);
+    // The window rule (13 Dec 2026, no payback known: 5 minutes, checked in at the window's end): the 1:59 and 2:02 pm buys are one check-in, at 2:04 pm; the 2:27 pm buy's is at 2:32 pm.
+    expect(t.ticks.value.has(lineAt(t, 14, 4))).toBe(true);
+    expect(t.ticks.value.has(lineAt(t, 14, 32))).toBe(false);
+    expect(t.summary.value?.done).toBe(1);
     scope.stop();
   });
 
@@ -174,7 +174,7 @@ describe('a save still coming in: the card waits for it', () => {
     r.saveLoading.value = false;
     await nextTick();
     expect(t.state.value).toBe('ready');
-    expect(t.summary.value?.done).toBe(2);
+    expect(t.summary.value?.done).toBe(1); // was 2 before the check-in window merged the 1:59 and 2:02 pm buys
     scope.stop();
   });
 });

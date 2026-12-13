@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  CHECK_IN_NOW_OFFERED,
   CHECK_IN_NOW_WORDS,
   MORE_DONE_WORDS,
   NEXT_CHECK_IN_WORDS,
@@ -16,6 +17,7 @@ import {
   SHOW_MORE_DONE_WORDS,
   SPACING_TIP_WORDS,
   TICK_TIP_WORDS,
+  TIP_GLYPH,
   paybackTipWords,
 } from './researchBundleWords';
 
@@ -35,6 +37,12 @@ describe('the sentences, verbatim', () => {
     expect(NEXT_CHECK_IN_WORDS('12:35 PM')).toBe('Next check-in about 12:35 PM');
     expect(NEXT_CHECK_IN_WORDS('Sat 9:00 AM')).toBe('Next check-in about Sat 9:00 AM');
     expect(CHECK_IN_NOW_WORDS).toBe('Check in now');
+  });
+  it('the switches Jordan has not decided are all in their safe position', () => {
+    expect(CHECK_IN_NOW_OFFERED).toBe(false);
+    expect(TIP_GLYPH).toBe('?');
+    expect(SHOW_MORE_DONE_WORDS).toBe(false);
+    expect(PAYBACK_TIP_NAMES_BUY).toBe(false);
   });
   it('the payback tip: the approved sentence, and the named form is off until Jordan picks it', () => {
     expect(PAYBACK_TIP_WORDS('2 h 13 min')).toBe('Pays for itself in about 2 h 13 min');

@@ -23,8 +23,8 @@ import {
   SET_SWAP_ITEMS,
   buildUpTracker,
   buySeconds,
-  type TrackerResult,
-} from './buildUpTracker';
+  type TrackerResult, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { mt, NO_BUY_TIME, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -39,7 +39,7 @@ const shift = (t: number, egg: string): BuildUpAction => ({ t, kind: 'shift', la
 const prestige = (t: number): BuildUpAction => ({ t, kind: 'prestige', label: 'prestige', id: 'curiosity' });
 const set = (t: number, id: string): BuildUpAction => ({ t, kind: 'artifactSet', label: `${id} set`, id, detail: 'equip_artifact_set' });
 const run = (actions: BuildUpAction[], over: Partial<Parameters<typeof buildUpTracker>[0]> = {}): TrackerResult =>
-  buildUpTracker({ actions, zone: ZONE, hours: null, now: NOW, ...over });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: null, now: NOW, ...over });
 const at = (r: TrackerResult) => r.checkIns.map(c => c.at);
 /** A second action of a later check-in, far enough out that only the buying time moves it. */
 const after = (t: number) => research(t, 'zz_after', 0, 1);

@@ -9,8 +9,13 @@
 
 /** The top line of the open tracker, at the next check-in's time (rounded down to the minute, hence "about"). */
 export const NEXT_CHECK_IN_WORDS = (time: string): string => `Next check-in about ${time}`;
-/** The same line when the next check-in's time is already past. Words' check: OK, matches "Due now" below it (PENDING JORDAN's OK of the exact words). */
+/** The same line when the next check-in's time is already past. New player wording: Words likes it, but PENDING JORDAN's OK, so it is off
+ *  (orchestrator, 13 Dec 2026). Off: the line is simply not shown when the next check-in is due or overdue (the "Due now" fold below says so). */
 export const CHECK_IN_NOW_WORDS = 'Check in now';
+export const CHECK_IN_NOW_OFFERED = false;
+
+/** The mark of a tip: the app's "?" circle (HelpTip's default) or, if Jordan wants it, a literal "i" (one prop on HelpTip). PENDING JORDAN. */
+export const TIP_GLYPH: 'i' | '?' = '?';
 
 /** The payback tip on a research row (behind the small "?" tip): the first buy's payback, in the tracker's "2 h 13 min" style. */
 export const PAYBACK_TIP_WORDS = (duration: string): string => `Pays for itself in about ${duration}`;

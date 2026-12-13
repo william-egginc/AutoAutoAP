@@ -72,11 +72,29 @@ import { CHEAP_SWEEP_MARK, SALE_TIGHT_MARK, researchRangeWords, tightSaleWords }
 import { sendShipsLine } from './sendShipsWords';
 import { SALE_END_WORDS, SALE_START_WORDS } from './trackerSaleWords';
 import { hideUnneededSweeps } from './buildUpSweepShown';
+import { tierOpeners } from './buildUpWindow';
 
 export { CHEAP_SWEEP_MARK };
 
 /** The minimum gap between check-ins, seconds: offline time, counted from the END of a check-in's buying. */
 export const CHECK_IN_GAP = 60;
+/** THE CHECK-IN WINDOW (13 Dec 2026, wireframes/research-bundles-proposal-2026-12-12.md section 2; display only): a window opens at the plan's
+ *  next research buy and lasts clamp(WINDOW_FLOOR_SECONDS, WINDOW_SHARE x that buy's payback, WINDOW_CAP_SECONDS); the check-in is at its END and
+ *  takes every research buy inside it. A sale buy, a buy that adds no earnings and one with no payback known get the floor: never a longer guess. */
+export const WINDOW_FLOOR_SECONDS = 300;
+export const WINDOW_CAP_SECONDS = 3600;
+export const WINDOW_SHARE = 0.05;
+/** WHERE in its window a check-in falls: 'end' (the spec as written: the window's end, so every buy in it is made at its end) or 'last' (the time of
+ *  the last buy in the window, never past its end: no delay for a lone buy). 'end' until Design confirms 'last' (13 Dec 2026). */
+export type WindowCheckIn = 'end' | 'last';
+export const WINDOW_CHECK_IN: WindowCheckIn = 'end';
+/** How long the window a research buy opens lasts, seconds. `at` is when it is bought (inside a sale: the floor, whatever the payback). */
+export function windowFor(a: Pick<BuildUpAction, 'payback' | 't'>, at: number = a.t): number {
+  if (isResearchSaleActive(at)) return WINDOW_FLOOR_SECONDS;
+  const p = a.payback;
+  if (typeof p !== 'number' || !Number.isFinite(p) || p <= 0) return WINDOW_FLOOR_SECONDS;
+  return Math.min(WINDOW_CAP_SECONDS, Math.max(WINDOW_FLOOR_SECONDS, Math.round(WINDOW_SHARE * p)));
+}
 /** What buying takes a person, recalibrated 8 Dec 2026 from the game-hands replay of a full fresh ascension (notes/aaap-sync-2026-12-08/V1.md:
  *  every phase of the plan's buy list on a contract farm, human estimates per phase, checked against the saves). Before (6 Dec,
  *  Jordan's co-op through iPhone Mirroring) it charged research only: 2 s a line and 0.03 s a level. Now:
@@ -244,6 +262,8 @@ export interface TrackerInput {
   /** The research levels at the plan's start (BuildUpPlan.start.researchLevels). With them the cheap-sweep buys the plan
    *  does not need for a Tier 12 / Tier 13 unlock are left out (lib/buildUpSweepShown.ts); without, all are shown. */
   startLevels?: Readonly<Record<string, number>> | null;
+  /** Where in its window a check-in falls (`WINDOW_CHECK_IN` when absent): for the specs that pin each reading. */
+  windowCheckIn?: WindowCheckIn;
 }
 
 export interface TrackerResult {
@@ -677,19 +697,41 @@ interface Group {
   end: number;
   /** A sale buy the player's hours would have pushed past the sale's end. */
   nightSale?: boolean;
+  /** The window a research buy opened (`windowFor`): where it ends, the first and last buy's due time, whether the bundle is closed, and whether it opened in a sale. */
+  win?: { end: number; last: number; closed: boolean; sale: boolean };
 }
 
 function regroup(
   dues: Due[],
   gap: number,
   hours: Availability | null,
-  buy: { perLevel: number; perName: number; rates: BuyRates; ctx: BuyContext }
+  buy: { perLevel: number; perName: number; rates: BuyRates; ctx: BuyContext },
+  openers?: ReadonlySet<BuildUpAction>,
+  checkIn: WindowCheckIn = WINDOW_CHECK_IN
 ): Group[] {
   const awake = (t: number) => (hours ? nextAvailable(t, hours) : t);
   const groups: Group[] = [];
   const endOf = (g: Group) => g.at + buySeconds(g.items, buy.perLevel, buy.perName, buy.rates, buy.ctx);
   for (const { a, due } of dues) {
     const cur = groups[groups.length - 1];
+    // The window rule: a research buy inside the open window joins it (the check-in stays at the window's end); anything else ends the bundle,
+    // and a shift, vehicle, hab or silo buy due before the window's end is checked in when it is due, with what was bought so far.
+    if (openers && cur?.win && !cur.win.closed) {
+      const w = cur.win;
+      if (a.kind === 'research' && due <= w.end && isResearchSaleActive(due) === w.sale) {
+        cur.items.push(a);
+        w.last = Math.max(w.last, due);
+        if (checkIn === 'last') cur.at = Math.max(cur.at, due);
+        // A tier unlock ends the bundle: its check-in is when the opening buy is due, so the new tier's buys fall in the next one.
+        if (openers.has(a)) {
+          w.closed = true;
+          cur.at = Math.max(due, w.last);
+        }
+        continue;
+      }
+      w.closed = true;
+      if (due < cur.at) cur.at = Math.max(due, w.last);
+    }
     if (cur && due <= cur.at) {
       cur.items.push(a);
       continue;
@@ -711,6 +753,17 @@ function regroup(
     if (cur && at < endOf(cur)) {
       cur.items.push(a);
       if (nightSale) cur.nightSale = true;
+      continue;
+    }
+    if (openers && a.kind === 'research') {
+      // The check-in is at the window's END (inside a sale: never past the sale's end).
+      const sale = isResearchSaleActive(due);
+      let end = at + windowFor(a, due);
+      if (!sale && hours) end = awake(end);
+      if (sale) end = Math.max(at, Math.min(end, getNextSaleEnd(due)));
+      const opens = openers.has(a);
+      const when = checkIn === 'end' && !opens ? end : at;
+      groups.push({ at: when, items: [a], end: when, win: { end, last: due, closed: opens, sale }, ...(nightSale ? { nightSale } : {}) });
       continue;
     }
     groups.push({ at, items: [a], end: at, ...(nightSale ? { nightSale } : {}) });
@@ -961,7 +1014,8 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
     rates: { ...BUY_RATES, ...input.buyRates, ...(sendShips ? {} : { shipsOpen: 0, shipLaunch: 0 }) },
     ctx: buyContext(actions),
   };
-  const groups = regroup(dueActions(actions), gap, hours, buy);
+  // Windows (display only) unless a spec asks for a fixed gap (`gapSeconds`, the pre-window rule they pin).
+  const groups = regroup(dueActions(actions), gap, hours, buy, input.gapSeconds === undefined ? tierOpeners(input.startLevels, actions) : undefined, input.windowCheckIn);
 
   // Names two research items share (the tier tells them apart).
   const ids = new Map<string, Set<string>>();

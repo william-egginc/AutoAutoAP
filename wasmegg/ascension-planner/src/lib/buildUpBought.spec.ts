@@ -18,7 +18,8 @@ import {
   type PlanItem,
   type SaveFarm,
 } from './buildUpBought';
-import { buildUpTracker, type TrackerLine } from './buildUpTracker';
+import { buildUpTracker, type TrackerLine, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { fixturePlan, HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpStart } from '@/search/buildUpActions';
 
@@ -140,7 +141,7 @@ describe('itemBought, table-driven (one line per item kind)', () => {
 
 describe('vehicle tiers climbed in one moment (Trike -> QT -> Hyperloop): only the last tier counts', () => {
   it('the tracker line carries one item per slot, the last vehicle, with its cars', () => {
-    const r = buildUpTracker({
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP,
       actions: [
         { t: T0, kind: 'vehicle', label: 'Trike', slot: 0, itemId: 0 },
         { t: T0, kind: 'vehicle', label: 'Quantum Transporter', slot: 0, itemId: 10 },
@@ -266,7 +267,7 @@ describe('saveFit: whether the save can tick this plan', () => {
 
 describe('the fixture plan: a fresh save only ADDS ticks', () => {
   const plan = fixturePlan();
-  const r = buildUpTracker({ actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: mt(10, 30, 12, 10) });
+  const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: plan.actions, zone: ZONE, hours: HOURS, siloSeconds: plan.siloSeconds, startSilos: 1, startEgg: 'curiosity', now: mt(10, 30, 12, 10) });
   const anchor = farm({ researchLevels: { comfy_nests: 50, leafsprings: 30 }, siloCount: 4, habIds: [12, 12, 13, null] });
   const start = plan.start!;
   // Saves through the build-up, each further on than the last.

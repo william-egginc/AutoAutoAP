@@ -4,7 +4,8 @@
  * tiers 1-11, Tier 13 at 1655 from tiers 1-12 (lib/planners/calculations/commonResearch.ts).
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker, type TrackerLine } from './buildUpTracker';
+import { buildUpTracker, type TrackerLine, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import type { BuildUpAction } from '@/search/buildUpActions';
 
 const ZONE = 'America/Denver';
@@ -20,7 +21,7 @@ const buy = (min: number, id: string, from: number, to: number, cheap = false): 
   ...(cheap ? { cheap: true } : {}),
 });
 const run = (actions: BuildUpAction[], startLevels?: Record<string, number> | null) =>
-  buildUpTracker({ actions, zone: ZONE, hours: null, siloSeconds: 0, startSilos: 1, startEgg: 'curiosity', now: T0, ...(startLevels !== undefined ? { startLevels } : {}) });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: null, siloSeconds: 0, startSilos: 1, startEgg: 'curiosity', now: T0, ...(startLevels !== undefined ? { startLevels } : {}) });
 const research = (lines: TrackerLine[]) => lines.filter(l => l.kind === 'research');
 
 // 1380 levels in tiers 1-11 at the start: ten short of Tier 12.

@@ -10,7 +10,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { carryTicksByItem, retimeActions, retimePlan } from './buildUpRetime';
-import { buildUpTracker } from './buildUpTracker';
+import { buildUpTracker, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction, BuildUpPlan } from '@/search/buildUpActions';
 
@@ -132,7 +133,7 @@ describe('an overdue shift chain never moves ahead of the buys planned before it
   });
   it('the tracker list reads buy research, then the shift, the set swap and the shift again', () => {
     const retimed = retimeActions(old(), freshBuys()).actions;
-    const r = buildUpTracker({ actions: retimed, zone: ZONE, hours: HOURS, now: at(11, 14), buySecondsPerLevel: 0, buySecondsPerName: 0 });
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: retimed, zone: ZONE, hours: HOURS, now: at(11, 14), buySecondsPerLevel: 0, buySecondsPerName: 0 });
     const texts = r.lines.filter(l => l.tickable).map(l => l.text);
     const buyAt = texts.findIndex(t => /timeline_diversion/.test(t));
     const shiftAt = texts.findIndex(t => /shift/i.test(t));
@@ -182,7 +183,7 @@ describe('the kept order of the player\'s actions survives a re-time, whatever t
   });
   it('the tracker shows one buy block, then the shifts', () => {
     const retimed = retimeActions(kept(), fresh()).actions;
-    const r = buildUpTracker({ actions: retimed, zone: ZONE, hours: HOURS, now: at(12, 9), buySecondsPerLevel: 0, buySecondsPerName: 0 });
+    const r = buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions: retimed, zone: ZONE, hours: HOURS, now: at(12, 9), buySecondsPerLevel: 0, buySecondsPerName: 0 });
     const texts = r.lines.filter(l => l.tickable).map(l => l.text);
     const lastBuy = texts.map((t, i) => (/^buy /.test(t) ? i : -1)).reduce((m, i) => Math.max(m, i), -1);
     const firstShift = texts.findIndex(t => /shift/i.test(t));
@@ -297,7 +298,7 @@ describe('retimePlan', () => {
 });
 
 describe('the tracker\'s lines after the re-time', () => {
-  const input = (actions: BuildUpAction[]) => ({ actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: at(19, 56) });
+  const input = (actions: BuildUpAction[]) => ({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: at(19, 56) });
   const lineOf = (actions: BuildUpAction[], what: string) => buildUpTracker(input(actions)).lines.find(l => l.text.includes(what))!;
 
   it('"buy atomic_purification (28 → 29)" moves from 7:41 PM to 7:52 PM, Eggsistor 24 → 25 from 9:04 PM to 9:16 PM', () => {
@@ -310,7 +311,7 @@ describe('the tracker\'s lines after the re-time', () => {
 });
 
 describe('carryTicksByItem: a ticked line follows its buys to the line they are on now', () => {
-  const input = (actions: BuildUpAction[]) => ({ actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: at(19, 56) });
+  const input = (actions: BuildUpAction[]) => ({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now: at(19, 56) });
   const lines = (actions: BuildUpAction[]) => buildUpTracker(input(actions)).lines.filter(l => l.tickable);
   const keyOf = (ls: ReturnType<typeof lines>, what: string) => ls.find(l => l.text.includes(what))!.key;
 

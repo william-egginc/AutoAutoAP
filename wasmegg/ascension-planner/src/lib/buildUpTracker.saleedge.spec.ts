@@ -12,7 +12,8 @@
  * player knows it is the one to do first. A buy with more room has none.
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker, lineText } from './buildUpTracker';
+import { buildUpTracker, lineText, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -32,7 +33,7 @@ const plan = (t: number): BuildUpAction[] => [
   { t: mt(11, 7, 10, 0), kind: 'event', label: 'research sale', id: 'research', on: false },
 ];
 const run = (t: number) =>
-  buildUpTracker({
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP,
     actions: plan(t),
     zone: ZONE,
     hours: HOURS,

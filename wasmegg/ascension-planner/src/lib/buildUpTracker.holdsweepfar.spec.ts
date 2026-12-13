@@ -18,7 +18,8 @@
  * now has one in between; it had none and expected "not held").
  */
 import { describe, expect, it } from 'vitest';
-import { buildUpTracker, lineText } from './buildUpTracker';
+import { buildUpTracker, lineText, CHECK_IN_GAP } from './buildUpTracker';
+// These pin what they pin under the pre-window 60 s rule (`gapSeconds`): the check-in window (13 Dec 2026) is pinned in buildUpTracker.window.spec.ts.
 import { HOURS, mt, ZONE } from './buildUpTracker.fixture';
 import type { BuildUpAction } from '@/search/buildUpActions';
 
@@ -45,7 +46,7 @@ const sale = (t: number): BuildUpAction[] => [
   { t, kind: 'event', label: 'research sale', id: 'research', on: true },
 ];
 const run = (actions: BuildUpAction[], now: number) =>
-  buildUpTracker({ actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now });
+  buildUpTracker({ gapSeconds: CHECK_IN_GAP, actions, zone: ZONE, hours: HOURS, siloSeconds: 97200, startSilos: 9, startEgg: 'curiosity', now });
 
 describe('a pointless sweep buy days before a research sale, with nothing bought in between', () => {
   const actions = [
