@@ -377,7 +377,7 @@ export function researchParts(
   items: readonly BuildUpAction[],
   sameName: ReadonlySet<string>,
   tightOf?: (a: BuildUpAction) => boolean
-): { id: string; level: number; text: string; cheap: boolean; tight: boolean }[] {
+): { id: string; level: number; before: number; text: string; cheap: boolean; tight: boolean }[] {
   const order: string[] = [];
   const by = new Map<string, { name: string; id?: string; lo: number; hi: number; cheap: boolean; tight: boolean }>();
   for (const a of items) {
@@ -406,7 +406,7 @@ export function researchParts(
     const r = by.get(k)!;
     // From the level before the first buy (`lo` is the first level bought) to the last: the Manual Planner's range,
     // "max" when the last is the research's max level (spec-maxlevel, lib/buildUpWords.ts).
-    return { id: k, level: r.hi, text: researchRangeWords(r.name, Math.min(r.lo, r.hi) - 1, r.hi, r.id), cheap: r.cheap, tight: r.tight };
+    return { id: k, level: r.hi, before: Math.min(r.lo, r.hi) - 1, text: researchRangeWords(r.name, Math.min(r.lo, r.hi) - 1, r.hi, r.id), cheap: r.cheap, tight: r.tight };
   });
 }
 
@@ -729,6 +729,8 @@ interface Draft {
   parts?: string[];
   sweep?: boolean[];
   tight?: boolean[];
+  /** Each research part's level before its first buy (parallel to `items`): for folding hidden sweep levels into the next shown range (buildUpSweepShown.ts); not kept on a line. */
+  befores?: number[];
   /** How many hidden sweep drafts came before it in its check-in: added to the line key's number, so a hidden line leaves the keys of the rest as they were. */
   slot?: number;
 }
@@ -765,6 +767,7 @@ function checkInLines(
         kind: 'research',
         text: `buy ${parts.join(', ')}${tail}`,
         items: ps.map(p => ({ kind: 'research', id: p.id, level: p.level })),
+        befores: ps.map(p => p.before),
         parts,
         ...(m.sweep ? { sweep: m.sweep } : {}),
         ...(anyTight ? { tight } : {}),
@@ -997,6 +1000,7 @@ export function buildUpTracker(input: TrackerInput): TrackerResult {
   }).filter(c => c.drafts.length);
   // Cheap-sweep buys the plan does not need for a Tier 12 / 13 unlock are not shown; each draft keeps its slot for the line key.
   const gone = hideUnneededSweeps(input.startLevels, allCis.flatMap(c => c.drafts));
+  for (const c of allCis) for (const d of c.drafts) delete d.befores;
   const cis: CI[] = gone.size
     ? allCis.filter(c => {
         let hidden = 0;
