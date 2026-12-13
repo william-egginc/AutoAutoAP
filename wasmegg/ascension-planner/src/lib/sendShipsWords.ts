@@ -23,26 +23,28 @@ export const SEND_SHIPS_HELP =
 export const HUMILITY_MODE_DRAFT = false;
 /** Whether "Next TE, then leave" is offered. False hides it: tick-on then migrates to "ships" and keeps the stay card. */
 export const TE_MODE_OFFERED = true;
-/** Whether "Next TE, then leave" changes the ROUTE. False while it is the interim (the rockets card only). When the Joo patch lands and this turns true,
- *  the default for an absent key becomes Ships, then shift: a route-changing default is not OK. */
-export const TE_MODE_CHANGES_ROUTE = false;
-/** Whether the mode 'wait' ("Wait for ships, then shift", Words' version b) is offered. False: it is not in the dropdown and a stored 'wait' is
- *  ignored, until Jordan picks and OKs the words. */
-export const WAIT_MODE_OFFERED = false;
-/** Version a instead: "Ships, then shift" becomes the wait for the ships. The one-line switch; false while Jordan has not picked. */
+/** Whether "Next TE, then leave" changes the ROUTE. True since Jordan's OK (12 Dec 2026): the default for an absent key is Ships, then shift
+ *  (a route-changing default is not OK), and 'te' is a search input. Beta only until the release that carries it. */
+export const TE_MODE_CHANGES_ROUTE = true;
+/** Whether the mode 'wait' ("Wait for ships, then shift", Words' version b) is offered. True since Jordan's pick (12 Dec 2026, the short help
+ *  line). False would hide it from the dropdown and ignore a stored 'wait'. */
+export const WAIT_MODE_OFFERED = true;
+/** Version a instead: "Ships, then shift" becomes the wait for the ships. Jordan picked version b (12 Dec 2026), so this stays false. */
 export const SHIPS_MODE_WAITS = false;
 export const HUMILITY_MODE_LABEL = 'Humility stops';
 export const HUMILITY_MODE_OPTIONS = {
   none: 'No ships',
   ships: 'Ships, then shift',
+  wait: 'Wait for ships, then shift',
   te: 'Next TE, then leave',
 } as const;
 export const HUMILITY_MODE_HELP = {
   none: 'No "send your ships" line in the tracker. This changes the tracker, not your route.',
   ships:
     'Adds a "send your ships" line at each Humility stop, and the route carries on as planned. The ships keep flying after you leave, but their drops come home only when you next visit Humility. This changes the tracker, not your route.',
-  te: "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet.",
+  wait: 'Send your ships, then stay on Humility until they are back and your next Humility TE has come, whichever is later. Every later date moves. This changes your route.',
+  te: 'Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.',
 } as const;
-/** For the real mode 3 (the route changes); unused until it lands. */
-export const HUMILITY_MODE_HELP_ROUTE = 'Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.';
+/** Mode 3's line, now that it changes the route (the interim "for now this changes the rockets card only" line is gone). */
+export const HUMILITY_MODE_HELP_ROUTE = HUMILITY_MODE_HELP.te;
 export const HUMILITY_MODE_INSTANT_OFF = 'While this is on, instant answers are off. The page works your route out exactly, and that takes longer.';

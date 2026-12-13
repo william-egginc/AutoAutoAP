@@ -1,7 +1,7 @@
 /**
  * THE SHIPS STAY HAS ITS OWN MODE (the orchestrator, 11 Dec 2026): "Next TE, then leave" ('te') is the next-TE stay only; waiting for the ships is
- * 'wait' ("Wait for ships, then shift", Words' version b), behind WAIT_MODE_OFFERED = false until Jordan picks and OKs the words. If he picks
- * version a instead ("Ships, then shift" becomes the wait), SHIPS_MODE_WAITS is the one-line switch. Local setting; never offered here.
+ * 'wait' ("Wait for ships, then shift", Words' version b), offered since Jordan's pick (12 Dec 2026, short help text): WAIT_MODE_OFFERED = true.
+ * Version a ("Ships, then shift" becomes the wait) stays behind SHIPS_MODE_WAITS = false. Local setting.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -16,16 +16,23 @@ Object.assign(globalThis, {
 });
 
 import { humilityModeFrom, humilityShipsOf, humilityStayOf, sendShipsOfMode, stayCardOfMode } from './sendShipsSetting';
-import { HUMILITY_MODE_OPTIONS, SHIPS_MODE_WAITS, WAIT_MODE_OFFERED } from './sendShipsWords';
+import { HUMILITY_MODE_HELP, HUMILITY_MODE_OPTIONS, SHIPS_MODE_WAITS, WAIT_MODE_OFFERED } from './sendShipsWords';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const base = { mode: null as unknown, tickOff: false, draft: false, teOffered: true, teChangesRoute: false };
 
 describe("the 'wait' mode", () => {
-  it('is hidden: not offered, not in the dropdown, and version a is off', () => {
-    expect(WAIT_MODE_OFFERED).toBe(false);
+  it('is offered (Jordan, 12 Dec 2026: version b, short help): in the dropdown between Ships and Next TE; version a stays off', () => {
+    expect(WAIT_MODE_OFFERED).toBe(true);
     expect(SHIPS_MODE_WAITS).toBe(false);
-    expect(Object.keys(HUMILITY_MODE_OPTIONS)).toEqual(['none', 'ships', 'te']);
+    expect(Object.keys(HUMILITY_MODE_OPTIONS)).toEqual(['none', 'ships', 'wait', 'te']);
+    expect(HUMILITY_MODE_OPTIONS.wait).toBe('Wait for ships, then shift');
+  });
+  it('its help line is the short text exactly as Jordan chose it, and every option has a help line', () => {
+    expect(HUMILITY_MODE_HELP.wait).toBe(
+      'Send your ships, then stay on Humility until they are back and your next Humility TE has come, whichever is later. Every later date moves. This changes your route.'
+    );
+    expect(Object.keys(HUMILITY_MODE_HELP)).toEqual(Object.keys(HUMILITY_MODE_OPTIONS));
   });
   it('a stored "wait" is read only once it is offered; else the usual default', () => {
     expect(humilityModeFrom({ ...base, mode: 'wait', waitOffered: true })).toBe('wait');

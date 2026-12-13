@@ -40,8 +40,8 @@ describe('humilityModeFrom: the mode from what this browser remembers', () => {
     expect(humilityModeFrom({ ...base, tickOff: false, mode: 'junk', teChangesRoute: true })).toBe('ships');
     // An explicit choice of it still wins.
     expect(humilityModeFrom({ ...base, mode: 'te', teChangesRoute: true })).toBe('te');
-    // Today mode 3 is the interim (the card only), and the flag says so.
-    expect(TE_MODE_CHANGES_ROUTE).toBe(false);
+    // Jordan OK'd the route-changing mode (12 Dec 2026), so the flag is on.
+    expect(TE_MODE_CHANGES_ROUTE).toBe(true);
   });
 });
 
@@ -65,10 +65,11 @@ describe('what each mode does', () => {
 describe('Words\' texts (Jordan, 9 Dec 2026)', () => {
   it('the label, the options and the mode 3 line as given', () => {
     expect(HUMILITY_MODE_LABEL).toBe('Humility stops');
-    expect(HUMILITY_MODE_OPTIONS).toEqual({ none: 'No ships', ships: 'Ships, then shift', te: 'Next TE, then leave' });
-    expect(HUMILITY_MODE_HELP.te).toBe(
-      "For now this changes the rockets card only. It plans a stay on Humility until your next Humility TE, but your route and its dates don't include the stay yet."
-    );
+    expect(HUMILITY_MODE_OPTIONS).toEqual({ none: 'No ships', ships: 'Ships, then shift', wait: 'Wait for ships, then shift', te: 'Next TE, then leave' });
+    expect(Object.keys(HUMILITY_MODE_OPTIONS)).toEqual(['none', 'ships', 'wait', 'te']);
+    // The route-changing line replaces the interim one ("for now this changes the rockets card only").
+    expect(HUMILITY_MODE_HELP.te).toBe('Your route stays on Humility until your next Humility TE, then carries on. Every later date moves. This changes your route.');
+    expect(HUMILITY_MODE_HELP.te).toBe(HUMILITY_MODE_HELP_ROUTE);
   });
   it('the help lines for modes 1 and 2, and the two kept for the real mode 3 (unused until it lands)', () => {
     expect(HUMILITY_MODE_HELP.none).toBe('No "send your ships" line in the tracker. This changes the tracker, not your route.');

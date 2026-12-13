@@ -28,11 +28,13 @@ describe('humilityStayOf: only the mode "te", and only once it changes the route
     expect(humilityStayOf('ships', true)).toBe(false);
     expect(humilityStayOf('none', true)).toBe(false);
   });
-  it('the live switch follows the stored mode and the flag (the flag is off until Jordan OKs the words)', () => {
-    expect(TE_MODE_CHANGES_ROUTE).toBe(false);
+  it('the live switch follows the stored mode and the flag (the flag is on: Jordan OK\'d the words, 12 Dec 2026)', () => {
+    expect(TE_MODE_CHANGES_ROUTE).toBe(true);
     setHumilityMode('te');
-    expect(humilityStayOn.value).toBe(false);
+    expect(humilityStayOn.value).toBe(true);
     setHumilityMode('ships');
+    expect(humilityStayOn.value).toBe(false);
+    setHumilityMode('wait');
     expect(humilityStayOn.value).toBe(false);
   });
 });
