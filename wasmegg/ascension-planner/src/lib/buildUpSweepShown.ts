@@ -17,7 +17,7 @@
  */
 import { getCommonResearches, TIER_UNLOCK_THRESHOLDS } from '@/calculations/commonResearch';
 import type { PlanItem } from './buildUpBought';
-import { CHEAP_SWEEP_MARK } from './buildUpWords';
+import { CHEAP_SWEEP_MARK, RANGE_ARROW } from './buildUpWords';
 
 /** The tiers whose unlock a sweep buy is shown for. */
 export const SWEEP_TIERS = [12, 13] as const;
@@ -28,6 +28,8 @@ export interface SweepDraft {
   items?: PlanItem[];
   parts?: string[];
   sweep?: boolean[];
+  /** Each research part's level before its first buy, parallel to `items` (the tracker's drafts carry it for the fold). */
+  befores?: number[];
 }
 
 const TIER_OF = new Map(getCommonResearches().map(r => [r.id, r.tier]));
@@ -86,6 +88,35 @@ export function hideUnneededSweeps(startLevels: Readonly<Record<string, number>>
       if (o.levels > have - TIER_UNLOCK_THRESHOLDS[T - 1]) for (const s of o.seen) kept.add(keyOf(s.d, s.i));
       open.delete(T);
     }
+  }
+  // THE FOLD (12 Dec 2026, Jer: a Tier 13 research's cheap 79 → 105 were hidden and the next line read "105 → 111" at a save of 79):
+  // the levels a hidden sweep buy covers are folded into the next SHOWN range of the same research when it continues from them,
+  // so the line reads "79 → 111". Hidden levels with no later shown buy of that research stay hidden, as before.
+  const folded = new Map<string, { from: number; to: number }>();
+  for (const d of drafts) {
+    if (d.kind !== 'research' || !d.items || !d.befores) continue;
+    const keep = d.items.map((_, i) => !d.sweep?.[i] || kept.has(keyOf(d, i)));
+    // The hidden parts of the line first, then the shown ones: the same check-in, the levels are contiguous either way.
+    d.items.forEach((item, i) => {
+      if (keep[i] || item.kind !== 'research') return;
+      const cur = folded.get(item.id);
+      const before = d.befores![i];
+      folded.set(item.id, cur && cur.to === before ? { from: cur.from, to: item.level } : { from: before, to: item.level });
+    });
+    d.items.forEach((item, i) => {
+      if (!keep[i] || item.kind !== 'research') return;
+      const f = folded.get(item.id);
+      if (!f) return;
+      folded.delete(item.id);
+      const before = d.befores![i];
+      if (f.to !== before || !d.parts) return;
+      const was = `(${before} ${RANGE_ARROW} `;
+      const at = d.parts[i].lastIndexOf(was);
+      if (at < 0) return;
+      const part = `${d.parts[i].slice(0, at)}(${f.from} ${RANGE_ARROW} ${d.parts[i].slice(at + was.length)}`;
+      d.text = d.text.replace(d.parts[i], part);
+      d.parts[i] = part;
+    });
   }
   for (const d of drafts) {
     if (d.kind !== 'research' || !d.items || !d.sweep?.some(Boolean)) continue;
