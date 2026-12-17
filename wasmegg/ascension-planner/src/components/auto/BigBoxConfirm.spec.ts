@@ -96,7 +96,8 @@ describe('useBigBoxConfirm (one question at a time)', () => {
       expect(bigBoxAsk.value?.step).toBe(2);
       bigBoxAsk.value!.answer(true);
       expect(await p).toBe(true);
-      expect(await confirmBigBox({ ...input, routes: 100000 })).toBe(true);
+      // At 100,000 routes and under 12 h: no question (the fixture's 63 h would ask now, lib/bigBoxHours.ts).
+      expect(await confirmBigBox({ ...input, routes: 100000, seconds: 5 * 3600 })).toBe(true);
       const q = confirmBigBox({ ...input, routes: 600000 });
       bigBoxAsk.value!.answer(false);
       expect(await q).toBe(false);

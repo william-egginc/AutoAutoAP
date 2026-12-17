@@ -11,7 +11,8 @@
  * Module state rather than a store: one question at a time for the whole page, and nothing to keep.
  */
 import { shallowRef } from 'vue';
-import { confirmBigBoxFlow, type BigBoxInput, type BigBoxQuestion } from '@/search/bigBox';
+import { type BigBoxInput, type BigBoxQuestion } from '@/search/bigBox';
+import { confirmBigBoxByHours } from '@/lib/bigBoxHours';
 
 /** The question on screen, null when none. */
 export interface BigBoxAsk extends BigBoxQuestion {
@@ -51,8 +52,8 @@ export function askBigBox(q: BigBoxQuestion): Promise<boolean> {
   });
 }
 
-/** Whether to start a box of this size: true at once at or under 100,000 routes, else the player's
- *  answer to one or two questions. */
+/** Whether to start a box of this size: true at once at or under 100,000 routes and 12 h (lib/bigBoxHours.ts), else the
+ *  player's answer to one or two questions. */
 export function confirmBigBox(input: BigBoxInput): Promise<boolean> {
-  return confirmBigBoxFlow(input, askBigBox);
+  return confirmBigBoxByHours(input, askBigBox);
 }
