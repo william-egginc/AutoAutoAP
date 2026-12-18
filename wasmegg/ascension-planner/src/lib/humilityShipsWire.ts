@@ -2,6 +2,7 @@ import type { ei } from 'lib';
 import { humilityShipsStaySeconds } from './humilityShipsStay';
 import { launchSchedule, type HumilityMissionsFile } from './humilityMissions';
 import { defaultLaunchPlan } from './humilityShipsDefault';
+import { fuelStopsSetUp } from './humilityFuelStops';
 
 /**
  * humility-stay, ships (11 Dec 2026), page side: the two SearchInputs Tables' `humilityShipsStaySeconds` fills, only while the wait for the
@@ -18,6 +19,8 @@ export function shipsStayInputs(o: {
   planStart: number;
 }): { humilityStayForSeconds?: number; humilityShipsBackAt?: number } {
   if (!o.on) return {};
+  // No fuel stops set up (17 Dec 2026, Jordan): the wait is a no-op, ships already out included (lib/humilityFuelStops.ts).
+  if (!fuelStopsSetUp({ file: o.file, backup: o.backup })) return {};
   const visits = o.file?.visits ?? [];
   const first = visits.length ? visits.reduce((a, b) => (b.visitIndex < a.visitIndex ? b : a)) : null;
   const s = humilityShipsStaySeconds({ visit: first, ftlLevel: o.ftlLevel, backup: o.backup, planStart: o.planStart });

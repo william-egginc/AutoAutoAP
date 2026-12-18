@@ -7,7 +7,7 @@
   opened, as in the Manual Planner (HumilityOptimizer.vue).
 -->
 <template>
-  <section v-if="stop && initialStateStore.proPermit" class="rounded-lg border border-indigo-200 bg-indigo-50/40" data-testid="runs-rockets">
+  <section v-if="stop && initialStateStore.proPermit && !cardHidden" class="rounded-lg border border-indigo-200 bg-indigo-50/40" data-testid="runs-rockets">
     <button
       type="button"
       class="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left min-h-[44px]"
@@ -59,7 +59,9 @@ import { formatMoment } from '@/lib/clock';
 import { stopDurationText, type HumilityStop } from '@/lib/humilityStop';
 import { offRouteStopLine, passThroughStopLine } from '@/lib/offRouteStopWords';
 import { visitForStop } from '@/lib/optimizerStop';
+import { rocketsCardHidden } from '@/lib/humilityFuelStops';
 import { plainError } from '@/lib/plainError';
+import { useHumilityMissionsStore } from '@/stores/humilityMissions';
 import { useHumilityOptimizerStore } from '@/stores/humilityOptimizer';
 import { useInitialStateStore } from '@/stores/initialState';
 
@@ -73,6 +75,8 @@ const props = defineProps<{
 
 const store = useHumilityOptimizerStore();
 const initialStateStore = useInitialStateStore();
+// A readable, spent tank with no file visit: nothing to plan from (17 Dec 2026, Jordan), so the card is not shown (lib/humilityFuelStops.ts).
+const cardHidden = computed(() => rocketsCardHidden({ file: useHumilityMissionsStore().file, tankFuels: store.player?.tankFuels }));
 
 const open = ref(false);
 // The time on the stop at the moment it was opened: the visit does not move with the minute clock, which would re-solve
