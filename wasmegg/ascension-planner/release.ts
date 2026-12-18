@@ -33,6 +33,7 @@
  * A .ts file on purpose: the repo ignores *.json in this folder (it is for player backups).
  */
 const history: { at: string; note: string; level?: 'small' | 'big' }[] = [
+  { at: '2026-12-18T23:59:00Z', note: 'Research buys close together are now one check-in, so there are fewer, with “Next check-in” under Now. New Humility option “Wait for ships, then shift”. Kept answers are worked out again once.', level: 'big' },
   { at: '2026-12-12T12:00:00Z', note: 'Fixed: after a newer save or switching accounts, the tracker and Right now could keep a plan from a half-loaded farm. Once after this update, Right now shows “Working out your shifts” for a while.' },
   { at: '2026-12-09T18:00:00Z', note: 'The build-up tracker now times buying from a played-through run: research is a bit quicker, and habs, vehicles, train cars, silos and artifact swaps now count too.' },
   { at: '2026-12-07T03:30:02Z', note: 'Instant answers match your gear the same way every time, and some gear sets now get more accurate dates.' },

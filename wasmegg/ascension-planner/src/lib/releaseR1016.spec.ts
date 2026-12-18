@@ -5,10 +5,9 @@ import release from '../../release';
 const entry = release.history.find(h => h.note.includes('Working out your shifts'));
 
 describe('release.ts R10.16 entry', () => {
-  it('is the newest entry and small (no level)', () => {
+  it('is listed, small (no level), just below the R11 entry', () => {
     expect(entry).toBeDefined();
-    expect(release.history[0]).toBe(entry);
-    expect(release.note).toBe(entry!.note);
+    expect(release.history[1]).toBe(entry);
     expect(entry!.level).toBeUndefined();
   });
   it('quotes the app string exactly, with a capital W', () => {
