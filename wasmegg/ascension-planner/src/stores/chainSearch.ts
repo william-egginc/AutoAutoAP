@@ -1502,8 +1502,19 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     if (bestSoFarTicker) clearInterval(bestSoFarTicker);
     bestSoFarTicker = null;
   }
+  /**
+   * Another account is loaded than the one the run going (or just ended) was started on: the yes and the name on the page are that one's, so
+   * nothing of the run is agreed or sent with them (22 Dec 2026). Its result stays kept under its own account (`keepFinishedResult`).
+   */
+  function runFromElsewhere(): boolean {
+    return !!bestSoFarAccount && consentState.account !== bestSoFarAccount;
+  }
   /** The player agreed, in the screen's box, during the run (or changed the name it goes under). */
   function agreeBestSoFar(nickname: string): void {
+    if (bestSoFar.value && runFromElsewhere()) return;
+    takeRunYes(nickname);
+  }
+  function takeRunYes(nickname: string): void {
     shareWithdrawn.value = false;
     if (bestSoFar.value)
       bestSoFar.value = { ...bestSoFar.value, consent: { nickname }, asked: false, sendOnAgree: false };
@@ -1624,7 +1635,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
   let bestSoFarAccount = '';
   let autoSendKept = false;
   function autoSendBestOn(): boolean {
-    if (bestSoFarAccount && consentState.account !== bestSoFarAccount) return autoSendKept;
+    if (runFromElsewhere()) return autoSendKept;
     autoSendKept = stepAwayOptions.value.autoSendBest;
     return autoSendKept;
   }
@@ -1700,7 +1711,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       // A carried-on run that already sent a row under a name has the player's yes for that name (not
       // once an explicit no is on record for the account: `owedRow`).
       const row = owedRow(run.kind);
-      if (row) agreeBestSoFar(row.nickname);
+      if (row) takeRunYes(row.nickname);
       else if (!run.asked) {
         askBestSoFar();
         autoAsked = true;
@@ -5282,6 +5293,8 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // A deadline route (schema 8) is its own result: it must not mark the fastest run on screen as
     // sent, nor drop that run's pending table, nor pick up its rechecks.
     const deadlineSend = payload.deadline !== undefined;
+    // Whose result it is, taken now too: another account loaded since the run began moves `accountPartition` (22 Dec 2026).
+    const resultOwner = deadlineSend ? deadlineResultOwner.value : chainResultOwner.value;
     // The key of the result being SENT, taken now: the awaits below give the page time to change it.
     const sentKey = saved ? saved.resultKey : safeResultKey();
     // A best so far (Send best so far): no table, no rechecks, and the result is not "sent" -- the
@@ -5382,7 +5395,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     // The owner code (search/owner.ts): what lets this browser find the run again if it lands on
     // the flagged board, fold a repeated send, put a name on it later, and let this account's later
     // runs replace its older plans. Random, per account, never derived from the player id.
-    const partition = saved ? saved.partition : await accountPartition();
+    const partition = saved ? saved.partition : resultOwner || (await accountPartition());
     const owner = partition ? ownerToken(partition) : null;
     // A board that never answers must not leave the send on "Sending..." for good.
     const ctrl = new AbortController();
@@ -10419,6 +10432,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     beginBestSoFar,
     endBestSoFar,
     agreeBestSoFar,
+    runFromElsewhere,
     askBestSoFar,
     bestSoFarSettled,
     sendBestSoFar,

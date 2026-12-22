@@ -2035,6 +2035,11 @@ async function sendFinished(): Promise<void> {
   // Stopped early it still sends: the board labels it partial rather than exhaustive (leaderboardRank).
   // Withdrawn during the run (the agreement, or the sweep card's "I understand"): nothing goes.
   if (store.shareWithdrawn || store.error || store.bestDays <= 0) return;
+  // Another account loaded since: not sent under its name and yes; kept under the run's own (Send it now there).
+  if (store.runFromElsewhere()) {
+    dropCarried();
+    return;
+  }
   stampName.value = false;
   // The send needs the box ticked; the run's yes counts for this visit only.
   agreeThisVisit('leaderboard');

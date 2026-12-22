@@ -1399,6 +1399,8 @@ async function run(resume: boolean, andSubmit = false): Promise<void> {
   // after a yes in the box during the run, or for a carried-on run that sent one before (under the
   // name that went with it). Not once the player withdrew (`owedRow`).
   await store.bestSoFarSettled();
+  // Another account loaded since: not sent under its name and yes; kept under the run's own (Send it now there).
+  if (store.runFromElsewhere()) return;
   const owed = store.owedRow('fastest');
   // Under the name its best so far went with, on this screen only (never the account's choice).
   if (!agreed && owed) carryName(owed.nickname ?? '');

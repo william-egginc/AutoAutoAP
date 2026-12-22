@@ -2491,6 +2491,11 @@ async function owesAnswer(): Promise<boolean> {
 async function shareFinished(): Promise<void> {
   // Withdrawn during the run: nothing goes.
   if (!result.value || !best.value || store.error || store.shareWithdrawn) return;
+  // Another account loaded since: not sent under its name and yes; kept under the run's own (Send it now there).
+  if (store.runFromElsewhere()) {
+    dropCarriedName();
+    return;
+  }
   // The send needs the box ticked; the run's yes counts for this visit only.
   agreeThisVisit('leaderboard');
   autoShared.value = true;
