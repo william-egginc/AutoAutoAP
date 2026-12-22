@@ -118,6 +118,10 @@ that choice.
   Humility, splits the list into stages (Buying to Tier 13, Focus on ROI, Delivery research; `lib/buildUpStages.ts`,
   words in `lib/buildUpWords.ts`) with a colour each, ticks lines off from each newer save (`lib/buildUpBought.ts`; the rest by hand, and a tick of yours wins),
   and offers **Re-plan from this save** when the save is over an hour behind the plan or has bought things off plan.
+  **Humility stops** (above the tracker; Release 11) sets what the plan does with your ships at each Humility stop: No ships,
+  Ships, then shift (adds a "send your ships" line to the tracker), Wait for ships, then shift, or Next TE, then leave. The last two change
+  your route (every later date moves) and turn the instant answer off while they are set. Missed check-ins fold into one "Due now" list,
+  research buys close together are one check-in, and "Next check-in" shows under Now.
   The ascension you are in is simulated on your loaded save in the background ("Working out your shifts…"), so
   its shifts are to the minute and later ones come from the instant answer, to the hour; a Time off ahead ends
   that ascension where the time off starts. Then each ascension's row in **You are here** opens to its shifts and dates (each egg's first and last
@@ -126,7 +130,8 @@ that choice.
   is needed after a Setup change or in a fresh browser; the instant answer does not price Time off, and its rows
   say so in amber. A route followed from your own run sent from another browser gets that run's exact times
   from its CSV on the planner's server, when it was sent with one. Calendar reminders are built in the browser:
-  an .ics file or a Google link, with a 10-minute alert; the gear rows fold out **Missing for a perfect set**, slot by slot against
+  an .ics file or a Google link, with a 10-minute alert; **Put my plan in my calendar** (in Setup, ticked to start; nothing is shared and no link is made until you press Get link) is a private link
+  for Google or Apple Calendar that updates itself; the gear rows fold out **Missing for a perfect set**, slot by slot against
   T4 Legendary with tier-4 stones. **Your eggs**, with the **Silos** tile (about how long the silos have left,
   estimated from your save); the saved answer for the goal picked, as a tile with **How sure** (High, Medium or
   Low); **Try next**; **Your routes at a glance** (folded: a heat map of your routes, one goal at a time, by
@@ -171,6 +176,15 @@ artifacts it has on; one save-age box with Check your clock; Download for Excel 
 player ID and no device IDs; saving the same run or answer twice keeps one entry; answers worked out by an older
 version of the page are worked out again; an update banner that lists only notes new to your tab, at most 3; and
 tidier phone layouts; a line when starting fresh would end the ascension over an hour sooner than a forced build-up, with Switch to Soonest; and an estimate line under the instant answer's date.
+Releases 9 and 10 (Nov 17 and Nov 25, 2026), in short: Quick and Full tours; My Runs follows the plan on your newest save; Put my
+plan in my calendar; instant answers on the newest simulator where rebuilt, then for more gear sets (13 delivery sets and the closest table
+that covers your TE); a mission optimizer that plans around your awake hours; honest times for short ascensions; one timeline on My Runs.
+Releases 10.5 to 11.1 (Dec 4 to Dec 22, 2026), in short: Next step leads with a shift that is due; "Prestige now" on a fresh start;
+a followed route plans to finish your current ascension; instant answers for lower TE (earnings sets from TE 60) and matched to your gear
+the same way every time; the Build-up tracker times buying from a played-through run, re-times unbought buys from each newer save,
+warns 30 minutes before a sale ends and folds missed check-ins into "Due now"; choices saved when you leave the page; a run that
+was not sent says so, with Send it now; Release 11: fewer check-ins, "Next check-in", and the Humility stops choice on My Runs with Wait for
+ships, then shift; Release 11.1: a run keeps its own account if you load another meanwhile.
 
 ---
 
