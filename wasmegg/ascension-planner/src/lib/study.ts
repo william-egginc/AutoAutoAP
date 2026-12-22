@@ -18,6 +18,7 @@
  * keys already use) and the ticks. Pure functions here; the live state is composables/useStudy.ts.
  */
 import type { ConsentId } from '@/composables/useConsent';
+import { diagnosticsAllowed } from './diagnosticsAllowed';
 
 export const STUDY_KEY = 'aap.study';
 
@@ -69,6 +70,9 @@ export const TICK_WORDS: [keyof StudyTicks, string][] = [
   ['diag', 'Send private diagnostics with them'],
   ['checks', 'Share my search results'],
 ];
+
+/** The ticks this site asks about: diagnostics on the beta site only (lib/diagnosticsAllowed.ts). */
+export const tickWords = (): [keyof StudyTicks, string][] => TICK_WORDS.filter(([k]) => k !== 'diag' || diagnosticsAllowed());
 
 /** What the box opens with: every tick OFF (Jordan, 21 Oct 2026: opt in, nothing pre-ticked). Yes needs at
  *  least one tick (StudyForm.vue); an unanswered record keeps these too, so the strip never offers more. */

@@ -122,7 +122,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { NAMES } from '@/lib/siteNav';
 import { BUTTON_TEXT } from './auto/resultCardStyle';
-import { DEFAULT_TICKS, TICK_WORDS, anyTick, capName, type StudyCredit, type StudyTicks } from '@/lib/study';
+import { DEFAULT_TICKS, anyTick, capName, tickWords, type StudyCredit, type StudyTicks } from '@/lib/study';
 import SharingChoices from './SharingChoices.vue';
 import { TABLE_COUNT_ON_LINE } from '@/lib/studyWords';
 import PrivacyTip from './PrivacyTip.vue';
@@ -191,7 +191,7 @@ function yes(): void {
 }
 /** Every sharing choice on and yes, in one press (useStudy.ts `yesToAll`: the box's ticks and the ones it doesn't show). */
 function yesAll(): void {
-  for (const [k] of TICK_WORDS) ticks[k] = true;
+  for (const [k] of tickWords()) ticks[k] = true;
   yesToAll(credit.value, nickname.value);
   emit('answered', 'yes');
 }

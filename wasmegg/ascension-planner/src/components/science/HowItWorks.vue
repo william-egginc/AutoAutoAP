@@ -387,7 +387,7 @@
             <b>Best so far</b> (optional, in "Stepping away?"): a long run can post its best route so far, marked "in
             progress". The final result replaces it, so each run keeps one row.
           </li>
-          <li>
+          <li v-if="diagnosticsAllowed()">
             <b>Diagnostics</b> (optional): memory, workers, crashes, run size and time, browser and system. Kept
             privately for 180 days and never shown by any page or address.
           </li>
@@ -511,6 +511,7 @@
 <script setup lang="ts">
 import { NAMES } from '@/lib/siteNav';
 import ChainSearchExplainer from '@/components/auto/ChainSearchExplainer.vue';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import PrivacyTip from '@/components/PrivacyTip.vue';
 import { SCIENCE_CREDIT_NAME, SCIENCE_NOTHING_UNLESS } from '@/lib/privacyWords';
 

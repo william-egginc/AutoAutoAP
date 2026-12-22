@@ -224,9 +224,10 @@
                 ({{ consentNote }})</template
               >. I understand it sends the route, its dates and the {{ goalWord }}, with my artifact inventory, timezone,
               local plan start and the random code this browser keeps for the account (not my player ID, and never shown),
-              plus my CSV if ticked below and, if ticked, private diagnostics (never shown). Stop it early and it shares
-              the best it found so far. Send best so far shares it while the run goes on, with the CSV so far and
-              diagnostics if ticked below; that row and its CSV are replaced when the run finishes.</span
+              plus my CSV if ticked below{{ diagnosticsAllowed() ? ' and, if ticked, private diagnostics (never shown)' : '' }}. Stop it early and it shares
+              the best it found so far. Send best so far shares it while the run goes on, with the CSV so far{{
+                diagnosticsAllowed() ? ' and diagnostics' : ''
+              }} if ticked below; that row and its CSV are replaced when the run finishes.</span
             >
           </template>
           <template #after>
@@ -290,6 +291,7 @@ import type { SearchOption } from '@/lib/searchOption';
 import SharingSummary from '../SharingSummary.vue';
 import { sharingLine } from '@/lib/sharingLine';
 import { TEST_BOARD_NOTE } from '@/lib/boardSubmitUrl';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { useChainSearchStore } from '@/stores/chainSearch';
 import { stepAwayOptions } from '@/composables/useStepAway';
 

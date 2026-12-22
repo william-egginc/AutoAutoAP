@@ -109,6 +109,7 @@ import { WITHDRAW_SHORT } from '@/lib/withdrawWords';
 import HelpTip from './HelpTip.vue';
 import { showDay } from '@/lib/displayTime';
 import { WITHDRAW_CONSENTS, capName, type StudyCredit, type StudyTicks } from '@/lib/study';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { consentAgreed, consentState } from '@/composables/useConsent';
 import {
   knownName,
@@ -167,7 +168,9 @@ const WORDS: Record<keyof StudyTicks, [string, string]> = {
   checks: ['search results shared', 'search results not shared'],
 };
 /** Something Withdraw would turn off is on for this account now (whatever the browser's answer says). */
-const anySharing = computed(() => WITHDRAW_CONSENTS.some(id => consentAgreed(id)));
+const anySharing = computed(() =>
+  WITHDRAW_CONSENTS.some(id => (id !== 'diagnosticsDefault' || diagnosticsAllowed()) && consentAgreed(id))
+);
 const said = (k: keyof StudyTicks): string => WORDS[k][liveTick(k) ? 0 : 1];
 const anonymous = computed(() => names.anonymousFor(account.value) ?? true);
 const nickname = ref('');
@@ -198,7 +201,7 @@ const summary = computed(() =>
   [
     said('share'),
     said('csv'),
-    said('diag'),
+    ...(diagnosticsAllowed() ? [said('diag')] : []),
     said('checks'),
     !anonymous.value && knownName(account.value) ? `credited as ${knownName(account.value)}` : 'anonymous',
   ].join(' · ')
@@ -213,7 +216,7 @@ const byHand = computed(() => {
   const share = liveTick('share');
   if (share) on.push(WORDS.share[0]);
   if (share && liveTick('csv')) on.push(WORDS.csv[0]);
-  if (liveTick('diag')) on.push(WORDS.diag[0]);
+  if (liveTick('diag') && diagnosticsAllowed()) on.push(WORDS.diag[0]);
   if (liveTick('checks')) on.push(WORDS.checks[0]);
   if (consentAgreed('shareBaseline')) on.push('instant answer shared with your runs');
   if (share) on.push(!anonymous.value && knownName(account.value) ? `credited as ${knownName(account.value)}` : 'anonymous');

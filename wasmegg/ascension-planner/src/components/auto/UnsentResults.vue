@@ -62,7 +62,7 @@
         <p v-if="p.consent" class="text-amber-800/80">
           {{ p.consent.nickname ? `As ${p.consent.nickname}` : 'Anonymously'
           }}{{ p.consent.sendCsv && p.csvGz ? ', with its CSV' : ''
-          }}{{ p.consent.sendDiagnostics ? ' and diagnostics' : '' }}, as you chose when it was going to be sent.
+          }}{{ diagnosticsAllowed() && p.consent.sendDiagnostics ? ' and diagnostics' : '' }}, as you chose when it was going to be sent.
         </p>
         <!-- A one-off yes for this result (ConsentBox.vue, no "Remember": it is about this result alone).
              Withdrawn (or never ticked), Send it now stays greyed out. -->
@@ -122,7 +122,7 @@
                   alone.</span
                 >
               </label>
-              <label class="flex items-start gap-2 cursor-pointer">
+              <label v-if="diagnosticsAllowed()" class="flex items-start gap-2 cursor-pointer">
                 <input
                   :checked="diagOf(p.id)"
                   type="checkbox"
@@ -164,6 +164,7 @@ import {
   type PendingSend,
 } from '@/search/pendingSends';
 import { useShareExtras } from '@/composables/useShareExtras';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { useAccountName, useSharedName } from '@/composables/useShareResult';
 import { sentence } from '@/utils/errors';
 import { onBoardLine } from '@/search/sentOnBoard';
@@ -213,7 +214,7 @@ const anonOf = (): boolean => sharedName.getAnonymous?.() ?? true;
 const nameOf = (): string => props.nickname?.trim() || (sharedName.get() ?? accountName.value);
 const csvOf = (p: PendingSend): boolean => csvs[p.id] ?? true;
 /** Starts from the saved "Tick this by default" preference, as the main form does. */
-const diagOf = (id: string): boolean => diags[id] ?? extras.diagnosticsByDefault.value;
+const diagOf = (id: string): boolean => diagnosticsAllowed() && (diags[id] ?? extras.diagnosticsByDefault.value);
 /** "Credit me as" picked with no name typed. */
 const namedButBlank = (): boolean => !anonOf() && !nameOf().trim();
 const consentFor = (p: PendingSend): PendingConsent | undefined =>

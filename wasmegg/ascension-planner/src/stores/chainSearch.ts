@@ -219,6 +219,7 @@ import {
   uploadDeltaHead,
   type DeltaState,
 } from '@/search/csvDelta';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { useShareExtras } from '@/composables/useShareExtras';
 import { consentAgreed, consentDeclined, consentState, consentWithdrawals } from '@/composables/useConsent';
 import { findBaseline, readBaselines, rowBackupTime, rowBaselineOf, rowGoalWords } from '@/lib/instantBaseline';
@@ -5284,6 +5285,12 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     quarantined?: boolean;
   }> {
     if (!sendUrl) return { ok: false, message: "the planner's server is not configured" };
+    // Diagnostics (and the run timeline beside them) leave from the beta site only, whatever the caller, an account's stored
+    // choice or a kept result's own yes says (lib/diagnosticsAllowed.ts). Every send of a result comes through here.
+    if (!diagnosticsAllowed() && (payload.diagnostics || payload.timing)) {
+      const { diagnostics: _d, timing: _t, ...rest } = payload;
+      payload = rest as Submission;
+    }
     // The instant baseline, when the player shares it (never for a result sent from a file: another save's).
     if (!saved) payload = withBaseline(payload);
     // A payload whose start contradicts its own save is never sent, from any screen or the command
@@ -6042,7 +6049,9 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
         if (!deadlineSubmitIntent()) consent = null;
       } else if (!submitsWhenDone.value && !(bestSoFar.value?.kind === 'fastest' && bestSoFar.value.consent)) consent = null;
       // The run's own diagnostics, as they are now, for a send after a reload (bounded in size).
-      const diagnostics = diagnosticsToKeep(diagnosticsLine({ kind: kind === 'deadline' ? 'by-date' : undefined }));
+      const diagnostics = diagnosticsAllowed()
+        ? diagnosticsToKeep(diagnosticsLine({ kind: kind === 'deadline' ? 'by-date' : undefined }))
+        : undefined;
       const held = provisionalRows.value[kind];
       const p: PendingSend = {
         id: newPendingId(),
@@ -6132,7 +6141,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
     try {
       const hash = pendingOwner || (await accountPartition());
       let payload = pendingPayload(p, cleanName(yes.nickname));
-      if (yes.sendDiagnostics) {
+      if (yes.sendDiagnostics && diagnosticsAllowed()) {
         // The snapshot kept with the result; a result kept before snapshots existed gets the page's own.
         const kept =
           keptDiagnostics(p) ??
@@ -6189,7 +6198,7 @@ export const useChainSearchStore = defineStore('chainSearch', () => {
       blackBoxMark('submit', 'building the result');
       let payload = buildDeadlineSubmission(o.route, o.nickname, r);
       if (!payload) return { ok: false, message: 'Nothing to send yet.' };
-      if (o.diagnostics) {
+      if (o.diagnostics && diagnosticsAllowed()) {
         try {
           const from = r.carriedOn ? 'carry-on' : deadlineAll.length ? 'live' : 'saved';
           const parsed = JSON.parse(diagnosticsLine({ from, kind: 'by-date' }));

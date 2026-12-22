@@ -323,11 +323,11 @@
                 <option v-for="h in [2, 3, 4, 5, 6]" :key="h" :value="h * 60">{{ h }} hours</option>
               </select>
               <span class="font-bold">while this runs</span>
-              (best so far, the CSV so far, and diagnostics if ticked)
+              {{ diagnosticsAllowed() ? '(best so far, the CSV so far, and diagnostics if ticked)' : '(best so far, the CSV so far)' }}
               <span class="block text-slate-600"
                 >Puts your best on the leaderboard as an in-progress row, and saves the CSV of everything priced so far with
                 it, so a crash loses less. Only when something new was priced since the last one. The CSV goes when "Send my
-                CSV too" is ticked under Run, diagnostics when "Also send diagnostics" is. The finished run replaces it
+                CSV too" is ticked under Run{{ diagnosticsAllowed() ? ', diagnostics when "Also send diagnostics" is' : '' }}. The finished run replaces it
                 all.</span
               ></span
             >
@@ -379,6 +379,7 @@ import {
 } from '@/search/stepAway';
 import { backgroundOpenTip, browserHelp, detectBrowser } from '@/lib/browserHelp';
 import { activeWatch, watchLinkAvailable, watchOptions } from '@/composables/useWatchLink';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { isNtfyTopic, newNtfyTopic, WATCH_LABEL_MAX, watchFailingNote } from '@/search/watchLink';
 import {
   openWatcher,

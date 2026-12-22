@@ -56,8 +56,9 @@
           ><span data-testid="share-consent-text"
             >I acknowledge the following: I want to share this result on the leaderboard. I understand it sends the route,
             its dates and the {{ goalWord }}, with my artifact inventory, timezone, local plan start and the random code
-            this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below and, if
-            ticked, private diagnostics (never shown).<template v-if="goalWord === 'target'">
+            this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below{{
+              diagnosticsAllowed() ? ' and, if ticked, private diagnostics (never shown)' : ''
+            }}.<template v-if="goalWord === 'target'">
               It also sends my best three plans already on the board, re-priced from this save.</template
             ></span
           ></slot
@@ -107,6 +108,7 @@ import ConsentBox from './ConsentBox.vue';
 import ConsentSummary from './ConsentSummary.vue';
 import ShareExtras from './ShareExtras.vue';
 import SharingSummary from '../SharingSummary.vue';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { OPEN_SHARING_FOR_NAME } from '@/lib/sharingLine';
 import RunNoteBox from './RunNoteBox.vue';
 

@@ -252,13 +252,13 @@ describe('every consent box is a ConsentBox, with its words unchanged', () => {
 
   it('the acknowledgement of Run with the send ticked (Find and submit until 25 Oct), byte for byte', () => {
     expect(flat(read('FindBar.vue'))).toContain(
-      'I acknowledge the following: I want to share my run on the leaderboard when the search finishes<template v-if="consentNote" > ({{ consentNote }})</template >. I understand it sends the route, its dates and the {{ goalWord }}, with my artifact inventory, timezone, local plan start and the random code this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below and, if ticked, private diagnostics (never shown). Stop it early and it shares the best it found so far. Send best so far shares it while the run goes on, with the CSV so far and diagnostics if ticked below; that row and its CSV are replaced when the run finishes.</span'
+      'I acknowledge the following: I want to share my run on the leaderboard when the search finishes<template v-if="consentNote" > ({{ consentNote }})</template >. I understand it sends the route, its dates and the {{ goalWord }}, with my artifact inventory, timezone, local plan start and the random code this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below{{ diagnosticsAllowed() ? \' and, if ticked, private diagnostics (never shown)\' : \'\' }}. Stop it early and it shares the best it found so far. Send best so far shares it while the run goes on, with the CSV so far{{ diagnosticsAllowed() ? \' and diagnostics\' : \'\' }} if ticked below; that row and its CSV are replaced when the run finishes.</span'
     );
   });
 
   it('the acknowledgement of Share this result, byte for byte', () => {
     expect(flat(read('ShareResult.vue'))).toContain(
-      `I acknowledge the following: I want to share this result on the leaderboard. I understand it sends the route, its dates and the {{ goalWord }}, with my artifact inventory, timezone, local plan start and the random code this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below and, if ticked, private diagnostics (never shown).<template v-if="goalWord === 'target'"> It also sends my best three plans already on the board, re-priced from this save.</template`
+      `I acknowledge the following: I want to share this result on the leaderboard. I understand it sends the route, its dates and the {{ goalWord }}, with my artifact inventory, timezone, local plan start and the random code this browser keeps for the account (not my player ID, and never shown), plus my CSV if ticked below{{ diagnosticsAllowed() ? ' and, if ticked, private diagnostics (never shown)' : '' }}.<template v-if="goalWord === 'target'"> It also sends my best three plans already on the board, re-priced from this save.</template`
     );
   });
 

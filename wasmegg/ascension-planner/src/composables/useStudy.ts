@@ -15,6 +15,7 @@
  */
 import { computed, reactive, readonly, ref, watch } from 'vue';
 import { applySavedConsent, consentAgreed, consentRecord, consentState, setConsent, type ConsentId, type StorageLike } from './useConsent';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { useShareExtras } from './useShareExtras';
 import { useAccountName } from './useShareResult';
 import { onCreditChange, useShareNameStore } from '@/stores/shareName';
@@ -153,7 +154,8 @@ function applyCredit(playerId: string, credit: StudyCredit, nickname: string): S
  * remembered. Turned on later in Setup if wanted.
  */
 function applyTicks(ticks: StudyTicks): void {
-  for (const [id, v] of consentsFor(ticks)) setConsent(id, v, true);
+  // Diagnostics aren't asked about off the beta site, so an answer there leaves that stored choice as it was.
+  for (const [id, v] of consentsFor(ticks)) if (id !== 'diagnosticsDefault' || diagnosticsAllowed()) setConsent(id, v, true);
   useShareExtras().sendDiagnostics.value = ticks.diag;
 }
 
@@ -186,7 +188,7 @@ export const ALL_TICKS: StudyTicks = { share: true, csv: true, diag: true, check
 export function yesToAll(credit: StudyCredit, nickname: string): void {
   if (!consentState.account || !consentState.hash) return;
   rememberRunSends(true);
-  answerYes({ ...ALL_TICKS }, credit, nickname);
+  answerYes({ ...ALL_TICKS, diag: diagnosticsAllowed() }, credit, nickname);
   setConsent('shareBaseline', true, true);
 }
 

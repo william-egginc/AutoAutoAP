@@ -549,7 +549,11 @@
                 Not Track turns it off.
               </p>
               <p class="text-body text-slate-600 max-w-prose">
-                Sending a result to the Leaderboard, its CSV and diagnostics are separate choices, in Before you send under Run.
+                {{
+                  diagnosticsAllowed()
+                    ? 'Sending a result to the Leaderboard, its CSV and diagnostics are separate choices'
+                    : 'Sending a result to the Leaderboard and its CSV are separate choices'
+                }}, in Before you send under Run.
               </p>
             </div>
           </div>
@@ -931,6 +935,7 @@ import { askTourReplay } from '@/composables/useFirstTour';
 import { FIRST_TOUR_REPLAY } from '@/lib/firstTourWords';
 import { SAVE_ONLINE_FOLD_OFF, SAVE_ONLINE_FOLD_ON, SAVE_ONLINE_FOLD_TITLE } from '@/lib/saveOnlineWords';
 import { SILO_TRICK_HELP, SILO_TRICK_LABEL } from '@/lib/siloTrickWords';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { humilityOddsOn, setHumilityOdds } from '@/lib/humilityOddsSetting';
 import { ODDS_SETTING_HELP, ODDS_SETTING_TITLE } from '@/lib/humilityOddsWords';
 

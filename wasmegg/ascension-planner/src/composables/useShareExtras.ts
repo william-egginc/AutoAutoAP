@@ -10,10 +10,12 @@
  *    `diagnosticsDefault`): then it starts ticked.
  *  - Diagnostics go as a private field of the submission body, not in the CSV (which is public), so
  *    they do not depend on the CSV box. `diagnosticsGo` is just `sendDiagnostics`.
+ *  - Off the beta site (lib/diagnosticsAllowed.ts) `sendDiagnostics` reads false whatever was ticked or stored.
  *  - Every send reads these as it goes (stores/chainSearch.ts), so unticking one stops it for the next
  *    send at once.
  */
 import { computed, effectScope, ref, watch, type Ref } from 'vue';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { consentAgreed, consentState, setConsent } from './useConsent';
 
 export interface ShareExtras {
@@ -33,11 +35,12 @@ export function createShareExtras(): ShareExtras {
     get: () => consentAgreed('diagnosticsDefault'),
     set: v => setConsent('diagnosticsDefault', v, true),
   });
-  const sendDiagnostics = ref(diagnosticsByDefault.value);
+  const ticked = ref(diagnosticsByDefault.value);
+  const sendDiagnostics = computed({ get: () => ticked.value && diagnosticsAllowed(), set: v => (ticked.value = v) });
   // Another account (or this one's records arriving): its own default, never the last account's tick.
   watch(
     () => [consentState.account, consentState.loaded] as const,
-    () => (sendDiagnostics.value = diagnosticsByDefault.value),
+    () => (ticked.value = diagnosticsByDefault.value),
     { flush: 'sync' }
   );
   return {

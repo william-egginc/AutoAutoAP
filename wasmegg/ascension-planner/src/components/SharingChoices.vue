@@ -17,7 +17,7 @@
       <fieldset class="space-y-1 sm:space-y-1.5">
         <legend class="sr-only">What to share</legend>
         <label
-          v-for="[k, words] in TICK_WORDS"
+          v-for="[k, words] in tickWords()"
           :key="k"
           class="flex items-center gap-3 min-h-[44px] sm:min-h-0 cursor-pointer text-small font-bold text-slate-700"
         >
@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
 import { ref, useId } from 'vue';
-import { STUDY_NAME_MAX, TICK_WORDS, capName, type StudyCredit, type StudyTicks } from '@/lib/study';
+import { STUDY_NAME_MAX, capName, tickWords, type StudyCredit, type StudyTicks } from '@/lib/study';
 
 withDefaults(
   defineProps<{

@@ -7,12 +7,14 @@
 <template>
   <span>You agreed to share runs on the leaderboard</span>
   <span class="text-indigo-900/70" data-testid="consent-summary-choices"
-    >· CSV {{ sendCsv ? 'on' : 'off' }} · diagnostics {{ sendDiagnostics ? 'on' : 'off' }}</span
+    >· CSV {{ sendCsv ? 'on' : 'off'
+    }}{{ diagnosticsAllowed() ? ` · diagnostics ${sendDiagnostics ? 'on' : 'off'}` : '' }}</span
   >
 </template>
 
 <script setup lang="ts">
 import { useShareExtras } from '@/composables/useShareExtras';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 
 const { sendCsv, sendDiagnostics } = useShareExtras();
 </script>

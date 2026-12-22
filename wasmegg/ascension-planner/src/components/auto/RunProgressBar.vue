@@ -59,7 +59,7 @@
           :title="
             store.bestSoFarWait > 0
               ? `You can send again in ${store.bestSoFarWait} min`
-              : 'Send best so far, with the CSV so far and diagnostics if ticked (replaced when the run finishes)'
+              : `Send best so far, with the CSV so far${diagnosticsAllowed() ? ' and diagnostics' : ''} if ticked (replaced when the run finishes)`
           "
           data-testid="run-bar-best-so-far"
           @click="sendBestSoFar"
@@ -139,6 +139,7 @@ import { STOPPING_NOTE } from '@/search/stopNote';
 import { queueCountLine } from '@/lib/queueCount';
 import { runDetailLine } from '@/lib/runDetails';
 import { durationLabel } from '@/composables/useRunClock';
+import { diagnosticsAllowed } from '@/lib/diagnosticsAllowed';
 import { formatHours } from '@/search/exhaustive';
 import { estimateNote, roundedRoutes } from '@/search/deadlineEstimate';
 
