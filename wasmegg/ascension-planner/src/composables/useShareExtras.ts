@@ -13,7 +13,7 @@
  *  - Every send reads these as it goes (stores/chainSearch.ts), so unticking one stops it for the next
  *    send at once.
  */
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, effectScope, ref, watch, type Ref } from 'vue';
 import { consentAgreed, consentState, setConsent } from './useConsent';
 
 export interface ShareExtras {
@@ -51,5 +51,6 @@ export function createShareExtras(): ShareExtras {
 let shared: ShareExtras | null = null;
 /** The site's one set of choices (created on first use). */
 export function useShareExtras(): ShareExtras {
-  return (shared ??= createShareExtras());
+  // In no component's scope: the first panel to ask would take the account watch with it when it closes, and a tick then carried over (22 Dec 2026).
+  return (shared ??= effectScope(true).run(createShareExtras)!);
 }
