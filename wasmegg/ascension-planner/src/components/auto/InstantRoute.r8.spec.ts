@@ -32,10 +32,20 @@ describe('ui-instantroute-6: a restored answer forgets the previous run\'s input
   });
 });
 
+/** UX review, 22 Dec 2026 (U1): with awake hours just turned on the run failed, and the answer worked out without them stayed under the error, its Follow stuck on "Checking". */
+describe('a failed rework never leaves an answer worked out under other settings on screen', () => {
+  it('each answer remembers the settings it was worked out under, as it is set', () => {
+    expect(script).toMatch(/watch\(\s*result,\s*\(\) => \{\s*answerUnder = snapKey;\s*\},\s*\{ flush: 'sync' \}\s*\);/);
+  });
+  it('a failure drops one whose settings are not the ones just tried; the same settings keep it (offline, a table that did not load)', () => {
+    expect(fn('function dropStale(')).toContain('(result.value !== null && answerUnder !== snapKey)');
+  });
+});
+
 describe('ui-instantroute-3: a failed rework leaves the old answer marked', () => {
   it('dropStale clears the mark only when it drops the answer', () => {
     const d = fn('function dropStale(');
-    expect(d).toMatch(/if \(staleAt\.value !== null && staleOther\) \{\s*result\.value = null;\s*staleAt\.value = null;\s*staleOlder\.value = false;\s*\}/);
+    expect(d).toMatch(/if \(\(staleAt\.value !== null && staleOther\) \|\| \(result\.value !== null && answerUnder !== snapKey\)\) \{\s*result\.value = null;\s*staleAt\.value = null;\s*staleOlder\.value = false;\s*\}/);
     expect(d).not.toMatch(/\}\s*staleAt\.value = null;/);
   });
   it('a fresh answer resets staleOther after it drops the mark', () => {

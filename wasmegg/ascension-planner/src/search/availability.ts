@@ -51,6 +51,13 @@ export {
   type Availability,
 } from './availabilitySchedule';
 
+/** The last instant the calendar is asked about: Intl's last date (8.64e12 s) less the fortnight `nextAvailable` may
+ *  search ahead. */
+const MAX_DATE_SECONDS = 8.64e12 - 30 * 86400;
+/** A time the calendar can read. Past the last date it holds, Intl throws "Invalid time value"; a farm that lays very
+ *  slowly has waits that reach there. */
+const onCalendar = (unixSeconds: number): boolean => Math.abs(unixSeconds) <= MAX_DATE_SECONDS;
+
 /** Local hour-of-day, 0-23. One Intl call via `getTimezoneOffsetAt`, which is DST-exact — the
  *  offset is resolved AT that instant rather than assumed constant. */
 export function localHour(unixSeconds: number, timezone: string): number {
@@ -76,6 +83,9 @@ export function localDayOfWeek(unixSeconds: number, timezone: string): number {
  * back half of every session the user explicitly asked for.
  */
 export function isAvailable(unixSeconds: number, a: Availability): boolean {
+  // Past any calendar (or not a time at all): nothing to wait for, as `nextAvailable` says (UX review, 22 Dec 2026: the
+  // shift hold `holdUntilOf` asks here, and the throw took the instant answer with it once awake hours were on).
+  if (!onCalendar(unixSeconds)) return true;
   // Weekly hours (R10): the hour of the week, read once. A mask that is no schedule (nothing or everything blocked) is
   // available throughout (availabilitySchedule.ts isConstrained).
   if (a.blocked !== undefined) {
@@ -105,10 +115,6 @@ export function isAvailable(unixSeconds: number, a: Availability): boolean {
   return days.includes(wraps && h < a.toHour ? (dow + 6) % 7 : dow);
 }
 
-/** The last instant `nextAvailable` looks at the calendar for: Intl's last date (8.64e12 s) less the fortnight it
- *  may search ahead. */
-const MAX_DATE_SECONDS = 8.64e12 - 30 * 86400;
-
 /** Hours in a week (availabilitySchedule.ts WEEK_HOURS). */
 const WEEK = 168;
 
@@ -123,7 +129,7 @@ export function nextAvailable(unixSeconds: number, a: Availability): number {
   // nothing to wait for. A bare farm continued as it is gets there (spec-buildfail, 30 Oct 2026: just after a
   // prestige, its TE waits ran for ages, the shift hold asked here, and the throw took the whole leg with it, the
   // build carried on included: "the ascension to 218 TE could not be simulated").
-  if (!(Math.abs(unixSeconds) <= MAX_DATE_SECONDS)) return unixSeconds;
+  if (!onCalendar(unixSeconds)) return unixSeconds;
   if (!isConstrained(a) || isAvailable(unixSeconds, a)) return unixSeconds;
   // A daily window too goes by its week of hours (blockedArray builds it from the window): it used to step to the
   // next `fromHour` o'clock, which on the day the clocks go forward does not exist when the window starts in the

@@ -60,7 +60,7 @@ describe('the box never changes while a search runs', () => {
     // run (none at the target, none while "Next TE, then leave" is on (11 Dec 2026), none below the table, the answer, none while waiting), the
     // polish, applySnapshot, and dropStale (a stale answer of another key goes when the work fails: cached answers first, 27 Oct 2026).
     expect(sets).toHaveLength(8);
-    expect(fn('function dropStale(')).toMatch(/if \(staleAt\.value !== null && staleOther\) \{\s*result\.value = null;/);
+    expect(fn('function dropStale(')).toMatch(/if \(\(staleAt\.value !== null && staleOther\) \|\| \(result\.value !== null && answerUnder !== snapKey\)\) \{\s*result\.value = null;/);
     // The saved answer, its fastest row relinked (search/relinkFound.ts, 29 Nov 2026 review).
     expect(fn('function applySnapshot(')).toContain('result.value = relinkFound(s.result);');
   });

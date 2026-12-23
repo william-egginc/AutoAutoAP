@@ -290,3 +290,31 @@ describe('a daily window starting in the hour the clocks skip (code review 22 No
     expect(nextAvailable(after, night)).toBe(Date.parse('2027-03-15T09:00:00Z') / 1000);
   });
 });
+
+/**
+ * PAST THE LAST DATE A CALENDAR HOLDS (8.64e12 s; a farm that lays very slowly has "next TE" times millions of years out, save xa28). `nextAvailable` has had the check since 30 Oct 2026;
+ * `isAvailable`, which `holdUntilOf` asks at both ends of an hour, had none, and the throw ("Invalid time value") took the whole instant answer with it once awake hours were on
+ * (UX review, 22 Dec 2026).
+ */
+describe('a time past any calendar', () => {
+  const FAR = [8.64e12 + 1, 1e13, 1e16, Infinity];
+  it('is not asked of the calendar: available, and held for nothing', () => {
+    for (const t of FAR) {
+      expect(isAvailable(t, AWAKE), String(t)).toBe(true);
+      expect(nextAvailable(t, AWAKE), String(t)).toBe(t);
+      expect(holdUntilOf(AWAKE)(t), String(t)).toBe(t);
+    }
+    expect(countUnavailable([1e13, at('2026-01-05', '03:00')], AWAKE)).toBe(1);
+  });
+  it('the last hour before the limit is still read by the calendar, and nothing around it throws', () => {
+    for (const t of [8.64e12 - 31 * 86400, 8.64e12 - 30 * 86400 - 1, 8.64e12 - 30 * 86400 + 3600]) {
+      const held = holdUntilOf(AWAKE)(t);
+      expect(held).toBeGreaterThanOrEqual(t);
+    }
+  });
+  it('weekly hours too', () => {
+    const weekly = { ...AWAKE, blocked: Array.from({ length: 24 }, (_, h) => h) };
+    expect(isAvailable(1e13, weekly)).toBe(true);
+    expect(holdUntilOf(weekly)(1e13)).toBe(1e13);
+  });
+});

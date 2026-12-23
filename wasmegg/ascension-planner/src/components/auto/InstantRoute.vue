@@ -3638,10 +3638,19 @@ function showStale(id: number): void {
   applySnapshot(s, true);
   staleOther = true;
 }
-/** The work failed: a stale answer of another key goes (it is not this setup's); the one on screen before stays. */
+/** The settings the answer on screen was worked out under (its saved key, `snapKey`). */
+let answerUnder: string | null = null;
+watch(
+  result,
+  () => {
+    answerUnder = snapKey;
+  },
+  { flush: 'sync' }
+);
+/** The work failed: an answer of another key goes (it is not this setup's: a saved one, or the one on screen from before a change); one of these settings stays. */
 function dropStale(): void {
   // The mark goes only with the answer (R8.3, ui-instantroute-3): one kept after a failed rework is still the old goal's.
-  if (staleAt.value !== null && staleOther) {
+  if ((staleAt.value !== null && staleOther) || (result.value !== null && answerUnder !== snapKey)) {
     result.value = null;
     staleAt.value = null;
     staleOlder.value = false;
