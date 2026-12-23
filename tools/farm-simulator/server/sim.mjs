@@ -22,7 +22,7 @@ const loot = (ship, dur, stars, target) => {
 };
 const G = makeRules(data, loot);
 const clock = makeClock();
-let S = null, template = null, open = true, from = '', sync = { mode: 'always', fault: 'none' }, published = null, nextSave = 0, early = false, log = [], welcome = null;
+let S = null, template = null, open = true, from = '', sync = { mode: 'always', fault: 'none' }, published = null, nextSave = 0, early = false, marks = 0, log = [], welcome = null;
 const say = (t, who = 'you') => { log.unshift({ at: clock.now(), t: String(t), who }); log.length = Math.min(log.length, 200); };
 
 const shipPointsOf = b => { const p = {}; for (const m of [...(b.artifactsDb?.missionArchive ?? []), ...(b.artifactsDb?.missionInfos ?? [])]) if (m.status === undefined || m.status >= 10) p[m.ship ?? 0] = (p[m.ship ?? 0] ?? 0) + ([1, 1.4, 1.8, 0][m.durationType ?? 0] ?? 0); return p; };
@@ -49,8 +49,8 @@ function persist(force) {
   if (!S || (!force && Date.now() - dirty < 5000)) return; dirty = Date.now();
   const tmp = DATA + 'state.tmp'; writeFileSync(tmp, JSON.stringify(pack())); renameSync(tmp, DATA + 'state.json');
 }
-const pack = () => ({ S, template, open, from, sync, clock: clock.get(), now: clock.now(), log: log.slice(0, 60), published, nextSave });
-function unpack(p) { ({ S, template, open, from, sync, log, published, nextSave } = p); clock.speed(p.clock.speed > 1 ? 1 : p.clock.speed); clock.set(p.now); welcome = null; }
+const pack = () => ({ marks, S, template, open, from, sync, clock: clock.get(), now: clock.now(), log: log.slice(0, 60), published, nextSave });
+function unpack(p) { ({ S, template, open, from, sync, log, published, nextSave } = p); marks = p.marks ?? 0; clock.speed(p.clock.speed > 1 ? 1 : p.clock.speed); clock.set(p.now); welcome = null; }
 
 /* ---- what the game page shows ---- */
 const view = () => (!S ? { loaded: false, clock: clock.get(), saves: saveList() }
@@ -78,6 +78,8 @@ const cmd = {
   },
   speed({ speed }) { clock.speed(speed); return clock.get(); },
   sync({ mode, fault }) { if (mode) { if (!['always', 'real'].includes(mode)) refuse('always or real'); sync.mode = mode; if (S) { settle(); publish(); nextSave = clock.now() + 180e3; } } if (fault) { if (!['none', 'down', 'slow', 'unknown-player', 'garbage'].includes(fault)) refuse('no such fault'); sync.fault = fault; } return sync; },
+  /** A numbered note in the log, to line a screen recording up with what happened. */
+  mark({ text }) { if (!S) refuse('Load a save first'); marks++; say(`Mark ${marks}${text ? ': ' + String(text).slice(0, 300) : ''}`, 'mark'); persist(true); return { n: marks, mark: marks }; },
   saveNow() { if (!S) refuse('Load a save first'); if (!open) refuse('A closed game cannot save'); settle(); publish(); say('Saved to the pretend server'); return { savedAt: published.at }; },
   load({ file, text }) {
     let b; if (file) { if (!saveList().includes(file)) refuse('No such stored save'); b = backupFromJson(JSON.parse(readFileSync(SAVES + file, 'utf8'))); }
@@ -109,6 +111,7 @@ const server = createServer(async (req, res) => {
       const id = requestedId(new URLSearchParams(text).get('data')?.replace(/ /g, '+') ?? ''); return out(200, encodeReply({ ...published.save, eiUserId: id || FAKE_ID }), 'text/plain');
     }
     if (url.pathname === '/api/state') { tick(); return out(200, view()); }
+    if (url.pathname === '/api/phone.png') { const f = DATA + 'link-qr.png'; if (!existsSync(f)) return out(404, 'the phone link is off', 'text/plain'); res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); return res.end(readFileSync(f)); }
     if (url.pathname === '/api/catalog') return out(200, catalog());
     if (url.pathname === '/api/save.json') { if (!S) return out(404, {}); settle(); return out(200, saveFromState(template, S, G.rates(S))); }
     if (req.method === 'POST' && url.pathname.startsWith('/api/')) {

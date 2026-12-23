@@ -23,6 +23,12 @@ Needs Node 23.4 or newer and zsh. Set the repository up first, as its top README
 
 Everything listens on this computer only.
 
+## On a phone
+`zsh sim.sh phone` opens a private link for a phone on the same wifi (port 4610, TLS with a pre-shared key). The game page then shows a pairing code under "Saves and sync"; `link/serve.mjs` says what the phone's side has to do. On a Mac, allow `bin/farm-link` in the firewall once. Without the key nothing can connect, and nothing goes to the internet. The page itself fits a phone; `?app=1` hides its time controls for an app that has its own.
+
+## How the local collector differs from the real one
+It runs this repository's collector code with stand-ins for Cloudflare. Same: transactions, expiry, one write a second to a key, the per-minute limits, the edge cache, the timed jobs (after a long jump, the hourly ones of the last week). Different: a write is seen at once (`SIM_KV_LAG=60` delays it for other requests, as Cloudflare can); no R2, so big CSVs and table returns answer "not set up"; the free plan's daily limits are only logged. When the clock goes back, the collector is emptied.
+
 ## Play by command
 Every button is a command, so a script or an AI assistant can play the same farm:
 
@@ -40,6 +46,7 @@ Not modelled: hand tapping, running chickens, crafting, contracts, the home farm
 ## Checks
     node test/rules.mjs                        # the rules, one by one
     node test/replay-saves.mjs                 # the rules against your own stored saves, in pairs with nothing bought in between
+    node test/collector.mjs                    # the collector's stand-ins (needs one save in data/saves)
     node test/loop.mjs                         # game, site and collector together in headless Chrome (npm install playwright first)
     sh auto/build.sh                           # then auto/make-plan.mjs and auto/run.mjs: play one of the planner's plans, on time, late, or missing a sale
 

@@ -6,3 +6,4 @@ build/
 site-dist*/
 *.log
 node_modules
+bin/
