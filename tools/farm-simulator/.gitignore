@@ -1,0 +1,8 @@
+data/*
+!data/saves/
+data/saves/*
+!data/saves/README.md
+build/
+site-dist*/
+*.log
+node_modules
